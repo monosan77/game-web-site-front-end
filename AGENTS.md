@@ -3,3 +3,32 @@
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
+
+## プロジェクト共通ドキュメント
+
+要件定義・API設計・認証設計・データモデルなど、back-endと共有する設計ドキュメントは `../doc-repo/` にある。作業前に `../doc-repo/AGENTS.md` を読むこと。
+
+API・認証・データモデルに影響する変更を行う場合は、コードを変更する前に `../doc-repo/` 側の該当ドキュメントを更新してから着手する（back-endとの契約のため）。
+
+front-end実装内部のドキュメントは以下を参照する。
+
+- [docs/architecture.md](./docs/architecture.md) — レイヤー構成・ディレクトリ構造・状態管理方針
+- [docs/screen-transition.md](./docs/screen-transition.md) — 画面遷移
+- [docs/design-document.md](./docs/design-document.md) — 画面・UI設計
+
+## 開発コマンド
+
+- `npm run dev` — 開発サーバー起動
+- `npm run build` — 本番ビルド
+- `npm run lint` — ESLint実行（コード変更後は必ず実行する）
+- テストは未整備（テストコマンドは存在しない）
+
+## 実装時の必須ルール
+
+[docs/architecture.md](./docs/architecture.md) の詳細な設計思想はそちらに譲り、ここではエージェントが崩しがちな要点のみ列挙する。
+
+- **層の責務を越境しない**: UI層にAPI通信やビジネスロジックを書かない／Services層はfetch/axios等のAPI通信のみを担当しUI・Hooksに依存しない／Utils層はReact非依存の純粋関数のみ。
+- **画面単位のColocation**: 画面専用のcomponents/hooks/utils/types/constantsは `app/**/_components` 等その画面のディレクトリ配下に置き、複数画面で再利用するものだけを直下の `components/` `hooks/` 等に上げる。
+- **状態管理の使い分け**: サーバー由来のデータ（APIレスポンス・キャッシュ）はTanStack Query、UI状態（モーダル開閉など画面をまたぐ一時状態）はJotai、コンポーネントローカルな状態はuseStateを使う。三者を混同しない。
+- **パスエイリアス**: importは相対パスではなく `@/*`（`src/*` を指す）を使う。
+- 新しいNext.js APIを使う場合は先頭の「This is NOT the Next.js you know」の注意に従い、`node_modules/next/dist/docs/` を確認してから実装する。

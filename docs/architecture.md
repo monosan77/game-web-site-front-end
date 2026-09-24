@@ -1,0 +1,403 @@
+# フロントエンドアーキテクチャ設計書
+
+---
+
+# 1. アーキテクチャ概要
+
+本フロントエンドは Next.js（App Router）をベースとし、  
+以下の3つの原則に基づいて設計されています。
+
+---
+
+## 設計原則
+
+### ① 画面単位の責務完結（Colocation設計）
+- 画面に必要なロジック・UI・型定義を画面内に集約
+- 「その画面を開けばすべて理解できる」構造
+
+---
+
+### ② 関心の分離（Separation of Concerns）
+
+|層|責務|
+|--|--|
+|UI層|表示・イベント処理|
+|Hooks層|状態管理・ユースケース|
+|Services層|API通信|
+|Utils層|純粋関数|
+|Libs層|基盤・外部依存|
+
+---
+
+### ③ 再利用と局所性のバランス
+- 再利用されるものは共通化
+- 画面専用はローカルに保持
+- 過度な共通化は避ける
+
+---
+
+# 2. 全体アーキテクチャ構造
+
+```text
+UI Layer (React / Next.js)
+        ↓
+Hooks Layer (Business Logic)
+        ↓
+Services Layer (API Communication)
+        ↓
+Backend API (Spring Boot)
+        ↓
+Database (PostgreSQL)
+```
+
+---
+
+# 3. レイヤー詳細
+
+---
+
+## 3.1 UI Layer（Presentation Layer）
+
+### 役割
+- 画面描画
+- ユーザー操作
+- イベントハンドリング
+
+### 特徴
+- ビジネスロジックを持たない
+- hooksを呼び出すだけ
+- 再利用可能UIはcomponentsへ
+
+---
+
+## 3.2 Hooks Layer（Application Logic）
+
+### 役割
+- ユースケース実行
+- 状態管理（Jotai / TanStack Query）
+- API呼び出し制御
+
+### 例
+
+- useGameDetail
+- useRanking
+- useFavorite
+- useAuth
+
+### 特徴
+- UIとAPIの中間層
+- 再利用可能なロジック単位
+
+---
+
+## 3.3 Services Layer（API Layer）
+
+### 役割
+- API通信
+- エンドポイント管理
+- Request/Response整形
+
+### 特徴
+- fetch / axiosのみ担当
+- UI・Hooksに依存しない
+
+---
+
+## 3.4 Utils Layer（Pure Functions）
+
+### 役割
+- 純粋関数
+- データ変換
+- 計算処理
+
+### 特徴
+- React非依存
+- 副作用なし
+
+---
+
+## 3.5 Libs Layer（Infrastructure Layer）
+
+### 役割
+- 外部ライブラリ初期化
+- 設定管理
+- 共通インスタンス管理
+
+### 例
+- axios client
+- TanStack Query client
+- zod schema
+
+---
+
+# 4. データフロー設計
+
+---
+
+## 基本フロー
+
+```text
+Page (UI)
+  ↓
+Custom Hook
+  ↓
+Service
+  ↓
+API (Spring Boot)
+  ↓
+Database
+```
+
+---
+
+## 例：ランキング取得
+
+```text
+RankingPage
+  ↓ useRanking()
+ranking hook
+  ↓ rankingService.getRanking()
+services
+  ↓ /contents/{slug}/ranking
+backend
+  ↓ PostgreSQL
+```
+
+---
+
+# 5. ディレクトリ構造方針
+
+## 5.1 画面単位構造（Colocation）
+
+```text
+app/games/[slug]
+  ├ page.tsx
+  ├ _components
+  ├ _hooks
+  ├ _utils
+  ├ _types
+  ├ _constants
+```
+
+### 特徴
+- その画面に必要なものはすべて内包
+- 画面単体で理解可能
+
+### HOME画面（`/`）の扱い
+- HOME画面はルートグループ `app/(home)/` に置く（`(home)` はURLに含まれないため、パスは `/` のまま）
+- `app` 直下には `layout.tsx` / `globals.css` / `not-found.tsx` などルーティング基盤のみを置き、画面専用の `_components` 等は置かない
+- これにより「`app/_components` = 全体共通？」という誤読を防ぎ、共通部品は `src/components` に一本化する
+
+---
+
+## 5.2 共通構造
+
+```text
+components   → UI部品
+hooks        → 共通ロジック
+services     → API通信
+utils        → 純粋関数
+libs         → 基盤
+types        → 型定義
+constants    → 定数
+atoms        → グローバル状態
+```
+
+---
+
+src
+│
+├── app
+│
+│   ├── layout.tsx
+│   ├── globals.css
+│
+│   ├── (home)
+│   │   ├── page.tsx
+│   │   ├── _components
+│   │   ├── _types
+│   │   └── _constants
+│
+│   ├── games
+│   │   ├── page.tsx
+│   │   ├── _components
+│   │   ├── _hooks
+│   │   ├── _utils
+│   │   ├── _types
+│   │   └── _constants
+│   │
+│   ├── games
+│   │   └── [slug]
+│   │       ├── page.tsx
+│   │       ├── loading.tsx
+│   │       ├── _components
+│   │       ├── _hooks
+│   │       ├── _utils
+│   │       ├── _types
+│   │       └── _constants
+│   │
+│   ├── profile
+│   │   ├── page.tsx
+│   │   ├── _components
+│   │   ├── _hooks
+│   │   ├── _utils
+│   │   ├── _types
+│   │   └── _constants
+│   │
+│   ├── favorites
+│   │
+│   └── history
+│
+├── components
+│   ├── ui
+│   ├── layout
+│   ├── common
+│   └── icons
+│
+├── services
+│
+├── libs
+│
+├── hooks
+│
+├── utils
+│
+├── types
+│
+├── constants
+│
+├── atoms
+│
+└── middleware.ts
+
+# 6. 状態管理設計
+
+---
+
+## 6.1 サーバー状態
+
+初期表示はServer Component（fetch）、クライアント側での再取得・更新はTanStack Queryが担当する。詳細な使い分け基準は「7. レンダリング戦略」を参照。
+
+### 使用技術
+- Server Component（fetch） — 公開・非個人依存データの初期フェッチ
+- TanStack Query — 個人依存/更新系データのクライアント管理
+
+### 対象
+- Server Component: ゲーム一覧・詳細本体・ランキングTOP100など公開データ
+- TanStack Query: お気に入り・スコア登録・プロフィールなどログインユーザー個人に紐づくデータ、キャッシュ管理、再取得・Mutation制御
+
+---
+
+## 6.2 クライアント状態
+
+### 使用技術
+- Jotai
+
+### 対象
+- ログイン状態補助
+- UI状態
+- モーダル開閉
+- 一時状態
+
+---
+
+## 6.3 設計方針
+
+- 公開・非個人依存のデータはServer Componentで初期フェッチ（SSR/ISR）
+- 個人依存・更新系のデータはTanStack Query
+- UI状態はJotai
+- ローカル状態はuseState
+
+---
+
+# 7. レンダリング戦略（SSR / CSR使い分け）
+
+---
+
+## 基本方針
+
+- 使い分けの単位は「画面」ではなく「データ」。1画面の中でもSSR（Server Component）とCSR（Client Component + TanStack Query）を混在させる。
+- 判断基準は次の2点。
+  - **誰のためのデータか**: 公開・非個人依存のデータはSSR、ログインユーザー個人に紐づくデータはCSR
+  - **鮮度要求**: 秒単位の即時性が不要ならSSR（+ISRでrevalidate）、操作直後に反映が必要ならCSR
+
+---
+
+## 使い分け一覧
+
+|データ/要素|方針|理由|
+|--|--|--|
+|ホーム・ゲーム一覧・ツール一覧・ゲーム詳細の本体|SSR（+ISR）|公開・SEO対象、鮮度要求が低い|
+|ランキングTOP100の表示|SSR（+ISR）|読み取り専用、多少の遅延は許容|
+|ランキング内「自分の順位」強調表示|CSR|誰が見ているか＝クライアントの認証状態に依存|
+|お気に入りボタン・ベストスコア・現在順位（ログイン時表示）|CSR（TanStack Query）|個人依存かつ更新あり|
+|スコア登録・プロフィール編集・お気に入り一覧|CSR（TanStack Query）|書き込み・SEO無関係・認証必須|
+|ゲームプレイ画面|CSR|ゲームロジック自体がクライアント側で完結|
+
+---
+
+## 実装上の注意
+
+- 1画面内でSSRとCSRを混在させる場合、公開コンテンツをServer Componentとして親に置き、個人依存/更新系の部品だけをClient Componentとして切り出す（アイランド化）。
+- 一覧の検索・フィルターは、ページ遷移を伴う絞り込みであればSSR（searchParams再フェッチ）でよいが、入力に応じた即時絞り込みを行うならCSRを検討する。
+- Client Componentから叩くAPIはServices層 → TanStack Queryの組み合わせに統一し、Server ComponentからのfetchとServices層の重複実装を避ける。
+
+---
+
+# 8. API設計との関係
+
+## 役割分担
+
+|層|責務|
+|--|--|
+|services|API通信|
+|hooks|データ取得・加工|
+|UI|表示|
+
+---
+
+# 9. 設計メリット
+
+---
+
+## ① 可読性
+- 画面ごとに構造が完結
+
+---
+
+## ② 保守性
+- 修正範囲が局所化
+
+---
+
+## ③ 拡張性
+- 画面追加が容易
+
+---
+
+## ④ チーム開発適性
+- 誰でも構造が理解可能
+
+---
+
+# 10. 今後の拡張ポイント
+
+- 管理画面追加
+- ISR revalidate間隔のチューニング
+- Edge Runtime対応
+- API BFF化
+- モノレポ化（将来）
+
+---
+
+# 11. まとめ
+
+本アーキテクチャは以下を両立する設計である：
+
+- 画面単位の完結性
+- 再利用性
+- 責務分離
+- 実務レベルの拡張性
+
+Next.jsの特性を最大限活かしつつ、  
+中〜大規模開発にも耐えうる構造として設計されている。
