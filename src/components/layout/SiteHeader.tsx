@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/layout/Logo";
@@ -20,14 +21,14 @@ export function SiteHeader() {
               href={link.href}
               className="flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <img src={link.icon} alt="" width={18} height={18} />
+              <Image src={link.icon} alt="" width={18} height={18} />
               {link.label}
             </Link>
           ))}
         </nav>
 
         <form action="/games" className="relative min-w-0 max-w-[384px] flex-[384_0_0]">
-          <img
+          <Image
             src="/images/home/icon-search.svg"
             alt=""
             width={14}
@@ -47,7 +48,7 @@ export function SiteHeader() {
             href="/profile"
             className="flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <img
+            <Image
               src="/images/home/icon-nav-profile.svg"
               alt=""
               width={18}
@@ -56,7 +57,7 @@ export function SiteHeader() {
             プロフィール
           </Link>
           <Button className="rounded-2xl px-6 py-2">
-            <img src="/images/home/icon-user.svg" alt="" width={18} height={18} />
+            <Image src="/images/home/icon-user.svg" alt="" width={18} height={18} />
             ログイン
           </Button>
         </div>

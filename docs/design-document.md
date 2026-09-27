@@ -426,17 +426,17 @@ interface ContentSummary {
   slug: string;                 // ルーティングに使用
   type: ContentType;
   title: string;
-  thumbnailUrl: string;
+  description: string | null;   // 未設定時は null
+  thumbnailUrl: string | null;  // 未設定時は null（フォールバック表示）
   category: Category;
   playCount: number;            // sort=popular に使用。バッジ等では非表示（16章）
   favoriteCount: number;
   recommended: boolean;
-  isNew?: boolean;               // API未定義。created_atからフロントで算出する暫定フィールド
+  createdAt: string;            // ISO 8601。公開から14日以内なら NEW バッジを表示（フロントで算出）
 }
 
 // 詳細（GET /contents/{slug}）
 interface ContentDetail extends ContentSummary {
-  description: string;
   isFavorite: boolean;          // 未ログイン時は常に false
   myBestScore: number | null;   // 未ログイン時は常に null
   myRank: number | null;        // 未ログイン時は常に null

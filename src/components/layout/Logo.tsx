@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 export function Logo() {
@@ -10,7 +11,7 @@ export function Logo() {
             "linear-gradient(135deg, rgb(43, 127, 255) 0%, rgb(79, 57, 246) 100%)",
         }}
       >
-        <img src="/images/home/logo-mark.svg" alt="" width={18} height={18} />
+        <Image src="/images/home/logo-mark.svg" alt="" width={18} height={18} />
       </span>
       <span className="text-lg font-bold tracking-[-0.45px] text-foreground">
         PlayHub

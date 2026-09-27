@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 
 export function HeroSection() {
@@ -12,7 +13,7 @@ export function HeroSection() {
       <div className="w-full max-w-[1280px] px-6 py-16 sm:py-28">
         <div className="flex max-w-[672px] flex-col items-start">
           <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5">
-            <img
+            <Image
               src="/images/home/icon-sparkle.svg"
               alt=""
               width={12}
@@ -40,7 +41,7 @@ export function HeroSection() {
             className="flex w-full max-w-[512px] flex-col gap-3 pt-10 sm:flex-row"
           >
             <div className="relative min-w-0 flex-1">
-              <img
+              <Image
                 src="/images/home/icon-search-hero.svg"
                 alt=""
                 width={16}

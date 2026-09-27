@@ -1,10 +1,23 @@
-import { GAMES } from "@/app/(home)/_constants/games";
+import { getContents } from "@/services/contents";
 import { FeaturedGameBanner } from "@/app/(home)/_components/FeaturedGameBanner";
 import { GameSection } from "@/app/(home)/_components/GameSection";
 import { HeroSection } from "@/app/(home)/_components/HeroSection";
 import { NewToolsSection } from "@/app/(home)/_components/NewToolsSection";
+import {
+  NEW_GAMES_SIZE,
+  NEW_TOOLS_SIZE,
+  RECOMMENDED_GAMES_SIZE,
+} from "@/app/(home)/_constants/home";
 
-export default function Home() {
+export default async function Home() {
+  const [recommendedGames, newGames, newTools] = await Promise.all([
+    getContents({ type: "GAME", recommend: true, size: RECOMMENDED_GAMES_SIZE }),
+    getContents({ type: "GAME", sort: "latest", size: NEW_GAMES_SIZE }),
+    getContents({ type: "TOOL", sort: "latest", size: NEW_TOOLS_SIZE }),
+  ]);
+
+  const featuredGame = recommendedGames.contents[0];
+
   return (
     <div className="flex w-full flex-col items-center">
       <HeroSection />
@@ -13,19 +26,19 @@ export default function Home() {
         <GameSection
           icon="/images/home/icon-section-recommend.svg"
           title="おすすめゲーム"
-          games={GAMES}
+          games={recommendedGames.contents}
         />
 
-        <FeaturedGameBanner />
+        {featuredGame && <FeaturedGameBanner game={featuredGame} />}
 
         <GameSection
           icon="/images/home/icon-section-new-games.svg"
           title="新着ゲーム"
-          games={GAMES}
+          games={newGames.contents}
           moreHref="/games"
         />
 
-        <NewToolsSection />
+        <NewToolsSection tools={newTools.contents} />
       </div>
     </div>
   );

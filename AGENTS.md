@@ -18,6 +18,7 @@ front-end実装内部のドキュメントは以下を参照する。
 
 ## 開発コマンド
 
+- 初回は `.env.example` を `.env.local` にコピーし、`API_BASE_URL` をback-endのURLに合わせる（未設定時は `http://localhost:8080/api/v1`）
 - `npm run dev` — 開発サーバー起動
 - `npm run build` — 本番ビルド
 - `npm run lint` — ESLint実行（コード変更後は必ず実行する）
