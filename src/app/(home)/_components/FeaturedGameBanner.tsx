@@ -45,7 +45,7 @@ export function FeaturedGameBanner({ game }: { game: ContentSummary }) {
           </Text>
         )}
         <Link
-          href={ROUTES.detail(game.slug)}
+          href={ROUTES.play(game.slug)}
           className={cn(
             buttonVariants(),
             "mt-2 h-11 bg-white font-bold text-[#6366f1] shadow-sm hover:bg-white/90",

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Play } from "lucide-react";
-import type { ContentSummary } from "@/types/content";
+import type { ContentSummary, ContentType } from "@/types/content";
 import { buttonVariants } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { ROUTES } from "@/constants/routes";
@@ -8,12 +8,20 @@ import { cn } from "@/lib/utils";
 import { ContentThumbnail } from "@/components/common/ContentThumbnail";
 import { getCategoryColor, isNewContent } from "@/utils/content";
 
-export function GameCard({ game }: { game: ContentSummary }) {
-  const accentColor = getCategoryColor(game.category.slug);
+// ボタンの文言（ゲームは「プレイ」、ツールは「開く」）
+const ACTION_LABEL: Record<ContentType, string> = {
+  GAME: "プレイ",
+  TOOL: "開く",
+};
+
+// ゲーム/ツール共通のカード（縦長）。HOME・一覧・詳細の関連ゲームで使う
+export function ContentCard({ content }: { content: ContentSummary }) {
+  const accentColor = getCategoryColor(content.category.slug);
+  const actionLabel = ACTION_LABEL[content.type];
 
   return (
     <div className="group relative flex w-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition duration-200 ease-out hover:scale-102 hover:shadow-md focus-within:scale-102 focus-within:shadow-md motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:focus-within:scale-100">
-      {isNewContent(game.createdAt) && (
+      {isNewContent(content.createdAt) && (
         <Text
           variant="micro"
           tone="inherit"
@@ -25,38 +33,40 @@ export function GameCard({ game }: { game: ContentSummary }) {
 
       <div className="relative h-36 w-full shrink-0">
         <ContentThumbnail
-          src={game.thumbnailUrl}
-          alt={game.title}
+          src={content.thumbnailUrl}
+          alt={content.title}
           sizes="(min-width: 1024px) 293px, 50vw"
         />
       </div>
 
       <div className="flex flex-col gap-2 p-3.5">
         <Text as="p" variant="micro" tone="inherit" style={{ color: accentColor }}>
-          {game.category.name}
+          {content.category.name}
         </Text>
         <Text variant="subheading" className="text-sm">
-          {/* タイトルのリンク範囲（::after）をカード全体に広げ、カードのどこを押しても詳細画面へ遷移させる */}
+          {/* タイトルのリンク範囲（::after）をカード全体に広げ、ボタン以外のどこを押しても詳細画面へ遷移させる */}
           <Link
-            href={ROUTES.detail(game.slug)}
+            href={ROUTES.detail(content.slug)}
             className="after:absolute after:inset-0 after:z-20 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
           >
-            {game.title}
+            {content.title}
           </Link>
         </Text>
-        {/* 遷移先はカード全体のリンクと同じため、見た目だけのボタンにする（押下はカード全体のリンクが受ける） */}
+        {/* ボタンは詳細画面を経由せず、そのままゲーム開始／ツールを開く */}
+        {/* relative z-30 でカード全体のリンク（z-20）より前面に出す */}
         {/* 背景色はカテゴリ色を style で指定するため、ホバーは opacity で表現する */}
-        <span
-          aria-hidden
+        <Link
+          href={ROUTES.play(content.slug)}
+          aria-label={`${content.title}を${actionLabel}`}
           className={cn(
             buttonVariants({ size: "sm" }),
-            "w-full rounded-2xl text-sm font-semibold text-white shadow-sm group-hover:opacity-90",
+            "relative z-30 w-full rounded-2xl text-sm font-semibold text-white shadow-sm hover:opacity-90",
           )}
           style={{ backgroundColor: accentColor }}
         >
           <Play size={11} fill="currentColor" className="size-[11px]" />
-          プレイ
-        </span>
+          {actionLabel}
+        </Link>
       </div>
     </div>
   );

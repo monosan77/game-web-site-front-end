@@ -188,6 +188,11 @@ app/contents/[slug]
 - `app` 直下には `layout.tsx` / `globals.css` / `not-found.tsx` などルーティング基盤のみを置き、画面専用の `_components` 等は置かない
 - これにより「`app/_components` = 全体共通？」という誤読を防ぎ、共通部品は `src/components` に一本化する
 
+### URLクエリで状態を切り替える画面に `loading.tsx` を置かない
+- コンテンツ一覧（`/contents`）のように、同じ画面のまま `router.replace` / `router.push` でクエリだけを変える画面には `loading.tsx` を置かない
+- 置いた状態では、サーバー起動直後の最初のクエリ変更（検索欄の × ボタンでの検索解除など）で、レスポンスは返るのに画面が切り替わらない現象を確認したため（Next.js 16.2.10）
+- 一覧のサーバー応答は十分速いため、読み込み中表示がなくても切り替え前の画面がそのまま表示されるだけで支障はない
+
 ---
 
 ## 5.2 共通構造
@@ -218,13 +223,13 @@ src
 │   │   ├── _types
 │   │   └── _constants
 │
-│   ├── contents             ← コンテンツ一覧（ゲーム/ツール共通、?type= で絞り込み）
-│   │   ├── page.tsx
-│   │   ├── _components
-│   │   ├── _hooks
-│   │   ├── _utils
-│   │   ├── _types
-│   │   ├── _constants
+│   ├── contents
+│   │   ├── (list)           ← コンテンツ一覧（URL は /contents。error.tsx を一覧だけに効かせるためルートグループに置く）
+│   │   │   ├── page.tsx
+│   │   │   ├── error.tsx    ※ loading.tsx は置かない（下記）
+│   │   │   ├── _components
+│   │   │   ├── _utils
+│   │   │   └── _constants
 │   │   └── [slug]           ← コンテンツ詳細（ゲーム/ツール共通）
 │   │       ├── page.tsx
 │   │       ├── loading.tsx

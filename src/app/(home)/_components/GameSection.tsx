@@ -3,7 +3,7 @@ import { ChevronRight, type LucideIcon } from "lucide-react";
 import type { ContentSummary } from "@/types/content";
 import { Text } from "@/components/ui/Text";
 import { EmptyMessage } from "@/app/(home)/_components/EmptyMessage";
-import { GameCard } from "@/components/common/GameCard";
+import { ContentCard } from "@/components/common/ContentCard";
 
 type GameSectionProps = {
   icon: LucideIcon;
@@ -34,7 +34,7 @@ export function GameSection({ icon: Icon, title, games, moreHref }: GameSectionP
       {games.length > 0 ? (
         <div className="grid grid-cols-2 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {games.map((game) => (
-            <GameCard key={game.id} game={game} />
+            <ContentCard key={game.id} content={game} />
           ))}
         </div>
       ) : (
