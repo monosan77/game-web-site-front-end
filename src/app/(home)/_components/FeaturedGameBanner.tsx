@@ -1,7 +1,11 @@
-import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import type { ContentSummary } from "@/types/content";
-import { ContentThumbnail } from "@/app/(home)/_components/ContentThumbnail";
+import { buttonVariants } from "@/components/ui/Button";
+import { Text } from "@/components/ui/Text";
+import { ROUTES } from "@/constants/routes";
+import { cn } from "@/lib/utils";
+import { ContentThumbnail } from "@/components/common/ContentThumbnail";
 
 export function FeaturedGameBanner({ game }: { game: ContentSummary }) {
   return (
@@ -17,27 +21,42 @@ export function FeaturedGameBanner({ game }: { game: ContentSummary }) {
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col items-start gap-3">
-        <span className="rounded-full bg-white/20 px-2.5 py-1 text-xs font-bold text-white">
+        <Text
+          variant="label"
+          tone="inherit"
+          className="rounded-full bg-white/20 px-2.5 py-1 text-white"
+        >
           {game.category.name}
-        </span>
-        <h3 className="text-3xl font-bold tracking-[-0.9px] text-white sm:text-4xl">
+        </Text>
+        <Text
+          as="h3"
+          variant="title"
+          tone="inherit"
+          className="tracking-[-0.9px] text-white sm:text-4xl"
+        >
           {game.title}
-        </h3>
+        </Text>
         {game.description && (
-          <p className="max-w-md text-base leading-relaxed text-white/75">
+          <Text
+            tone="inherit"
+            className="max-w-md text-base leading-relaxed text-white/75"
+          >
             {game.description}
-          </p>
+          </Text>
         )}
         <Link
-          href={`/games/${game.slug}`}
-          className="mt-2 flex items-center gap-1 rounded-2xl bg-white px-6 py-3 text-sm font-bold text-[#6366f1] shadow-sm transition-opacity hover:opacity-90"
+          href={ROUTES.detail(game.slug)}
+          className={cn(
+            buttonVariants(),
+            "mt-2 h-11 bg-white font-bold text-[#6366f1] shadow-sm hover:bg-white/90",
+          )}
         >
           今すぐプレイ
-          <Image
-            src="/images/home/icon-arrow-right.svg"
-            alt=""
-            width={18}
-            height={18}
+          <ArrowRight
+            size={18}
+            strokeWidth={4 / 3}
+            absoluteStrokeWidth
+            className="size-[18px]"
           />
         </Link>
       </div>

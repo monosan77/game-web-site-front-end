@@ -1,11 +1,12 @@
-import Image from "next/image";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { Gamepad2, LogIn, Search, User, Wrench } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { Logo } from "@/components/layout/Logo";
+import { ROUTES, SEARCH_ACTION, SEARCH_QUERY_NAME } from "@/constants/routes";
 
 const NAV_LINKS = [
-  { href: "/games", label: "ゲーム", icon: "/images/home/icon-nav-games.svg" },
-  { href: "/tools", label: "ツール", icon: "/images/home/icon-nav-tools.svg" },
+  { href: ROUTES.contents("GAME"), label: "ゲーム", icon: Gamepad2 },
+  { href: ROUTES.contents("TOOL"), label: "ツール", icon: Wrench },
 ];
 
 export function SiteHeader() {
@@ -15,29 +16,26 @@ export function SiteHeader() {
         <Logo />
 
         <nav className="flex items-center gap-1">
-          {NAV_LINKS.map((link) => (
+          {NAV_LINKS.map(({ href, label, icon: Icon }) => (
             <Link
-              key={link.href}
-              href={link.href}
+              key={href}
+              href={href}
               className="flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <Image src={link.icon} alt="" width={18} height={18} />
-              {link.label}
+              <Icon size={18} strokeWidth={1.25} absoluteStrokeWidth />
+              {label}
             </Link>
           ))}
         </nav>
 
-        <form action="/games" className="relative min-w-0 max-w-[384px] flex-[384_0_0]">
-          <Image
-            src="/images/home/icon-search.svg"
-            alt=""
-            width={14}
-            height={14}
-            className="pointer-events-none absolute left-[14px] top-1/2 -translate-y-1/2"
+        <form action={SEARCH_ACTION} className="relative min-w-0 max-w-[384px] flex-[384_0_0]">
+          <Search
+            size={14}
+            className="pointer-events-none absolute left-[14px] top-1/2 -translate-y-1/2 text-muted-foreground"
           />
           <input
             type="search"
-            name="q"
+            name={SEARCH_QUERY_NAME}
             placeholder="ゲーム・ツールを検索..."
             className="h-[38px] w-full rounded-full border border-border bg-muted pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none"
           />
@@ -45,19 +43,15 @@ export function SiteHeader() {
 
         <div className="flex flex-1 items-center justify-end gap-2">
           <Link
-            href="/profile"
+            href={ROUTES.profile}
             className="flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <Image
-              src="/images/home/icon-nav-profile.svg"
-              alt=""
-              width={18}
-              height={18}
-            />
+            <User size={18} strokeWidth={1.25} absoluteStrokeWidth />
             プロフィール
           </Link>
-          <Button className="rounded-2xl px-6 py-2">
-            <Image src="/images/home/icon-user.svg" alt="" width={18} height={18} />
+          <Button>
+            {/* Button は子の svg を size-4 にするため、size- クラスで上書きする */}
+            <LogIn size={18} strokeWidth={7 / 6} absoluteStrokeWidth className="size-[18px]" />
             ログイン
           </Button>
         </div>

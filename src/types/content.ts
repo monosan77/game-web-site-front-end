@@ -22,6 +22,31 @@ export type ContentSummary = {
   createdAt: string;
 };
 
+export type Tag = {
+  id: string;
+  name: string;
+  slug: string;
+};
+
+// GET /contents/{slug} のレスポンス型
+export type ContentDetail = {
+  id: string;
+  slug: string;
+  type: ContentType;
+  title: string;
+  description: string | null;
+  thumbnailUrl: string | null;
+  category: Category;
+  tags: Tag[];
+  playCount: number;
+  favoriteCount: number;
+  createdAt: string;
+  // 以下はログイン時のみ実値（未ログイン時は false / null）
+  isFavorite: boolean;
+  myBestScore: number | null;
+  myRank: number | null;
+};
+
 export type Pagination = {
   page: number;
   size: number;

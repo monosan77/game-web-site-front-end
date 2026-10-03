@@ -128,6 +128,10 @@ body {
 
 `text-2xs` は `@theme inline` でカスタム定義（`--text-2xs: 0.625rem`）。
 
+実装では `src/components/ui/Text.tsx` の `Text` コンポーネントを使う。`variant`（`display` / `title` / `heading` / `subheading` / `body` / `label` / `micro`）が上表の Role に対応し、`tone`（`default` / `muted` / `inherit`）で色を指定する。タグは variant ごとの既定値（heading → `h2` など）を持ち、`as` で上書きできる。一度きりの装飾（グラデーション文字など）は `className` で上書きしてよい。
+
+> 実装上、Subheading（カードタイトル）はデザインに合わせて `font-bold` としている。
+
 ---
 
 ## 4. 角丸（Border Radius）
@@ -368,9 +372,8 @@ max-w-7xl   → コンテナ最大幅（1280px）
 
 ```
 /                   → HomePage（ルートレイアウト内）
-/games              → GameListPage（ルートレイアウト内・type=GAME固定）
-/tools              → ToolListPage（ルートレイアウト内・type=TOOL固定）
-/games/:slug        → ContentDetailPage（ルートレイアウト内・ゲーム/ツール共通、typeで出し分け）
+/contents           → ContentListPage（ルートレイアウト内・ゲーム/ツール共通、?type=GAME / ?type=TOOL で絞り込み）
+/contents/:slug       → ContentDetailPage（ルートレイアウト内・ゲーム/ツール共通、typeで出し分け）
 /favorites          → FavoritesPage（ルートレイアウト内）
 /profile            → ProfilePage（ルートレイアウト内・タブ切替 + インライン編集、13章参照）
 /play/:slug         → GamePlayPage（全画面・ルートレイアウト外）
@@ -378,7 +381,7 @@ max-w-7xl   → コンテナ最大幅（1280px）
 
 `/play/:slug` はヘッダー・フッターなし。
 
-> 補足: front-end は Next.js（App Router）採用のため、上記パスは `react-router-dom` の Route 定義ではなく `src/app/` 配下のディレクトリ構成（`app/games/page.tsx`、`app/games/[slug]/page.tsx` 等）で実装すること。`/play/:slug` はルートレイアウトを分離するため、Route Group（例: `app/(fullscreen)/play/[slug]/page.tsx`）の利用を検討する。
+> 補足: front-end は Next.js（App Router）採用のため、上記パスは `react-router-dom` の Route 定義ではなく `src/app/` 配下のディレクトリ構成（`app/contents/page.tsx`、`app/contents/[slug]/page.tsx` 等）で実装すること。`/play/:slug` はルートレイアウトを分離するため、Route Group（例: `app/(fullscreen)/play/[slug]/page.tsx`）の利用を検討する。
 
 ### 識別子は `slug`（`id` ではない）
 
@@ -400,9 +403,9 @@ max-w-7xl   → コンテナ最大幅（1280px）
 
 | 画面 | 扱い |
 |---|---|
-| ツール一覧 | `/tools` として新規追加（`/games` と同一コンポーネント構成、`type=TOOL` 固定） |
+| ツール一覧 | 別ルートにはせず、ゲーム一覧と共通の `/contents` 画面を `?type=TOOL` で絞り込んで表示する |
 | プロフィール編集 | 別ルートにはせず、`/profile` 内のインライン編集フォームとして実装（13章参照） |
-| ランキング | 別ルートにはせず、`/games/:slug`（コンテンツ詳細）内のTOP100セクションとして実装（`requirements.md` 7.4 の記述に準拠） |
+| ランキング | 別ルートにはせず、`/contents/:slug`（コンテンツ詳細）内のTOP100セクションとして実装（`requirements.md` 7.4 の記述に準拠） |
 | プレイ履歴 | 別ルートにはせず、`/profile` 内の「最近遊んだゲーム」タブとして実装（`requirements.md` 7.8 準拠）。`architecture.md` に例示されている `app/history` ディレクトリを使う場合は、`/profile` のタブ用の内部実装（hooks/servicesの置き場所）として使用し、独立した訪問可能ルートにはしない |
 
 ---
@@ -436,7 +439,8 @@ interface ContentSummary {
 }
 
 // 詳細（GET /contents/{slug}）
-interface ContentDetail extends ContentSummary {
+interface ContentDetail extends Omit<ContentSummary, 'recommended'> {
+  tags: { id: string; name: string; slug: string }[];  // タグ名の昇順
   isFavorite: boolean;          // 未ログイン時は常に false
   myBestScore: number | null;   // 未ログイン時は常に null
   myRank: number | null;        // 未ログイン時は常に null
@@ -450,6 +454,7 @@ interface ContentDetail extends ContentSummary {
 - `isTool` を廃止し、API と同じ `type: 'GAME' | 'TOOL'` に統一（真偽値の重複管理を避ける）
 - `isFeatured` / `isRecommended` / `isRecommendedTool` を廃止し、API と同じ `recommended: boolean` に統一（`ER.md` の `RECOMMENDED_CONTENTS` テーブルは優先度・期間を持つが、フロントで消費するのは真偽値のみ）
 - `tags: string[]` を廃止（`ER.md` / `api-design.md` にタグ相当のカラム・フィールドが存在しないため。タグ絞り込みUIが必要な場合はバックエンドへの追加要望として別途起票する）
+  - → ゲーム詳細画面の実装に伴い、`TAGS` / `CONTENT_TAGS` テーブルと詳細APIの `tags`（`{ id, name, slug }[]`）として復活
 - `bestScore` → `myBestScore`、命名をAPIレスポンスに合わせた
 - `longDescription` を `description` に統合（API側は `description` 一本のみ）
 - `isFavorite` を追加（お気に入りボタンの表示状態に必要）

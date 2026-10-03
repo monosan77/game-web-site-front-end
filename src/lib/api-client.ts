@@ -1,4 +1,13 @@
-const API_BASE_URL = process.env.API_BASE_URL ?? "http://localhost:8080/api/v1";
+const SERVER_API_BASE_URL = process.env.API_BASE_URL ?? "http://localhost:8080/api/v1";
+
+// ブラウザからは next.config.ts の rewrites を経由して同一オリジンで呼び出す
+const CLIENT_API_BASE_PATH = "/api/v1";
+
+function resolveBaseUrl(): string {
+  return typeof window === "undefined"
+    ? SERVER_API_BASE_URL
+    : `${window.location.origin}${CLIENT_API_BASE_PATH}`;
+}
 
 type QueryValue = string | number | boolean | undefined;
 
@@ -17,9 +26,9 @@ type ApiFetchOptions = RequestInit & {
   query?: Record<string, QueryValue>;
 };
 
-// Server Component から back-end API を呼び出すための共通 fetch
+// back-end API を呼び出すための共通 fetch（Server Component / Client Component 共通）
 export async function apiFetch<T>(path: string, { query, ...init }: ApiFetchOptions = {}): Promise<T> {
-  const url = new URL(`${API_BASE_URL}${path}`);
+  const url = new URL(`${resolveBaseUrl()}${path}`);
   if (query) {
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined) {

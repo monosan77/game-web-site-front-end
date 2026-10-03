@@ -4,6 +4,10 @@
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
 
+## 回答言語
+
+ユーザーへの回答は、作業途中の報告・最終まとめを含めてすべて日本語で書くこと（コード・コマンド・識別子はそのままでよい）。
+
 ## プロジェクト共通ドキュメント
 
 要件定義・API設計・認証設計・データモデルなど、back-endと共有する設計ドキュメントは `../doc-repo/` にある。作業前に `../doc-repo/AGENTS.md` を読むこと。
@@ -32,4 +36,5 @@ front-end実装内部のドキュメントは以下を参照する。
 - **画面単位のColocation**: 画面専用のcomponents/hooks/utils/types/constantsは `app/**/_components` 等その画面のディレクトリ配下に置き、複数画面で再利用するものだけを直下の `components/` `hooks/` 等に上げる。
 - **状態管理の使い分け**: サーバー由来のデータ（APIレスポンス・キャッシュ）はTanStack Query、UI状態（モーダル開閉など画面をまたぐ一時状態）はJotai、コンポーネントローカルな状態はuseStateを使う。三者を混同しない。
 - **パスエイリアス**: importは相対パスではなく `@/*`（`src/*` を指す）を使う。
+- **アイコン**: Figmaのアイコンは Lucide で描かれているため、SVGファイルを書き出さず `lucide-react` のコンポーネントを使う。サイズは `size`、色は `text-*`（塗りは `fill-*` / `fill="currentColor"`）、線幅がデザインと異なる場合は `strokeWidth` と `absoluteStrokeWidth` で指定する。現行の Lucide に同じ形がない場合のみ `src/components/icons/` に `createLucideIcon` で定義する（例: `SparklesPlus`）。`Button` / `buttonVariants` 内のアイコンは子の svg が `size-4` に固定されるため、`className="size-[18px]"` のように `size-` クラスで上書きする。
 - 新しいNext.js APIを使う場合は先頭の「This is NOT the Next.js you know」の注意に従い、`node_modules/next/dist/docs/` を確認してから実装する。

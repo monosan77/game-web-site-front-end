@@ -1,23 +1,24 @@
-import Image from "next/image";
 import Link from "next/link";
+import { ChevronRight, type LucideIcon } from "lucide-react";
 import type { ContentSummary } from "@/types/content";
+import { Text } from "@/components/ui/Text";
 import { EmptyMessage } from "@/app/(home)/_components/EmptyMessage";
-import { GameCard } from "@/app/(home)/_components/GameCard";
+import { GameCard } from "@/components/common/GameCard";
 
 type GameSectionProps = {
-  icon: string;
+  icon: LucideIcon;
   title: string;
   games: ContentSummary[];
   moreHref?: string;
 };
 
-export function GameSection({ icon, title, games, moreHref }: GameSectionProps) {
+export function GameSection({ icon: Icon, title, games, moreHref }: GameSectionProps) {
   return (
     <section className="flex w-full flex-col gap-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <Image src={icon} alt="" width={20} height={20} />
-          <h2 className="text-xl font-bold text-foreground">{title}</h2>
+          <Icon size={20} className="text-primary" />
+          <Text variant="heading">{title}</Text>
         </div>
         {moreHref && (
           <Link
@@ -25,12 +26,7 @@ export function GameSection({ icon, title, games, moreHref }: GameSectionProps) 
             className="flex items-center gap-1 text-sm font-medium text-primary hover:underline"
           >
             もっと見る
-            <Image
-              src="/images/home/icon-chevron-right.svg"
-              alt=""
-              width={14}
-              height={14}
-            />
+            <ChevronRight size={14} />
           </Link>
         )}
       </div>

@@ -1,19 +1,21 @@
 import Link from "next/link";
 import { Logo } from "@/components/layout/Logo";
+import { Text } from "@/components/ui/Text";
+import { ROUTES } from "@/constants/routes";
 
 const FOOTER_COLUMNS = [
   {
     heading: "コンテンツ",
     links: [
-      { href: "/games", label: "ゲーム一覧" },
-      { href: "/tools", label: "ツール一覧" },
-      { href: "/favorites", label: "お気に入り" },
+      { href: ROUTES.contents("GAME"), label: "ゲーム一覧" },
+      { href: ROUTES.contents("TOOL"), label: "ツール一覧" },
+      { href: ROUTES.favorites, label: "お気に入り" },
     ],
   },
   {
     heading: "アカウント",
     links: [
-      { href: "/profile", label: "プロフィール" },
+      { href: ROUTES.profile, label: "プロフィール" },
       { href: "/login", label: "ログイン / 新規登録" },
     ],
   },
@@ -34,15 +36,17 @@ export function SiteFooter() {
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <Logo />
-            <p className="pt-4 text-sm text-muted-foreground">
+            <Text tone="muted" className="pt-4">
               パズル・ゲーム・便利ツールをひとつに。
               <br />
               ブラウザだけで、いつでも無料で。
-            </p>
+            </Text>
           </div>
           {FOOTER_COLUMNS.map((column) => (
             <div key={column.heading}>
-              <h4 className="text-sm font-bold text-foreground">{column.heading}</h4>
+              <Text as="h4" className="font-bold">
+                {column.heading}
+              </Text>
               <ul className="flex flex-col gap-2.5 pt-4">
                 {column.links.map((link) => (
                   <li key={link.href}>
@@ -60,10 +64,12 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-10 flex flex-col items-center gap-2 border-t border-border pt-6 sm:flex-row sm:justify-between">
-          <p className="text-xs text-muted-foreground">
+          <Text as="p" variant="label" tone="muted" className="font-normal">
             © 2024 PlayHub. All rights reserved.
-          </p>
-          <p className="text-xs text-muted-foreground">随時コンテンツ更新中 🎮</p>
+          </Text>
+          <Text as="p" variant="label" tone="muted" className="font-normal">
+            随時コンテンツ更新中 🎮
+          </Text>
         </div>
       </div>
     </footer>

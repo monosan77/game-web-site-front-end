@@ -170,7 +170,7 @@ backend
 ## 5.1 画面単位構造（Colocation）
 
 ```text
-app/games/[slug]
+app/contents/[slug]
   ├ page.tsx
   ├ _components
   ├ _hooks
@@ -218,16 +218,14 @@ src
 │   │   ├── _types
 │   │   └── _constants
 │
-│   ├── games
+│   ├── contents             ← コンテンツ一覧（ゲーム/ツール共通、?type= で絞り込み）
 │   │   ├── page.tsx
 │   │   ├── _components
 │   │   ├── _hooks
 │   │   ├── _utils
 │   │   ├── _types
-│   │   └── _constants
-│   │
-│   ├── games
-│   │   └── [slug]
+│   │   ├── _constants
+│   │   └── [slug]           ← コンテンツ詳細（ゲーム/ツール共通）
 │   │       ├── page.tsx
 │   │       ├── loading.tsx
 │   │       ├── _components

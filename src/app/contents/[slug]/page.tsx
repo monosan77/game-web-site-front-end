@@ -1,0 +1,90 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { ApiError } from "@/lib/api-client";
+import { getContent, getContents } from "@/services/contents";
+import type { ContentDetail } from "@/types/content";
+import { ROUTES } from "@/constants/routes";
+import { ContentHero } from "@/app/contents/[slug]/_components/ContentHero";
+import { ContentTitle } from "@/app/contents/[slug]/_components/ContentTitle";
+import { DescriptionCard } from "@/app/contents/[slug]/_components/DescriptionCard";
+import { DetailBreadcrumb } from "@/app/contents/[slug]/_components/DetailBreadcrumb";
+import { PlayActionsCard } from "@/app/contents/[slug]/_components/PlayActionsCard";
+import { RankingSection } from "@/app/contents/[slug]/_components/RankingSection";
+import { RankingTop3Card } from "@/app/contents/[slug]/_components/RankingTop3Card";
+import { RelatedContents } from "@/app/contents/[slug]/_components/RelatedContents";
+import { TagsCard } from "@/app/contents/[slug]/_components/TagsCard";
+import { RELATED_CONTENTS_SIZE } from "@/app/contents/[slug]/_constants/detail";
+
+type PageProps = {
+  params: Promise<{ slug: string }>;
+};
+
+// ビルド時には生成せず、初回アクセス時に生成して ISR でキャッシュする
+export async function generateStaticParams() {
+  return [];
+}
+
+// 存在しない slug は 404 にする
+async function getContentOrNotFound(slug: string): Promise<ContentDetail> {
+  try {
+    return await getContent(slug);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) {
+      notFound();
+    }
+    throw e;
+  }
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const content = await getContentOrNotFound(slug);
+  return {
+    title: `${content.title} | PlayHub`,
+    description: content.description ?? undefined,
+  };
+}
+
+// コンテンツ詳細（ゲーム/ツール共通）。ランキングはゲームのみ表示する
+export default async function ContentDetailPage({ params }: PageProps) {
+  const { slug } = await params;
+  const content = await getContentOrNotFound(slug);
+  const isGame = content.type === "GAME";
+
+  // 同じ種類・同じカテゴリのコンテンツ（自分自身を除く）
+  const relatedSize = RELATED_CONTENTS_SIZE[content.type];
+  const sameCategory = await getContents({
+    type: content.type,
+    category: content.category.slug,
+    size: relatedSize + 1,
+  });
+  const relatedContents = sameCategory.contents
+    .filter((related) => related.id !== content.id)
+    .slice(0, relatedSize);
+
+  const playHref = ROUTES.play(content.slug);
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-6 pb-[90px] pt-8">
+      <DetailBreadcrumb type={content.type} title={content.title} />
+
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_384px]">
+        <div className="flex min-w-0 flex-col gap-8">
+          <ContentHero content={content} />
+          <ContentTitle content={content} />
+          <DescriptionCard content={content} />
+          {isGame && <RankingSection slug={content.slug} playHref={playHref} />}
+          {relatedContents.length > 0 && (
+            <RelatedContents type={content.type} contents={relatedContents} />
+          )}
+        </div>
+
+        <aside className="flex flex-col gap-6">
+          <PlayActionsCard type={content.type} playHref={playHref} />
+          {isGame && <RankingTop3Card slug={content.slug} />}
+          {content.tags.length > 0 && <TagsCard tags={content.tags} />}
+        </aside>
+      </div>
+    </div>
+  );
+}

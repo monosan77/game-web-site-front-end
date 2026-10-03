@@ -1,4 +1,7 @@
+import { Zap } from "lucide-react";
 import { getContents } from "@/services/contents";
+import { SparklesPlus } from "@/components/icons/SparklesPlus";
+import { ROUTES } from "@/constants/routes";
 import { FeaturedGameBanner } from "@/app/(home)/_components/FeaturedGameBanner";
 import { GameSection } from "@/app/(home)/_components/GameSection";
 import { HeroSection } from "@/app/(home)/_components/HeroSection";
@@ -24,7 +27,7 @@ export default async function Home() {
 
       <div className="flex w-full max-w-[1280px] flex-col gap-10 px-6 py-10">
         <GameSection
-          icon="/images/home/icon-section-recommend.svg"
+          icon={SparklesPlus}
           title="おすすめゲーム"
           games={recommendedGames.contents}
         />
@@ -32,10 +35,10 @@ export default async function Home() {
         {featuredGame && <FeaturedGameBanner game={featuredGame} />}
 
         <GameSection
-          icon="/images/home/icon-section-new-games.svg"
+          icon={Zap}
           title="新着ゲーム"
           games={newGames.contents}
-          moreHref="/games"
+          moreHref={ROUTES.contents("GAME")}
         />
 
         <NewToolsSection tools={newTools.contents} />

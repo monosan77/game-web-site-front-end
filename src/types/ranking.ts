@@ -1,0 +1,20 @@
+import type { Pagination } from "@/types/content";
+
+// GET /contents/{slug}/ranking のレスポンス型（doc-repo/03-api/api-design.md に準拠）
+
+export type RankingEntry = {
+  rank: number;
+  score: number;
+  nickname: string;
+  iconUrl: string | null;
+};
+
+export type RankingListResponse = {
+  rankings: RankingEntry[];
+  pagination: Pagination;
+};
+
+export type RankingListParams = {
+  page?: number;
+  size?: number;
+};
