@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Gamepad2 } from "lucide-react";
 
-export function Logo() {
+// ロゴの見た目のみ（リンクなし）。ログインモーダルなどリンクにしない場所で使う
+export function LogoMark() {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2.5">
+    <span className="flex shrink-0 items-center gap-2.5">
       <span
         className="flex size-9 shrink-0 items-center justify-center rounded-2xl shadow-[0_4px_3px_rgba(0,0,0,0.1),0_2px_2px_rgba(0,0,0,0.1)]"
         style={{
@@ -16,6 +17,14 @@ export function Logo() {
       <span className="text-lg font-bold tracking-[-0.45px] text-foreground">
         PlayHub
       </span>
+    </span>
+  );
+}
+
+export function Logo() {
+  return (
+    <Link href="/" className="flex shrink-0">
+      <LogoMark />
     </Link>
   );
 }

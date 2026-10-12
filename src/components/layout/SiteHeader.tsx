@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Gamepad2, LogIn, Search, User, Wrench } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Gamepad2, Search, Wrench } from "lucide-react";
+import { HeaderAuthActions } from "@/components/layout/HeaderAuthActions";
 import { Logo } from "@/components/layout/Logo";
 import { ROUTES, SEARCH_ACTION, SEARCH_QUERY_NAME } from "@/constants/routes";
 
@@ -41,20 +41,7 @@ export function SiteHeader() {
           />
         </form>
 
-        <div className="flex flex-1 items-center justify-end gap-2">
-          <Link
-            href={ROUTES.profile}
-            className="flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <User size={18} strokeWidth={1.25} absoluteStrokeWidth />
-            プロフィール
-          </Link>
-          <Button>
-            {/* Button は子の svg を size-4 にするため、size- クラスで上書きする */}
-            <LogIn size={18} strokeWidth={7 / 6} absoluteStrokeWidth className="size-[18px]" />
-            ログイン
-          </Button>
-        </div>
+        <HeaderAuthActions />
       </div>
     </header>
   );

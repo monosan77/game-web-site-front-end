@@ -3,6 +3,8 @@ import { Inter, Geist_Mono } from "next/font/google";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { QueryProvider } from "@/components/providers/QueryProvider";
+import { JotaiProvider } from "@/components/providers/JotaiProvider";
+import { LoginModal } from "@/components/auth/LoginModal";
 import "./globals.css";
 
 const inter = Inter({
@@ -32,9 +34,12 @@ export default function RootLayout({
     >
       <body className="flex min-h-full flex-col">
         <QueryProvider>
-          <SiteHeader />
-          <main className="flex flex-1 flex-col">{children}</main>
-          <SiteFooter />
+          <JotaiProvider>
+            <SiteHeader />
+            <main className="flex flex-1 flex-col">{children}</main>
+            <SiteFooter />
+            <LoginModal />
+          </JotaiProvider>
         </QueryProvider>
       </body>
     </html>
