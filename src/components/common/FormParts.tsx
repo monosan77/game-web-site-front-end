@@ -1,7 +1,7 @@
 import { CircleAlert, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 
-export function AuthSubmitButton({ pending, children }: { pending: boolean; children: React.ReactNode }) {
+export function SubmitButton({ pending, children }: { pending: boolean; children: React.ReactNode }) {
   return (
     <Button
       type="submit"

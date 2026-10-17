@@ -2,9 +2,9 @@
 
 import { Mail } from "lucide-react";
 import { AuthField, PasswordField } from "@/components/auth/AuthField";
-import { AuthSubmitButton, FormError } from "@/components/auth/AuthFormParts";
+import { SubmitButton, FormError } from "@/components/common/FormParts";
 import { useLogin } from "@/hooks/useAuthMutations";
-import { getAuthErrorMessage } from "@/utils/auth";
+import { getFormErrorMessage } from "@/utils/apiError";
 
 type LoginFormProps = {
   initialError?: string;
@@ -26,7 +26,7 @@ export function LoginForm({ initialError, onSuccess }: LoginFormProps) {
     );
   }
 
-  const error = loginMutation.error ? getAuthErrorMessage(loginMutation.error) : initialError;
+  const error = loginMutation.error ? getFormErrorMessage(loginMutation.error) : initialError;
 
   return (
     <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
@@ -47,7 +47,7 @@ export function LoginForm({ initialError, onSuccess }: LoginFormProps) {
         required
       />
       {error && <FormError message={error} />}
-      <AuthSubmitButton pending={loginMutation.isPending}>ログイン</AuthSubmitButton>
+      <SubmitButton pending={loginMutation.isPending}>ログイン</SubmitButton>
     </form>
   );
 }

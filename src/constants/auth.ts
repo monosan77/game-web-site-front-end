@@ -8,5 +8,4 @@ export const AUTH_ERROR_QUERY_NAME = "authError";
 
 export const AUTH_ERROR_MESSAGES = {
   oauthFailed: "Googleログインに失敗しました。もう一度お試しください。",
-  unexpected: "エラーが発生しました。時間をおいてもう一度お試しください。",
 } as const;
