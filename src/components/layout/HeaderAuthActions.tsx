@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LogIn, User } from "lucide-react";
+import { Heart, LogIn, User } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { ROUTES } from "@/constants/routes";
 import { useLoginModal } from "@/hooks/useLoginModal";
@@ -16,30 +16,59 @@ export function HeaderAuthActions() {
   const { open } = useLoginModal();
   const loggedIn = Boolean(me);
 
+  const favoritesContent = (
+    <>
+      <Heart size={18} strokeWidth={1.25} absoluteStrokeWidth />
+      お気に入り
+    </>
+  );
   const profileContent = (
     <>
       <User size={18} strokeWidth={1.25} absoluteStrokeWidth />
       プロフィール
     </>
   );
-
+  console.log(loggedIn, "me");
   return (
     <div className="flex flex-1 items-center justify-end gap-2">
+      {loggedIn ? (
+        <Link href={ROUTES.favorites} className={NAV_ITEM_CLASS}>
+          {favoritesContent}
+        </Link>
+      ) : (
+        // 未ログインでお気に入りを開こうとした場合はログイン後にお気に入りへ遷移する
+        <button
+          type="button"
+          onClick={() => open({ redirectTo: ROUTES.favorites })}
+          className={NAV_ITEM_CLASS}
+        >
+          {favoritesContent}
+        </button>
+      )}
       {loggedIn ? (
         <Link href={ROUTES.profile} className={NAV_ITEM_CLASS}>
           {profileContent}
         </Link>
       ) : (
         // 未ログインでプロフィールを開こうとした場合はログイン後にプロフィールへ遷移する
-        <button type="button" onClick={() => open({ redirectTo: ROUTES.profile })} className={NAV_ITEM_CLASS}>
+        <button
+          type="button"
+          onClick={() => open({ redirectTo: ROUTES.profile })}
+          className={NAV_ITEM_CLASS}
+        >
           {profileContent}
         </button>
       )}
-      {!loggedIn && (
+      {!loggedIn && !isPending && (
         // ログイン状態の取得中はレイアウトがずれないよう場所だけ確保する
-        <Button onClick={() => open()} className={isPending ? "invisible" : undefined}>
+        <Button onClick={() => open()}>
           {/* Button は子の svg を size-4 にするため、size- クラスで上書きする */}
-          <LogIn size={18} strokeWidth={7 / 6} absoluteStrokeWidth className="size-[18px]" />
+          <LogIn
+            size={18}
+            strokeWidth={7 / 6}
+            absoluteStrokeWidth
+            className="size-[18px]"
+          />
           ログイン
         </Button>
       )}

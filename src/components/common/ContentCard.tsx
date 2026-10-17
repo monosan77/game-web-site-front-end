@@ -6,6 +6,7 @@ import { Text } from "@/components/ui/Text";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/utils";
 import { ContentThumbnail } from "@/components/common/ContentThumbnail";
+import { FavoriteIconButton } from "@/components/common/FavoriteIconButton";
 import { getCategoryColor, isNewContent } from "@/utils/content";
 
 // ボタンの文言（ゲームは「プレイ」、ツールは「開く」）
@@ -36,6 +37,13 @@ export function ContentCard({ content }: { content: ContentSummary }) {
           src={content.thumbnailUrl}
           alt={content.title}
           sizes="(min-width: 1024px) 293px, 50vw"
+        />
+        {/* z-30 でカード全体のリンク（z-20）より前面に出す */}
+        <FavoriteIconButton
+          contentId={content.id}
+          iconSize={18}
+          iconStrokeWidth={1.25}
+          className="absolute right-2.5 top-2.5 z-30 rounded-[18px] border-2 bg-background"
         />
       </div>
 

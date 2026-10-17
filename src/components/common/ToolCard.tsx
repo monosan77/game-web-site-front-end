@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { Heart, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import type { ContentSummary } from "@/types/content";
 import { buttonVariants } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/utils";
 import { ContentThumbnail } from "@/components/common/ContentThumbnail";
+import { FavoriteIconButton } from "@/components/common/FavoriteIconButton";
 
 export function ToolCard({ tool }: { tool: ContentSummary }) {
   return (
@@ -40,14 +41,7 @@ export function ToolCard({ tool }: { tool: ContentSummary }) {
             />
             開く
           </Link>
-          {/* TODO: 認証実装後に POST/DELETE /favorites と連携する */}
-          <button
-            type="button"
-            aria-label="お気に入りに追加"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border transition-colors hover:bg-muted"
-          >
-            <Heart size={15} className="text-muted-foreground" />
-          </button>
+          <FavoriteIconButton contentId={tool.id} iconSize={15} className="border" />
         </div>
       </div>
     </div>

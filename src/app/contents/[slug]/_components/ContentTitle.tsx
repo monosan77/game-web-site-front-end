@@ -1,6 +1,6 @@
-import { Heart } from "lucide-react";
 import type { ContentDetail } from "@/types/content";
 import { Text } from "@/components/ui/Text";
+import { FavoriteIconButton } from "@/components/common/FavoriteIconButton";
 
 export function ContentTitle({ content }: { content: ContentDetail }) {
   return (
@@ -11,14 +11,7 @@ export function ContentTitle({ content }: { content: ContentDetail }) {
         </Text>
         <Text variant="title">{content.title}</Text>
       </div>
-      {/* TODO: 認証実装後に POST/DELETE /favorites と連携する */}
-      <button
-        type="button"
-        aria-label="お気に入りに追加"
-        className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-border transition-colors hover:bg-muted"
-      >
-        <Heart size={18} strokeWidth={1.25} absoluteStrokeWidth className="text-muted-foreground" />
-      </button>
+      <FavoriteIconButton contentId={content.id} iconSize={18} iconStrokeWidth={1.25} className="border-2" />
     </div>
   );
 }
