@@ -193,6 +193,15 @@ app/contents/[slug]
 - 置いた状態では、サーバー起動直後の最初のクエリ変更（検索欄の × ボタンでの検索解除など）で、レスポンスは返るのに画面が切り替わらない現象を確認したため（Next.js 16.2.10）
 - 一覧のサーバー応答は十分速いため、読み込み中表示がなくても切り替え前の画面がそのまま表示されるだけで支障はない
 
+### プレイ画面とゲーム本体
+- プレイ画面（`/play/[slug]`）はヘッダー・フッターを出さない全画面とする。Provider・ログインモーダルは共通で使うためレイアウトは分けず、ルートレイアウトの `components/layout/HideOnFullscreen` が `constants/routes.ts` の `FULLSCREEN_PATH_PREFIXES` に一致するパスでヘッダー・フッターを出さない
+- 外枠（`_components/GamePlayView`）がスコア表示・リスタート・一時停止・リザルト・スコア登録を受け持ち、ゲーム本体は `_games/types.ts` の `GameProps`（`onScoreChange` / `onGameOver` / `paused`）だけで外枠とやり取りする
+- 時間で進むゲームは `registry.ts` で `pausable: true` にする。外枠が一時停止ボタン・スペースキー・タブ切り替え時の自動停止を受け持ち、ゲーム本体は `paused` の間は時間を進めず操作も受け付けない
+- 方向入力（矢印キー / WASD / スワイプ）は `_games/useDirectionControls.ts`、指・マウスの位置での操作（パドルなど）とタップは `_games/usePointerControls.ts` を共通で使う
+- ゲームを追加するときは `_games/<ゲーム名>/` に本体を作り、`_games/registry.ts` にコンテンツの slug で登録する（DB の `contents` にも同じ slug の行が必要）。登録のない slug は「準備中」を表示する
+- ゲーム本体は盤面の初期配置などが乱数で決まりサーバーと一致しないため、`next/dynamic` の `ssr: false` でクライアントでだけ描画する
+- ゲームのロジックは React 非依存の純粋関数（例: `game2048/logic.ts`）に分け、描画・入力はコンポーネントとフックに置く
+
 ---
 
 ## 5.2 共通構造
@@ -248,6 +257,20 @@ src
 │   │   └── _constants
 │   │
 │   ├── favorites
+│   │
+│   ├── play
+│   │   └── [slug]           ← プレイ画面（全画面。下記「プレイ画面とゲーム本体」）
+│   │       ├── page.tsx
+│   │       ├── _components  ← 外枠（ヘッダー・スコア表示・リザルト）
+│   │       ├── _hooks       ← ベストスコア・スコア登録
+│   │       └── _games       ← ゲーム本体（registry.ts で slug と対応付け）
+│   │           ├── registry.ts
+│   │           ├── types.ts
+│   │           ├── useDirectionControls.ts
+│   │           ├── usePointerControls.ts
+│   │           ├── game2048
+│   │           ├── snake
+│   │           └── breakout
 │   │
 │   └── history
 │
@@ -344,6 +367,8 @@ src
 - 1画面内でSSRとCSRを混在させる場合、公開コンテンツをServer Componentとして親に置き、個人依存/更新系の部品だけをClient Componentとして切り出す（アイランド化）。
 - 一覧の検索・フィルターは、ページ遷移を伴う絞り込みであればSSR（searchParams再フェッチ）でよいが、入力に応じた即時絞り込みを行うならCSRを検討する。
 - Client Componentから叩くAPIはServices層 → TanStack Queryの組み合わせに統一し、Server ComponentからのfetchとServices層の重複実装を避ける。
+- 開発中（`npm run dev`）は、DB や画像を変えたら再読み込みだけで確認できるよう、ISR のキャッシュ（`services/contents.ts` の `REVALIDATE_SECONDS` を 0）と画像の最適化（`next.config.ts` の `images.unoptimized`）を無効にしている。本番ビルドには影響しない。
+- 公開後に画像を差し替えるときは、ブラウザや CDN のキャッシュに古い画像が残らないよう、ファイル名を変えて `thumbnail_url` も更新する。
 
 ---
 

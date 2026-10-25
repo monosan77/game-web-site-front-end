@@ -1,0 +1,155 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ROUTES } from "@/constants/routes";
+import { useLoginModal } from "@/hooks/useLoginModal";
+import { useMe } from "@/hooks/useMe";
+import { Text } from "@/components/ui/Text";
+import { cn } from "@/lib/utils";
+import { GameResultDialog, type ScoreSubmission } from "@/app/play/[slug]/_components/GameResultDialog";
+import { GameUnavailable } from "@/app/play/[slug]/_components/GameUnavailable";
+import { PauseOverlay } from "@/app/play/[slug]/_components/PauseOverlay";
+import { PlayHeader } from "@/app/play/[slug]/_components/PlayHeader";
+import { ScoreBoard } from "@/app/play/[slug]/_components/ScoreBoard";
+import { findGame } from "@/app/play/[slug]/_games/registry";
+import type { GameDefinition } from "@/app/play/[slug]/_games/types";
+import { useBestScore } from "@/app/play/[slug]/_hooks/useBestScore";
+import { usePause } from "@/app/play/[slug]/_hooks/usePause";
+import { useSubmitScore } from "@/app/play/[slug]/_hooks/useSubmitScore";
+
+type GamePlayViewProps = {
+  slug: string;
+  title: string;
+};
+
+// 盤面の最大幅。wide はヘッダー・スコア・操作説明（約17rem）を除いた画面の高さにも収める
+const BOARD_SIZES: Record<GameDefinition["size"], string> = {
+  compact: "max-w-[480px]",
+  wide: "max-w-[min(720px,max(360px,calc(100dvh_-_17rem)))]",
+};
+
+type GameResult = {
+  score: number;
+  isNewBest: boolean;
+};
+
+// プレイ画面の外枠（ヘッダー・スコア表示・リザルト・スコア登録）。ゲーム本体は slug で _games/registry.ts から選ぶ
+export function GamePlayView({ slug, title }: GamePlayViewProps) {
+  const game = findGame(slug);
+  const { data: me } = useMe();
+  const { state: loginModal, open: openLoginModal } = useLoginModal();
+  const { best, recordGuestScore } = useBestScore(slug);
+  const submitScore = useSubmitScore(slug);
+  const { mutate: submit, isIdle: isSubmitIdle } = submitScore;
+
+  // リスタートのたびに増やし、ゲーム本体を作り直す
+  const [round, setRound] = useState(0);
+  const [score, setScore] = useState(0);
+  const scoreRef = useRef(0);
+  const [gain, setGain] = useState<{ value: number; key: number } | null>(null);
+  const [result, setResult] = useState<GameResult | null>(null);
+  const [resultOpen, setResultOpen] = useState(false);
+  // 一時停止はゲーム中（終了前）だけ
+  const pause = usePause(Boolean(game?.pausable) && result === null);
+
+  const handleScoreChange = useCallback((next: number) => {
+    const value = next - scoreRef.current;
+    scoreRef.current = next;
+    setScore(next);
+    if (value > 0) {
+      setGain((prev) => ({ value, key: (prev?.key ?? 0) + 1 }));
+    }
+  }, []);
+
+  const isLoggedIn = Boolean(me);
+
+  const handleGameOver = useCallback(
+    (finalScore: number) => {
+      setResult({ score: finalScore, isNewBest: finalScore > 0 && finalScore > best });
+      setResultOpen(true);
+      if (!isLoggedIn) {
+        recordGuestScore(finalScore);
+      }
+    },
+    [best, isLoggedIn, recordGuestScore],
+  );
+
+  // ログイン済みならゲーム終了時に登録する。リザルトからメールアドレスでログインした場合も、ログインした時点で登録する
+  useEffect(() => {
+    if (result && me && isSubmitIdle) {
+      submit(result.score);
+    }
+  }, [result, me, isSubmitIdle, submit]);
+
+  function handleRestart() {
+    setRound((prev) => prev + 1);
+    scoreRef.current = 0;
+    setScore(0);
+    setGain(null);
+    setResult(null);
+    setResultOpen(false);
+    submitScore.reset();
+    pause.reset();
+  }
+
+  const submission: ScoreSubmission = !me
+    ? { status: "guest" }
+    : submitScore.isSuccess
+      ? { status: "success", rank: submitScore.data.rank }
+      : submitScore.isError
+        ? { status: "error" }
+        : { status: "pending" };
+
+  const GameComponent = game?.component;
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-background">
+      <PlayHeader
+        slug={slug}
+        title={title}
+        onRestart={game ? handleRestart : undefined}
+        pause={
+          game?.pausable
+            ? { paused: pause.paused, disabled: result !== null, onToggle: pause.toggle }
+            : undefined
+        }
+      />
+
+      {GameComponent ? (
+        <div className={cn("mx-auto flex w-full flex-1 flex-col items-center gap-5 px-4 py-6 sm:py-10", BOARD_SIZES[game.size])}>
+          <ScoreBoard score={score} best={best} gain={gain} />
+          <div className="relative w-full">
+            <GameComponent
+              key={round}
+              onScoreChange={handleScoreChange}
+              onGameOver={handleGameOver}
+              paused={pause.paused}
+            />
+            {pause.paused && <PauseOverlay onResume={pause.toggle} />}
+          </div>
+          <Text variant="label" tone="muted" className="font-normal">
+            <span className="hidden pointer-fine:inline">{game.controls.pointer}</span>
+            <span className="pointer-fine:hidden">{game.controls.touch}</span>
+          </Text>
+        </div>
+      ) : (
+        <GameUnavailable slug={slug} />
+      )}
+
+      {result && (
+        <GameResultDialog
+          // ログインモーダルを開いている間は重ならないよう閉じておき、閉じたら戻す
+          open={resultOpen && !loginModal.open}
+          onOpenChange={setResultOpen}
+          score={result.score}
+          isNewBest={result.isNewBest}
+          submission={submission}
+          rankingHref={ROUTES.ranking(slug)}
+          onPlayAgain={handleRestart}
+          onRetrySubmit={() => submit(result.score)}
+          onEmailLogin={() => openLoginModal()}
+        />
+      )}
+    </div>
+  );
+}

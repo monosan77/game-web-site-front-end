@@ -18,3 +18,8 @@ export type RankingListParams = {
   page?: number;
   size?: number;
 };
+
+// POST /contents/{slug}/scores のレスポンス型。rank は登録後のベストスコアでの順位
+export type ScoreSubmitResponse = {
+  rank: number;
+};

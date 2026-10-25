@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
+import { HideOnFullscreen } from "@/components/layout/HideOnFullscreen";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { JotaiProvider } from "@/components/providers/JotaiProvider";
+import { NavigationTracker } from "@/components/providers/NavigationTracker";
 import { LoginModal } from "@/components/auth/LoginModal";
 import "./globals.css";
 
@@ -35,10 +37,15 @@ export default function RootLayout({
       <body className="flex min-h-full flex-col">
         <QueryProvider>
           <JotaiProvider>
-            <SiteHeader />
+            <HideOnFullscreen>
+              <SiteHeader />
+            </HideOnFullscreen>
             <main className="flex flex-1 flex-col">{children}</main>
-            <SiteFooter />
+            <HideOnFullscreen>
+              <SiteFooter />
+            </HideOnFullscreen>
             <LoginModal />
+            <NavigationTracker />
           </JotaiProvider>
         </QueryProvider>
       </body>

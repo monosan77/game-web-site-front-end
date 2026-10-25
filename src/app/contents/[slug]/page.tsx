@@ -36,7 +36,9 @@ async function getContentOrNotFound(slug: string): Promise<ContentDetail> {
   }
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const content = await getContentOrNotFound(slug);
   return {
@@ -80,7 +82,11 @@ export default async function ContentDetailPage({ params }: PageProps) {
         </div>
 
         <aside className="flex flex-col gap-6">
-          <PlayActionsCard contentId={content.id} type={content.type} playHref={playHref} />
+          <PlayActionsCard
+            contentId={content.id}
+            type={content.type}
+            playHref={playHref}
+          />
           {isGame && <RankingTop3Card slug={content.slug} />}
           {content.tags.length > 0 && <TagsCard tags={content.tags} />}
         </aside>

@@ -1,0 +1,148 @@
+# ゲーム実装のアーキテクチャ
+
+## 目次
+
+1. プレイ画面の構成
+2. 外枠とゲームの取り決め
+3. ゲームのファイル構成
+4. 実装パターン（DOM 型・Canvas 型）
+5. 入力
+6. スタイルとアニメーション
+7. ハマりどころ
+
+## 1. プレイ画面の構成
+
+```text
+src/app/play/[slug]/
+├── page.tsx                    ← Server Component。getContent(slug) で取得し、404 なら notFound()
+├── _components/
+│   ├── GamePlayView.tsx        ← 外枠の本体（スコア・一時停止・リザルト・スコア登録）
+│   ├── PlayHeader.tsx          ← 戻る / タイトル / 一時停止 / リスタート
+│   ├── ScoreBoard.tsx          ← スコアとベスト、「+N」の浮き上がり
+│   ├── PauseOverlay.tsx        ← 一時停止中の表示
+│   ├── GameResultDialog.tsx    ← ゲームオーバー（ログイン済み: 順位 / 未ログイン: ログイン促進）
+│   └── GameUnavailable.tsx     ← registry に登録のない slug
+├── _hooks/
+│   ├── useBestScore.ts         ← ログイン時はサーバー、未ログイン時は localStorage
+│   ├── useSubmitScore.ts       ← POST /contents/{slug}/scores
+│   ├── usePause.ts             ← スペース / P キー、タブ切り替えで自動停止
+│   └── useLeavePlay.ts         ← 「戻る」の遷移（プレイ画面を履歴に残さない）
+└── _games/
+    ├── types.ts                ← Direction / GameProps / GameDefinition
+    ├── registry.ts             ← slug → GameDefinition
+    ├── useDirectionControls.ts ← 矢印キー / WASD / スワイプの共通フック
+    ├── game2048/               ← DOM 型の例
+    └── snake/                  ← Canvas 型の例
+```
+
+- ヘッダー・フッターは、ルートレイアウトの `HideOnFullscreen` が `/play/` で非表示にする
+- スコア登録とプレイ履歴の記録は、外枠がゲーム終了時に自動で行う。ゲーム側で API を呼ぶ必要はない
+- ランキングは `ORDER BY best_score DESC`（高いほど上位）。スコアは `int`
+
+## 2. 外枠とゲームの取り決め
+
+`_games/types.ts`（実際のファイルが正）:
+
+```ts
+export type GameProps = {
+  onScoreChange: (score: number) => void; // スコアが変わるたびに呼ぶ（累計スコアを渡す）
+  onGameOver: (score: number) => void;    // ゲーム終了時に最終スコアで1回だけ呼ぶ
+  paused: boolean;                        // pausable のゲームのみ。停止中は時間を進めず入力も受けない
+};
+
+export type GameDefinition = {
+  component: ComponentType<GameProps>;
+  pausable: boolean;          // 時間で進むゲームは true（一時停止ボタン・自動停止が付く）
+  size: "compact" | "wide";   // compact: 最大 480px / wide: 画面の高さに収まる範囲で最大 720px
+  controls: { pointer: string; touch: string }; // 盤面の下に出す操作説明
+};
+```
+
+registry への登録（`dynamic` + `ssr: false` は必須）:
+
+```ts
+"<slug>": {
+  component: dynamic(() => import("@/app/play/[slug]/_games/<name>/<Name>Game").then((mod) => mod.<Name>Game), {
+    ssr: false,
+  }),
+  pausable: true,
+  size: "wide",
+  controls: { pointer: "矢印キー / WASD で操作 ・ スペースで一時停止", touch: "スワイプで操作" },
+},
+```
+
+`ssr: false` にする理由: 初期盤面を乱数で作るため、サーバーとクライアントで HTML が一致せず、ハイドレーションエラーになる。クライアントでだけ描画すれば、`useState` の初期値で乱数や `localStorage` を直接使える。
+
+リスタートすると、外枠は `key` を変えてゲームのコンポーネントを作り直す。ゲーム側でリセット処理を持つ必要はない。
+
+## 3. ゲームのファイル構成
+
+`docs/architecture.md` の層の分け方（UI / Hooks / Utils）に合わせる。
+
+| ファイル | 役割 |
+|---|---|
+| `logic.ts` | ルール。React 非依存の純粋関数。乱数は引数 `random: () => number = Math.random` で差し替え可能にする（テストのため） |
+| `constants.ts` | 調整用の値・配色・ラベル。ユーザーが調整しそうな値には、何の値かコメントを付ける |
+| `<Name>Game.tsx` | コンポーネント（`"use client"`）。描画と、開始前の案内などのオーバーレイ |
+| `use<Name>Game.ts` | 状態・ゲームループ・外枠への通知 |
+| `draw.ts` | Canvas 型のみ。描画関数（React 非依存） |
+| `stages.ts` など | ステージ定義など、データとして増やせるもの |
+
+import は `@/` から始める（相対パスは使わない）。
+
+## 4. 実装パターン
+
+### DOM 型（2048）: 盤面が小さく、ターン制のもの
+
+- 状態は `useState`。最新の状態は `useRef` にも持ち、連続入力でも直前の結果に続けて計算する
+- 外枠への通知（`onScoreChange` / `onGameOver`）は、入力を処理したイベントハンドラの中で直接呼ぶ（effect は使わない）
+- タイルの移動アニメーション: 外側の要素で `transform: translate(...)` + `transition`、内側の要素で拡大縮小の keyframes を担当する（transform の衝突を避ける）
+- 要素を ID 順に並べて、React に既存の DOM の並び順を変えさせない（並び替えると transition が途切れる）
+- 盤面に `@container` を付け、文字サイズを `cqw` で指定すると、盤面の大きさに追従する
+
+### Canvas 型（スネーク）: 時間で進むもの・描画するものが多いもの
+
+- 毎フレーム変わる状態は `useRef` で持つ。React の state にするのは、表示を切り替える必要があるもの（`phase`、盤面の上に出す情報など）だけ
+- `requestAnimationFrame` のループで経過時間を足していき、1マスの間隔を超えたら `step()` を呼ぶ
+  - フレーム間隔の上限（`MAX_FRAME_DELTA`）を設ける。タブから戻ったときに、まとめて何マスも進むのを防ぐ
+  - `paused` の間は経過時間を足さない
+- props の最新値（`paused`・コールバック）は、effect の中で ref に写してループから参照する。ループの effect を作り直さないため
+- Canvas のサイズ: `ResizeObserver` で親の幅を測り、`canvas.width = 幅 × devicePixelRatio` にする。描画前に `ctx.setTransform(ratio, 0, 0, ratio, 0, 0)` をかける
+- 動きを滑らかにするには、前のマスと今のマスの間を `経過時間 / 間隔` で補間して描く
+- `phase`: `"ready"`（最初の入力待ち）→ `"running"` → `"over"`。最初の入力でスタートすると、開始直後に事故で死ぬことがない
+
+## 5. 入力
+
+`_games/useDirectionControls.ts` を使う。
+
+- `useKeyboardDirection(onDirection)`: 矢印キー / WASD。入力欄への入力と、修飾キー付きの入力は無視する。矢印キーのスクロールも止める
+- `useSwipeDirection(onDirection, { continuous })`: 戻り値の props を盤面の要素に渡し、その要素に `touch-none` を付ける
+  - `continuous: true` にすると、指を離さずに続けて曲がれる（スネーク向け）
+  - 盤面の上に置いたボタンの操作は、スワイプとして扱わない（ポインターを捕捉するとクリックが発生しなくなるため）
+- スペース / P キーは外枠の一時停止が使う。ゲーム側でこれらのキーを使わない
+
+`_games/usePointerControls.ts`（ブロック崩しで追加）:
+
+- `usePointerControls({ targetRef, onMove, onTap })`: 指・マウスの位置を、基準の要素（Canvas など）に対する 0〜1 の割合で `onMove` に渡す。動かさずに押して離すと `onTap`
+  - マウスは押さずに動かすだけでも追従する。指は触れている間だけ追従する
+  - 戻り値の props を盤面の要素に渡し、`touch-none` を付ける
+
+キーを押し続ける操作（ブロック崩しの ← →）は、`keydown` / `keyup` で押されているキーの集合を ref に持ち、ゲームループで読む。ウィンドウの `blur` で集合を空にする（押しっぱなしの扱いになるのを防ぐ）。
+
+ほかの入力（長押しなど）が必要なゲームでは、同じ考え方で共通フックを追加する。
+
+## 6. スタイルとアニメーション
+
+- サイトの配色は `globals.css` のトークンを使う（背景 `#f8fafc` / メイン `#2563eb`、ライトモードのみ）。Canvas の色は、Tailwind の色の値を `constants.ts` の `COLORS` に書く
+- 盤面の枠は `rounded-2xl bg-slate-300` で統一している
+- keyframes は `globals.css` の「プレイ画面のアニメーション」の `@theme` ブロックに追加し、`animate-*` クラスで使う。既存: `tile-appear` / `tile-pop` / `score-gain` / `shake` / `stage-banner`
+- アニメーションには `motion-reduce:` の代替（無効化）を付ける
+- 「PC は〇〇、スマホは〇〇」の出し分けは `pointer-fine:` で行う
+- UI 部品は `@/components/ui` の `Button` / `Text` / `Dialog` を使う。アイコンは `lucide-react`
+
+## 7. ハマりどころ
+
+- **ファイルの書き換えは Edit ツールで行う。** perl や sed で複数行をまとめて置換したとき、区切り文字の衝突でファイルの先頭にゴミが入り、構文エラーになったことがある
+- **新しい Next.js（16）の API を使う前に `node_modules/next/dist/docs/` を確認する**（`AGENTS.md` の指示）
+- `react-hooks` の lint: effect の中で直接 `setState` しない。ref はレンダー中に読み書きしない（ただし `if (ref.current === null) ref.current = ...` の遅延初期化は可）
+- 外枠に機能を足したら、既存のゲーム（2048・スネーク）の registry 定義と、挙動に影響がないかを確認する

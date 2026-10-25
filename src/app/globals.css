@@ -51,6 +51,85 @@
   --text-2xs--line-height: 1.5;
 }
 
+/* プレイ画面のアニメーション。タイルの出現・合体は移動（100ms）が終わってから始める */
+@theme {
+  --animate-tile-appear: tile-appear 200ms ease-out 100ms backwards;
+  --animate-tile-pop: tile-pop 200ms ease-out 100ms backwards;
+  --animate-score-gain: score-gain 700ms ease-out forwards;
+  --animate-shake: shake 400ms ease-in-out;
+  --animate-stage-banner: stage-banner 1800ms ease-out forwards;
+
+  @keyframes stage-banner {
+    0% {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    15% {
+      opacity: 1;
+      transform: scale(1.08);
+    }
+    25% {
+      transform: scale(1);
+    }
+    75% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes shake {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    20%,
+    60% {
+      transform: translateX(-6px);
+    }
+    40%,
+    80% {
+      transform: translateX(6px);
+    }
+  }
+
+  @keyframes tile-appear {
+    from {
+      opacity: 0;
+      transform: scale(0);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes tile-pop {
+    0% {
+      transform: scale(0);
+    }
+    50% {
+      transform: scale(1.2);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes score-gain {
+    from {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-24px);
+    }
+  }
+}
+
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;

@@ -20,6 +20,8 @@ front-end実装内部のドキュメントは以下を参照する。
 - [docs/screen-transition.md](./docs/screen-transition.md) — 画面遷移
 - [docs/design-document.md](./docs/design-document.md) — 画面・UI設計
 
+ゲーム本体（`/play/[slug]`）の追加・改良は、`.claude/skills/create-game/` のスキルの進め方に従う（案出し → 仕様 → 実装 → DB 登録 → サムネイル → 調整）。
+
 ## 開発コマンド
 
 - 初回は `.env.example` を `.env.local` にコピーし、`API_BASE_URL` をback-endのURLに合わせる（未設定時は `http://localhost:8080/api/v1`）

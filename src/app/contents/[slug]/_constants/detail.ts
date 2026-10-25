@@ -12,8 +12,8 @@ export const RELATED_CONTENTS_SIZE: Record<ContentType, number> = {
   TOOL: 2,
 };
 
-// 「全ランキングを見る」のスクロール先
-export const RANKING_SECTION_ID = "ranking";
+// 「全ランキングを見る」のスクロール先（プレイ画面からのリンクでも使うため constants/routes.ts で定義）
+export { RANKING_SECTION_ID } from "@/constants/routes";
 
 // ゲーム/ツールで出し分ける文言
 export const CONTENT_TYPE_TEXT: Record<
