@@ -39,6 +39,28 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "ドラッグで操作 ・ タップで発射",
     },
   },
+  "jewel-match": {
+    component: dynamic(() => import("@/app/play/[slug]/_games/jewelMatch/JewelMatchGame").then((mod) => mod.JewelMatchGame), {
+      ssr: false,
+    }),
+    pausable: true,
+    size: "wide",
+    controls: {
+      pointer: "クリックで選んで隣をクリック（ドラッグでも可）で入れ替え ・ スペースで一時停止",
+      touch: "スワイプで入れ替え（タップで選んで隣をタップでも可）",
+    },
+  },
+  minesweeper: {
+    component: dynamic(() => import("@/app/play/[slug]/_games/minesweeper/MinesweeperGame").then((mod) => mod.MinesweeperGame), {
+      ssr: false,
+    }),
+    pausable: true,
+    size: "wide",
+    controls: {
+      pointer: "クリックで開ける ・ 右クリックで旗 ・ 数字をクリックでまとめて開ける ・ スペースで一時停止",
+      touch: "タップで開ける ・ 長押しで旗（右上のボタンで切り替え） ・ 数字をタップでまとめて開ける",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {

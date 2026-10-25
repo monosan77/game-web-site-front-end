@@ -35,6 +35,8 @@ export type ContentDetail = {
   type: ContentType;
   title: string;
   description: string | null;
+  // 遊び方・操作方法（改行を含むプレーンテキスト）
+  howToPlay: string | null;
   thumbnailUrl: string | null;
   category: Category;
   tags: Tag[];

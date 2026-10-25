@@ -197,7 +197,7 @@ app/contents/[slug]
 - プレイ画面（`/play/[slug]`）はヘッダー・フッターを出さない全画面とする。Provider・ログインモーダルは共通で使うためレイアウトは分けず、ルートレイアウトの `components/layout/HideOnFullscreen` が `constants/routes.ts` の `FULLSCREEN_PATH_PREFIXES` に一致するパスでヘッダー・フッターを出さない
 - 外枠（`_components/GamePlayView`）がスコア表示・リスタート・一時停止・リザルト・スコア登録を受け持ち、ゲーム本体は `_games/types.ts` の `GameProps`（`onScoreChange` / `onGameOver` / `paused`）だけで外枠とやり取りする
 - 時間で進むゲームは `registry.ts` で `pausable: true` にする。外枠が一時停止ボタン・スペースキー・タブ切り替え時の自動停止を受け持ち、ゲーム本体は `paused` の間は時間を進めず操作も受け付けない
-- 方向入力（矢印キー / WASD / スワイプ）は `_games/useDirectionControls.ts`、指・マウスの位置での操作（パドルなど）とタップは `_games/usePointerControls.ts` を共通で使う
+- 方向入力（矢印キー / WASD / スワイプ）は `_games/useDirectionControls.ts`、指・マウスの位置での操作（パドルなど）とタップは `_games/usePointerControls.ts`、マス目のゲームでのマスのタップ・マスからのスワイプ・長押し・右クリックは `_games/useGridPointer.ts` を共通で使う
 - ゲームを追加するときは `_games/<ゲーム名>/` に本体を作り、`_games/registry.ts` にコンテンツの slug で登録する（DB の `contents` にも同じ slug の行が必要）。登録のない slug は「準備中」を表示する
 - ゲーム本体は盤面の初期配置などが乱数で決まりサーバーと一致しないため、`next/dynamic` の `ssr: false` でクライアントでだけ描画する
 - ゲームのロジックは React 非依存の純粋関数（例: `game2048/logic.ts`）に分け、描画・入力はコンポーネントとフックに置く
@@ -268,9 +268,12 @@ src
 │   │           ├── types.ts
 │   │           ├── useDirectionControls.ts
 │   │           ├── usePointerControls.ts
+│   │           ├── useGridPointer.ts
 │   │           ├── game2048
 │   │           ├── snake
-│   │           └── breakout
+│   │           ├── breakout
+│   │           ├── jewelMatch
+│   │           └── minesweeper
 │   │
 │   └── history
 │

@@ -7,6 +7,7 @@ import { ROUTES } from "@/constants/routes";
 import { ContentHero } from "@/app/contents/[slug]/_components/ContentHero";
 import { ContentTitle } from "@/app/contents/[slug]/_components/ContentTitle";
 import { DescriptionCard } from "@/app/contents/[slug]/_components/DescriptionCard";
+import { HowToPlayCard } from "@/app/contents/[slug]/_components/HowToPlayCard";
 import { DetailBreadcrumb } from "@/app/contents/[slug]/_components/DetailBreadcrumb";
 import { PlayActionsCard } from "@/app/contents/[slug]/_components/PlayActionsCard";
 import { RankingSection } from "@/app/contents/[slug]/_components/RankingSection";
@@ -75,6 +76,7 @@ export default async function ContentDetailPage({ params }: PageProps) {
           <ContentHero content={content} />
           <ContentTitle content={content} />
           <DescriptionCard content={content} />
+          {content.howToPlay && <HowToPlayCard howToPlay={content.howToPlay} />}
           {isGame && <RankingSection slug={content.slug} playHref={playHref} />}
           {relatedContents.length > 0 && (
             <RelatedContents type={content.type} contents={relatedContents} />
