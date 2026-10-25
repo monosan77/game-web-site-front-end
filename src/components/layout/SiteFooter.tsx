@@ -32,7 +32,7 @@ const FOOTER_COLUMNS = [
 export function SiteFooter() {
   return (
     <footer className="w-full border-t border-border bg-card">
-      <div className="mx-auto w-full max-w-[1280px] px-6 py-12">
+      <div className="mx-auto w-full max-w-[1280px] px-4 py-10 sm:px-6 sm:py-12">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <Logo />

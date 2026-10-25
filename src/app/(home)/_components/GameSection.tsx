@@ -32,7 +32,7 @@ export function GameSection({ icon: Icon, title, games, moreHref }: GameSectionP
       </div>
 
       {games.length > 0 ? (
-        <div className="grid grid-cols-2 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
           {games.map((game) => (
             <ContentCard key={game.id} content={game} />
           ))}

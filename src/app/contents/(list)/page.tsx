@@ -46,7 +46,7 @@ export default async function ContentListPage({ searchParams }: PageProps) {
   const outOfRange = contents.length === 0 && pagination.totalCount > 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-6 pb-[90px] pt-8">
+    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 pb-[90px] pt-6 sm:px-6 sm:pt-8">
       <Breadcrumb items={[{ label: text.title }]} />
 
       <div className="flex flex-col gap-2">
@@ -69,7 +69,7 @@ export default async function ContentListPage({ searchParams }: PageProps) {
       </div>
 
       {contents.length > 0 ? (
-        <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-5 lg:grid-cols-5">
           {contents.map((content) => (
             <ContentCard key={content.id} content={content} />
           ))}

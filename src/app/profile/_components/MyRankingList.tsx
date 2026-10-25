@@ -33,9 +33,9 @@ export function MyRankingList({ rankings }: { rankings: MyRanking[] }) {
         <li key={content.id}>
           <Link
             href={ROUTES.detail(content.slug)}
-            className="flex items-center gap-4 rounded-2xl border border-border bg-card p-3 shadow-sm transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm sm:gap-4 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
-            <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded-xl">
+            <div className="relative h-12 w-16 shrink-0 overflow-hidden rounded-xl sm:h-14 sm:w-24">
               <ContentThumbnail src={content.thumbnailUrl} alt="" sizes="96px" />
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">

@@ -11,16 +11,16 @@ import { FavoriteIconButton } from "@/components/common/FavoriteIconButton";
 export function ToolCard({ tool }: { tool: ContentSummary }) {
   return (
     <div className="flex h-[200px] w-full overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition duration-200 ease-out hover:scale-102 hover:shadow-md focus-within:scale-102 focus-within:shadow-md motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:focus-within:scale-100">
-      <div className="relative w-48 shrink-0">
-        <ContentThumbnail src={tool.thumbnailUrl} alt={tool.title} sizes="192px" />
+      <div className="relative w-28 shrink-0 sm:w-48">
+        <ContentThumbnail src={tool.thumbnailUrl} alt={tool.title} sizes="(min-width: 640px) 192px, 112px" />
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-6">
+      <div className="flex min-w-0 flex-1 flex-col gap-2 p-4 sm:p-6">
         <Text as="p" variant="label" tone="muted">
           ツール
         </Text>
         <Text variant="subheading">{tool.title}</Text>
-        <Text tone="muted" className="flex-1">
+        <Text tone="muted" className="line-clamp-2 flex-1 sm:line-clamp-3">
           {tool.description}
         </Text>
 

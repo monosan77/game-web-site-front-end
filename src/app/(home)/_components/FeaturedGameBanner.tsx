@@ -10,7 +10,7 @@ import { ContentThumbnail } from "@/components/common/ContentThumbnail";
 export function FeaturedGameBanner({ game }: { game: ContentSummary }) {
   return (
     <div
-      className="flex w-full flex-col items-start gap-6 overflow-hidden rounded-3xl p-8 sm:flex-row sm:items-center sm:gap-8 sm:p-14"
+      className="flex w-full flex-col items-start gap-6 overflow-hidden rounded-3xl p-6 sm:flex-row sm:items-center sm:gap-8 sm:p-14"
       style={{
         backgroundImage:
           "linear-gradient(165deg, rgb(99, 102, 241) 0%, rgb(139, 92, 246) 100%)",

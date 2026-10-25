@@ -25,7 +25,7 @@ export default async function Home() {
     <div className="flex w-full flex-col items-center">
       <HeroSection />
 
-      <div className="flex w-full max-w-[1280px] flex-col gap-10 px-6 py-10">
+      <div className="flex w-full max-w-[1280px] flex-col gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-10">
         <GameSection
           icon={SparklesPlus}
           title="おすすめゲーム"

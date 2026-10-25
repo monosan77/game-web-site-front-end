@@ -13,7 +13,7 @@ export function HeroSection() {
           "linear-gradient(158deg, rgb(15, 23, 43) 0%, rgb(22, 36, 86) 50%, rgb(30, 26, 77) 100%)",
       }}
     >
-      <div className="w-full max-w-[1280px] px-6 py-16 sm:py-28">
+      <div className="w-full max-w-[1280px] px-4 py-16 sm:px-6 sm:py-28">
         <div className="flex max-w-[672px] flex-col items-start">
           <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5">
             <SparklesPlus size={12} className="text-[#8ec5ff]" />
@@ -41,7 +41,7 @@ export function HeroSection() {
           <Text
             as="div"
             tone="inherit"
-            className="pt-6 text-lg leading-[29px] text-[#90a1b9]"
+            className="pt-6 text-base leading-relaxed text-[#90a1b9] sm:text-lg sm:leading-[29px]"
           >
             <p>ブラウザだけで遊べるパズルゲームと便利なツールを収録。</p>
             <p>アカウントを作ってスコアを記録、世界に挑戦しよう。</p>

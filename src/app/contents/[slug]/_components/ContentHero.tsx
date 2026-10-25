@@ -6,7 +6,7 @@ import { isNewContent } from "@/utils/content";
 export function ContentHero({ content }: { content: ContentDetail }) {
   console.log("ContentHero rendered", content); // デバッグ用ログ
   return (
-    <div className="relative h-[280px] w-full overflow-hidden rounded-3xl">
+    <div className="relative h-[200px] w-full overflow-hidden rounded-3xl sm:h-[280px]">
       <ContentThumbnail
         src={content.thumbnailUrl}
         alt={content.title}

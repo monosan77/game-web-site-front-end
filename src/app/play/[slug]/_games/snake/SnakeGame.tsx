@@ -22,7 +22,7 @@ function DifficultySelect({ value, onChange }: { value: Difficulty; onChange: (v
             aria-checked={d.value === value}
             onClick={() => onChange(d.value)}
             className={cn(
-              "rounded-full px-4 py-1.5 text-sm font-bold transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+              "rounded-full px-3 py-1.5 text-sm font-bold whitespace-nowrap transition-colors sm:px-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
               d.value === value ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
             )}
           >

@@ -16,7 +16,7 @@ export default async function FavoritesPage({ searchParams }: PageProps) {
   const page = parsePage(await searchParams);
 
   return (
-    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-6 pb-[90px] pt-8">
+    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 pb-[90px] pt-6 sm:px-6 sm:pt-8">
       <Breadcrumb items={[{ label: "お気に入り" }]} />
       <FavoritesView page={page} />
     </div>

@@ -16,7 +16,7 @@ export function PageError({ error, retry }: PageErrorProps) {
   }, [error]);
 
   return (
-    <div className="flex w-full flex-1 flex-col items-center justify-center gap-4 px-6 py-24 text-center">
+    <div className="flex w-full flex-1 flex-col items-center justify-center gap-4 px-4 py-24 sm:px-6 text-center">
       <Text variant="heading">コンテンツを読み込めませんでした</Text>
       <Text tone="muted">時間をおいてから、もう一度お試しください。</Text>
       <Button onClick={() => retry()}>再読み込み</Button>

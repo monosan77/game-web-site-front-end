@@ -68,13 +68,21 @@ export default async function ContentDetailPage({ params }: PageProps) {
   const playHref = ROUTES.play(content.slug);
 
   return (
-    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-6 pb-[90px] pt-8">
+    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 pb-[90px] pt-6 sm:px-6 sm:pt-8">
       <DetailBreadcrumb type={content.type} title={content.title} />
 
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_384px]">
-        <div className="flex min-w-0 flex-col gap-8">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_384px] lg:gap-10">
+        <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
           <ContentHero content={content} />
           <ContentTitle content={content} />
+          {/* サイドバーが下に回る lg 未満では、プレイボタンが埋もれないようタイトルの直後に出す */}
+          <div className="lg:hidden">
+            <PlayActionsCard
+              contentId={content.id}
+              type={content.type}
+              playHref={playHref}
+            />
+          </div>
           <DescriptionCard content={content} />
           {content.howToPlay && <HowToPlayCard howToPlay={content.howToPlay} />}
           {isGame && <RankingSection slug={content.slug} playHref={playHref} />}
@@ -84,11 +92,13 @@ export default async function ContentDetailPage({ params }: PageProps) {
         </div>
 
         <aside className="flex flex-col gap-6">
-          <PlayActionsCard
-            contentId={content.id}
-            type={content.type}
-            playHref={playHref}
-          />
+          <div className="hidden lg:block">
+            <PlayActionsCard
+              contentId={content.id}
+              type={content.type}
+              playHref={playHref}
+            />
+          </div>
           {isGame && <RankingTop3Card slug={content.slug} />}
           {content.tags.length > 0 && <TagsCard tags={content.tags} />}
         </aside>
