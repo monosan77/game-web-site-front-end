@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useLeavePlay } from "@/app/play/[slug]/_hooks/useLeavePlay";
 
-// ゲーム本体（_games/registry.ts）がまだ用意されていないコンテンツ
+// ゲーム本体（_games/registry.ts）・ツール本体（_tools/registry.ts）がまだ用意されていないコンテンツ
 export function GameUnavailable({ slug }: { slug: string }) {
   const leavePlay = useLeavePlay(slug);
 

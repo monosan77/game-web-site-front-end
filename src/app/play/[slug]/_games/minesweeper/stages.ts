@@ -16,8 +16,8 @@ export const STAGES: StageDef[] = [
   { cols: 9, rows: 12, mines: 22, name: "エキスパート" },
 ];
 
-// 最初に遊ぶステージ。動作確認用に最後のステージにしている（公開前に 1 に戻す）
-export const START_STAGE = STAGES.length;
+// 最初に遊ぶステージ。動作確認で後半のステージから始めたいときに変える（公開時は 1）
+export const START_STAGE = 1;
 
 const ENDLESS_NAME = "エンドレス";
 

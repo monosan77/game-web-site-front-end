@@ -12,10 +12,14 @@ export type GameProps = {
   paused: boolean;
 };
 
+export type PauseKeys = { keys: string[]; label: string };
+
 export type GameDefinition = {
   component: ComponentType<GameProps>;
   // 時間で進むゲームなど、一時停止できるか（外枠に一時停止ボタンを出し、タブを離れたら自動で止める）
   pausable: boolean;
+  // 一時停止のキー（KeyboardEvent.key）と、一時停止中に出す案内のキー名。未指定ならスペース / P キー
+  pauseKeys?: PauseKeys;
   // 盤面の大きさ。compact は最大 480px、wide は画面の高さに収まる範囲で最大 720px
   size: "compact" | "wide";
   // 盤面の下に出す操作説明

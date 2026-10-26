@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
+import type { PauseKeys } from "@/app/play/[slug]/_games/types";
 
-const PAUSE_KEYS = [" ", "p", "P"];
+export const DEFAULT_PAUSE_KEYS: PauseKeys = { keys: [" ", "p", "P"], label: "スペースキー" };
 
 // 一時停止の状態。enabled が false（一時停止できないゲーム・ゲーム終了後）の間は止めない
-export function usePause(enabled: boolean) {
+export function usePause(enabled: boolean, pauseKeys: string[] = DEFAULT_PAUSE_KEYS.keys) {
   const [paused, setPaused] = useState(false);
 
   const toggle = useCallback(() => setPaused((prev) => !prev), []);
 
-  // スペース / P キーで切り替える
+  // スペース / P キー（ゲームが指定したキー）で切り替える
   useEffect(() => {
     if (!enabled) {
       return;
@@ -20,7 +21,7 @@ export function usePause(enabled: boolean) {
         target instanceof HTMLButtonElement ||
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
-        !PAUSE_KEYS.includes(event.key)
+        !pauseKeys.includes(event.key)
       ) {
         return;
       }
@@ -30,7 +31,7 @@ export function usePause(enabled: boolean) {
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [enabled, toggle]);
+  }, [enabled, pauseKeys, toggle]);
 
   // 別のタブやアプリに切り替えたら自動で止める
   useEffect(() => {

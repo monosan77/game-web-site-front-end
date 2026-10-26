@@ -18,6 +18,11 @@ export function getContents(
   });
 }
 
+// プレイ画面を開いたときに呼び、プレイ回数を数える（ログイン不要）
+export function recordPlay(slug: string): Promise<void> {
+  return apiFetch<void>(`/contents/${encodeURIComponent(slug)}/plays`, { method: "POST" });
+}
+
 export function getContent(slug: string): Promise<ContentDetail> {
   return apiFetch<ContentDetail>(`/contents/${encodeURIComponent(slug)}`, {
     next: { revalidate: REVALIDATE_SECONDS },

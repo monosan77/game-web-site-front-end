@@ -18,17 +18,19 @@ export { RANKING_SECTION_ID } from "@/constants/routes";
 // ゲーム/ツールで出し分ける文言
 export const CONTENT_TYPE_TEXT: Record<
   ContentType,
-  { listLabel: string; descriptionHeading: string; actionLabel: string; relatedHeading: string }
+  { listLabel: string; descriptionHeading: string; howToHeading: string; actionLabel: string; relatedHeading: string }
 > = {
   GAME: {
     listLabel: "ゲーム一覧",
     descriptionHeading: "ゲーム説明",
+    howToHeading: "遊び方",
     actionLabel: "プレイ開始",
     relatedHeading: "関連ゲーム",
   },
   TOOL: {
     listLabel: "ツール一覧",
     descriptionHeading: "ツール説明",
+    howToHeading: "使い方",
     actionLabel: "ツールを開く",
     relatedHeading: "関連ツール",
   },

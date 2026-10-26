@@ -14,7 +14,8 @@ import { ScoreBoard } from "@/app/play/[slug]/_components/ScoreBoard";
 import { findGame } from "@/app/play/[slug]/_games/registry";
 import type { GameDefinition } from "@/app/play/[slug]/_games/types";
 import { useBestScore } from "@/app/play/[slug]/_hooks/useBestScore";
-import { usePause } from "@/app/play/[slug]/_hooks/usePause";
+import { DEFAULT_PAUSE_KEYS, usePause } from "@/app/play/[slug]/_hooks/usePause";
+import { useRecordPlay } from "@/app/play/[slug]/_hooks/useRecordPlay";
 import { useSubmitScore } from "@/app/play/[slug]/_hooks/useSubmitScore";
 
 type GamePlayViewProps = {
@@ -50,7 +51,10 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
   const [result, setResult] = useState<GameResult | null>(null);
   const [resultOpen, setResultOpen] = useState(false);
   // 一時停止はゲーム中（終了前）だけ
-  const pause = usePause(Boolean(game?.pausable) && result === null);
+  // 準備中（registry に登録のない）ゲームは数えない
+  useRecordPlay(slug, Boolean(game));
+  const pauseKeys = game?.pauseKeys ?? DEFAULT_PAUSE_KEYS;
+  const pause = usePause(Boolean(game?.pausable) && result === null, pauseKeys.keys);
 
   const handleScoreChange = useCallback((next: number) => {
     const value = next - scoreRef.current;
@@ -125,7 +129,7 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
               onGameOver={handleGameOver}
               paused={pause.paused}
             />
-            {pause.paused && <PauseOverlay onResume={pause.toggle} />}
+            {pause.paused && <PauseOverlay onResume={pause.toggle} keyLabel={pauseKeys.label} />}
           </div>
           <Text variant="label" tone="muted" className="font-normal">
             <span className="hidden pointer-fine:inline">{game.controls.pointer}</span>

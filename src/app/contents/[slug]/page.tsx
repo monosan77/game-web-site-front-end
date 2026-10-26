@@ -84,7 +84,7 @@ export default async function ContentDetailPage({ params }: PageProps) {
             />
           </div>
           <DescriptionCard content={content} />
-          {content.howToPlay && <HowToPlayCard howToPlay={content.howToPlay} />}
+          {content.howToPlay && <HowToPlayCard type={content.type} howToPlay={content.howToPlay} />}
           {isGame && <RankingSection slug={content.slug} playHref={playHref} />}
           {relatedContents.length > 0 && (
             <RelatedContents type={content.type} contents={relatedContents} />

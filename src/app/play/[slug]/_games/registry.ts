@@ -61,6 +61,32 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "タップで開ける ・ 長押しで旗（右上のボタンで切り替え） ・ 数字をタップでまとめて開ける",
     },
   },
+  "block-drop": {
+    component: dynamic(() => import("@/app/play/[slug]/_games/blockDrop/BlockDropGame").then((mod) => mod.BlockDropGame), {
+      ssr: false,
+    }),
+    pausable: true,
+    // スペースはハードドロップに使う
+    pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
+    size: "wide",
+    controls: {
+      pointer: "← → で移動 ・ ↑ / X で右回転 ・ Z で左回転 ・ ↓ で速く落とす ・ スペースで一気に落とす ・ C でホールド ・ P で一時停止",
+      touch: "下のボタンで操作（← → ↓ は押し続けると連続で動く）",
+    },
+  },
+  "endless-jump": {
+    component: dynamic(() => import("@/app/play/[slug]/_games/endlessJump/EndlessJumpGame").then((mod) => mod.EndlessJumpGame), {
+      ssr: false,
+    }),
+    pausable: true,
+    // スペースはジャンプに使う
+    pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
+    size: "wide",
+    controls: {
+      pointer: "スペース / ↑ / クリックでジャンプ（長く押すと高く跳ぶ・空中でもう1回跳べる） ・ P で一時停止",
+      touch: "タップでジャンプ（長く押すと高く跳ぶ・空中でもう1回跳べる）",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
