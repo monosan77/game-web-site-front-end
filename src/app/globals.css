@@ -64,6 +64,8 @@
   --animate-spin-slow: spin 3s linear infinite;
   --animate-special-glow: special-glow 1.2s ease-in-out infinite;
   --animate-cell-reveal: cell-reveal 220ms ease-out backwards;
+  /* ルーレットの結果カード（tile-pop と同じ動きを、待たずに少しゆっくり） */
+  --animate-result-pop: tile-pop 450ms ease-out backwards;
 
   /* マインスイーパーのマスが開く。連鎖は animation-delay で順にずらす */
   @keyframes cell-reveal {

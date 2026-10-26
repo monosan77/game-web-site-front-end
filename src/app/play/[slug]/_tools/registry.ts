@@ -11,6 +11,12 @@ const TOOLS: Record<string, ToolDefinition> = {
       { ssr: false },
     ),
   },
+  roulette: {
+    component: dynamic(() => import("@/app/play/[slug]/_tools/roulette/RouletteTool").then((mod) => mod.RouletteTool), {
+      ssr: false,
+    }),
+    sound: true,
+  },
 };
 
 export function findTool(slug: string): ToolDefinition | undefined {

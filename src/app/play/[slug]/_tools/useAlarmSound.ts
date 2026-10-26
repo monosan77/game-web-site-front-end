@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import { getAudioContext, playTone, primeAudio } from "@/app/play/[slug]/_sound/audio";
 
 // 「ピピピッ」1回分の音の開始位置（秒）と長さ（秒）
 const BEEP_OFFSETS = [0, 0.15, 0.3];
@@ -9,20 +10,14 @@ const REPEAT_COUNT = 30;
 const FREQUENCY = 880;
 const VOLUME = 0.25;
 
-// アラーム音（Web Audio で作る電子音。音声ファイルは使わない）。
+// アラーム音（Web Audio で作る電子音。音声ファイルは使わない）。アラームが役目なので、効果音のオン・オフ設定に関係なく鳴らす。
 // 鳴らす時刻をあらかじめ予約する。ブラウザは裏に回ったタブのタイマー処理を遅らせるが、音の予約は遅れないため。
 // ブラウザは操作なしに音を鳴らせないので、スタートボタンなどの操作のときに prime() を呼んでおく
 export function useAlarmSound() {
-  const contextRef = useRef<AudioContext | null>(null);
   const nodesRef = useRef<OscillatorNode[]>([]);
 
   const prime = useCallback(() => {
-    try {
-      contextRef.current ??= new AudioContext();
-      void contextRef.current.resume();
-    } catch {
-      // 音を鳴らせない環境では、画面の表示だけで知らせる
-    }
+    primeAudio();
   }, []);
 
   const cancel = useCallback(() => {
@@ -41,22 +36,19 @@ export function useAlarmSound() {
   const scheduleAt = useCallback(
     (at: number) => {
       cancel();
-      const ctx = contextRef.current;
+      const ctx = getAudioContext();
       if (!ctx) return;
       const start = ctx.currentTime + Math.max(0, (at - Date.now()) / 1000);
       for (let i = 0; i < REPEAT_COUNT; i++) {
         for (const offset of BEEP_OFFSETS) {
-          const time = start + i * REPEAT_INTERVAL + offset;
-          const oscillator = ctx.createOscillator();
-          const gain = ctx.createGain();
-          oscillator.type = "square";
-          oscillator.frequency.value = FREQUENCY;
-          gain.gain.setValueAtTime(VOLUME, time);
-          gain.gain.exponentialRampToValueAtTime(0.001, time + BEEP_LENGTH);
-          oscillator.connect(gain).connect(ctx.destination);
-          oscillator.start(time);
-          oscillator.stop(time + BEEP_LENGTH);
-          nodesRef.current.push(oscillator);
+          nodesRef.current.push(
+            playTone(ctx, {
+              frequency: FREQUENCY,
+              at: start + i * REPEAT_INTERVAL + offset,
+              duration: BEEP_LENGTH,
+              volume: VOLUME,
+            }),
+          );
         }
       }
     },

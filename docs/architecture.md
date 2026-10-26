@@ -201,6 +201,7 @@ app/contents/[slug]
 - 方向入力（矢印キー / WASD / スワイプ）は `_games/useDirectionControls.ts`、指・マウスの位置での操作（パドルなど）とタップは `_games/usePointerControls.ts`、マス目のゲームでのマスのタップ・マスからのスワイプ・長押し・右クリックは `_games/useGridPointer.ts` を共通で使う
 - ゲームを追加するときは `_games/<ゲーム名>/` に本体を作り、`_games/registry.ts` にコンテンツの slug で登録する（DB の `contents` にも同じ slug の行が必要）。登録のない slug は「準備中」を表示する
 - ツール（`type: TOOL`）は同じ `/play/[slug]` で、スコアのない外枠 `_components/ToolPlayView`（ヘッダーだけ）に載せる。`page.tsx` がコンテンツの type で外枠を出し分ける。ツールを追加するときは `_tools/<ツール名>/` に本体を作り、`_tools/registry.ts` に slug で登録する。設定や動いている状態をこのブラウザに覚えておくときは `_tools/useStoredState.ts`、アラーム音は `_tools/useAlarmSound.ts`（鳴らす時刻を Web Audio に予約する）を使う
+- 効果音は `_sound/audio.ts`（共通の AudioContext。操作のときに `primeAudio()` を呼んでから鳴らす。iPhone のマナーモード中でも鳴るよう `audioSession` を設定する）を使い、`_sound/soundSetting.ts` のオン・オフ設定に従う。効果音のあるツールは registry で `sound: true` にすると、ヘッダーに音のオン・オフボタンが出る（タイマーのアラームは役目上、設定に関係なく鳴らす）
 - プレイ回数（`playCount`）は、プレイ画面を開いたときに `_hooks/useRecordPlay` が `POST /contents/{slug}/plays` で1回数える（ゲーム・ツール共通、ログイン不要。リスタートでは数えない）
 - ゲーム本体は盤面の初期配置などが乱数で決まりサーバーと一致しないため、`next/dynamic` の `ssr: false` でクライアントでだけ描画する
 - ゲームのロジックは React 非依存の純粋関数（例: `game2048/logic.ts`）に分け、描画・入力はコンポーネントとフックに置く
@@ -267,7 +268,8 @@ src
 │   │       ├── _components  ← 外枠（ヘッダー・スコア表示・リザルト）
 │   │       ├── _hooks       ← ベストスコア・スコア登録
 │   │       ├── _games       ← ゲーム本体（registry.ts で slug と対応付け）
-│   │       └── _tools       ← ツール本体（registry.ts で slug と対応付け）
+│   │       ├── _tools       ← ツール本体（registry.ts で slug と対応付け）
+│   │       └── _sound       ← 効果音の共通部品（AudioContext・音のオン・オフ）
 │   │           ├── registry.ts
 │   │           ├── types.ts
 │   │           ├── useDirectionControls.ts

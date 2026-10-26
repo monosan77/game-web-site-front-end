@@ -19,7 +19,7 @@ export function ToolPlayView({ slug, title }: ToolPlayViewProps) {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
-      <PlayHeader slug={slug} title={title} />
+      <PlayHeader slug={slug} title={title} sound={tool?.sound} />
       {ToolComponent ? (
         <div className="mx-auto flex w-full max-w-[560px] flex-1 flex-col px-4 py-6 sm:py-10">
           <ToolComponent />

@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowLeft, Pause, Play, RotateCcw } from "lucide-react";
+import { ArrowLeft, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useLeavePlay } from "@/app/play/[slug]/_hooks/useLeavePlay";
+import { setSoundEnabled, useSoundEnabled } from "@/app/play/[slug]/_sound/soundSetting";
 
 type PlayHeaderProps = {
   slug: string;
@@ -16,9 +17,26 @@ type PlayHeaderProps = {
     disabled: boolean;
     onToggle: () => void;
   };
+  // 効果音のあるゲーム・ツールでは、音のオン・オフボタンを出す
+  sound?: boolean;
 };
 
-export function PlayHeader({ slug, title, onRestart, pause }: PlayHeaderProps) {
+function SoundToggle() {
+  const enabled = useSoundEnabled();
+  return (
+    <Button
+      variant="outline"
+      size="icon-lg"
+      onClick={() => setSoundEnabled(!enabled)}
+      aria-label={enabled ? "音をオフにする" : "音をオンにする"}
+      aria-pressed={!enabled}
+    >
+      {enabled ? <Volume2 className="size-[18px]" /> : <VolumeX className="size-[18px] text-muted-foreground" />}
+    </Button>
+  );
+}
+
+export function PlayHeader({ slug, title, onRestart, pause, sound }: PlayHeaderProps) {
   const leavePlay = useLeavePlay(slug);
 
   return (
@@ -39,6 +57,7 @@ export function PlayHeader({ slug, title, onRestart, pause }: PlayHeaderProps) {
       </Text>
 
       <div className="flex items-center gap-2 justify-self-end">
+        {sound && <SoundToggle />}
         {pause && (
           <Button
             variant="outline"
