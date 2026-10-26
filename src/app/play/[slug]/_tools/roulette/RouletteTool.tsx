@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { History, PartyPopper, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { MAX_ITEMS, MIN_ITEMS, PRESETS, RESULT_CARD_MS } from "@/app/play/[slug]/_tools/roulette/constants";
-import { ItemListEditor } from "@/app/play/[slug]/_tools/roulette/ItemListEditor";
+import { ItemListEditor } from "@/app/play/[slug]/_tools/ItemListEditor";
+import { MAX_ITEMS, MAX_LABEL_LENGTH, MIN_ITEMS, PRESETS, RESULT_CARD_MS } from "@/app/play/[slug]/_tools/roulette/constants";
 import { segmentColors } from "@/app/play/[slug]/_tools/roulette/logic";
 import { RouletteWheel } from "@/app/play/[slug]/_tools/roulette/RouletteWheel";
 import { useRoulette } from "@/app/play/[slug]/_tools/roulette/useRoulette";
@@ -151,14 +151,17 @@ export function RouletteTool() {
         </div>
         <ItemListEditor
           items={items}
+          maxItems={MAX_ITEMS}
+          maxLength={MAX_LABEL_LENGTH}
+          placeholder="項目を入力"
           colors={colors}
           excluded={settings.excluded}
           disabled={spinning}
           onUpdate={roulette.updateItem}
           onInsert={roulette.insertItems}
           onRemove={roulette.removeItem}
+          onClear={() => roulette.replaceItems([""])}
         />
-        <p className="text-xs text-muted-foreground">Enter で次の項目へ。複数行のテキストを貼り付けると、行ごとの項目に分かれます。</p>
         <label className="flex items-center gap-2 text-sm font-bold text-foreground">
           <input
             type="checkbox"

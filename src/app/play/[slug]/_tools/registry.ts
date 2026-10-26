@@ -17,6 +17,17 @@ const TOOLS: Record<string, ToolDefinition> = {
     }),
     sound: true,
   },
+  "team-split": {
+    component: dynamic(() => import("@/app/play/[slug]/_tools/teamSplit/TeamSplitTool").then((mod) => mod.TeamSplitTool), {
+      ssr: false,
+    }),
+    sound: true,
+  },
+  warikan: {
+    component: dynamic(() => import("@/app/play/[slug]/_tools/warikan/WarikanTool").then((mod) => mod.WarikanTool), {
+      ssr: false,
+    }),
+  },
 };
 
 export function findTool(slug: string): ToolDefinition | undefined {
