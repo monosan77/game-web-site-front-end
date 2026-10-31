@@ -78,8 +78,8 @@ WHERE ct.slug = '<slug>'
 ON CONFLICT DO NOTHING;
 ```
 
-- 既存のタグ: `number`（数字）、`beginner`（初心者向け）、`reflex`（反射神経）、`daily`（日常で使える。ツールに付けている）。開発用シードにだけあるタグもあるので、使うタグは必ず `INSERT ... ON CONFLICT DO NOTHING` で作る
-- 開発用シード（`db/seed/local/R__seed_local_contents.sql`）に同じ slug がある場合も、`ON CONFLICT (slug) DO NOTHING` で衝突しない。ただしその場合、シード側の title・description が残るので、UPDATE も入れる（例: `V23__insert_game_block_drop.sql`）
+- 既存のタグ: `number`（数字）、`beginner`（初心者向け）、`reflex`（反射神経）、`daily`（日常で使える。ツールに付けている）。使うタグは必ず `INSERT ... ON CONFLICT DO NOTHING` で作る（本番の DB にあるとは限らないため）
+- 開発用シード（`db/seed/local/R__seed_local_contents.sql`）は、今はサンプルを片付ける SQL だけになっている（サンプルのゲーム・ツール・ダミーユーザーは入れない）。シードはここを書き換えると次の起動で1回実行される。ファイルを消すと、適用済みの記録と合わずに起動が失敗するので消さない
 - 機能や操作を変えて説明・遊び方が古くなったら、`UPDATE contents SET description = …, how_to_play = …, updated_at = now() WHERE slug = …` を新しいバージョンで追加する
 
 再起動と確認（Bash ツール）:

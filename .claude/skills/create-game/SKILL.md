@@ -40,7 +40,7 @@ PlayHub は「ゲーム・便利ツールのプラットフォーム」で、ゲ
 - `src/app/play/[slug]/_games/registry.ts`: 実装済みのゲームと、外枠の設定項目
 - `src/app/play/[slug]/_games/types.ts`: 外枠とゲームの取り決め（`GameProps` / `GameDefinition`）
 - ツールのときは `src/app/play/[slug]/_tools/registry.ts`（実装済みのツール）と `references/tool-design.md`
-- 登録済みのコンテンツ: `curl -s "http://localhost:8080/api/v1/contents?type=GAME&size=50"`（ツールは `type=TOOL`）。開発用のシードに、中身のない仮のコンテンツが入っていることがある（`memory-match`・`countdown` など）
+- 登録済みのコンテンツ: `curl -s "http://localhost:8080/api/v1/contents?type=GAME&size=50"`（ツールは `type=TOOL`）。開発用シードの仮のコンテンツ（`memory-match`・`sample-game-*`・`countdown` など）は 2026-10-31 に片付けたので、一覧に出るのは本体のあるものだけ
 
 ### 1. 案を出す
 
