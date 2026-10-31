@@ -28,6 +28,21 @@ const TOOLS: Record<string, ToolDefinition> = {
       ssr: false,
     }),
   },
+  "char-counter": {
+    component: dynamic(() => import("@/app/play/[slug]/_tools/charCounter/CharCounterTool").then((mod) => mod.CharCounterTool), {
+      ssr: false,
+    }),
+  },
+  "date-calc": {
+    component: dynamic(() => import("@/app/play/[slug]/_tools/dateCalc/DateCalcTool").then((mod) => mod.DateCalcTool), {
+      ssr: false,
+    }),
+  },
+  wareki: {
+    component: dynamic(() => import("@/app/play/[slug]/_tools/wareki/WarekiTool").then((mod) => mod.WarekiTool), {
+      ssr: false,
+    }),
+  },
 };
 
 export function findTool(slug: string): ToolDefinition | undefined {
