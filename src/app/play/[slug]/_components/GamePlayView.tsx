@@ -117,6 +117,7 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
             ? { paused: pause.paused, disabled: result !== null, onToggle: pause.toggle }
             : undefined
         }
+        sound={game?.sound}
       />
 
       {GameComponent ? (

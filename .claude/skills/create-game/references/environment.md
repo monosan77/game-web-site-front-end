@@ -57,10 +57,13 @@ sed -e 's|import type { Direction } from "@/app/play/\[slug\]/_games/types";|typ
 
 ```sql
 -- ゲーム「<タイトル>」のコンテンツ。ゲーム本体は front-end の app/play/[slug]/_games に slug で登録されている
-INSERT INTO contents (category_id, slug, type, title, description, thumbnail_url)
-SELECT c.id, '<slug>', 'GAME', '<タイトル>', '<説明文（1〜2文）>', NULL
+-- （ツールなら type を 'TOOL'、カテゴリを 'tool'、コメントの _games を _tools にする）
+INSERT INTO contents (category_id, slug, type, title, description, how_to_play, thumbnail_url)
+SELECT c.id, '<slug>', 'GAME', '<タイトル>', '<説明文（1〜2文）>',
+       '<遊び方・使い方（改行を含むプレーンテキスト。ゲームは最後に「【操作】PC: … / スマホ: …」）>',
+       NULL
 FROM categories c
-WHERE c.slug = '<puzzle または action>'
+WHERE c.slug = '<puzzle / action / tool>'
 ON CONFLICT (slug) DO NOTHING;
 
 INSERT INTO tags (slug, name) VALUES
@@ -75,8 +78,9 @@ WHERE ct.slug = '<slug>'
 ON CONFLICT DO NOTHING;
 ```
 
-- 既存のタグ: `number`（数字）、`beginner`（初心者向け）、`reflex`（反射神経）。開発用シードにだけあるタグもあるので、使うタグは必ず `INSERT ... ON CONFLICT DO NOTHING` で作る
-- 開発用シード（`db/seed/local/R__seed_local_contents.sql`）に同じ slug がある場合も、`ON CONFLICT (slug) DO NOTHING` で衝突しない。ただしその場合、シード側の title・description が残るので、必要なら UPDATE も入れる
+- 既存のタグ: `number`（数字）、`beginner`（初心者向け）、`reflex`（反射神経）、`daily`（日常で使える。ツールに付けている）。開発用シードにだけあるタグもあるので、使うタグは必ず `INSERT ... ON CONFLICT DO NOTHING` で作る
+- 開発用シード（`db/seed/local/R__seed_local_contents.sql`）に同じ slug がある場合も、`ON CONFLICT (slug) DO NOTHING` で衝突しない。ただしその場合、シード側の title・description が残るので、UPDATE も入れる（例: `V23__insert_game_block_drop.sql`）
+- 機能や操作を変えて説明・遊び方が古くなったら、`UPDATE contents SET description = …, how_to_play = …, updated_at = now() WHERE slug = …` を新しいバージョンで追加する
 
 再起動と確認（Bash ツール）:
 
@@ -90,9 +94,10 @@ curl -s -o /dev/null -w "play page: %{http_code}\n" --max-time 60 http://localho
 
 ## 5. サムネイル
 
-- ユーザーが `public/images/games/<slug>/main.png` に置く。Read ツールで画像を見て、内容とサイズ（`file` コマンド）を確認する。カードは 3:2 で `object-cover` なので、比率が違うと端が切れることを伝える
-- `UPDATE contents SET thumbnail_url = '/images/games/<slug>/main.png', updated_at = now() WHERE slug = '<slug>';` のマイグレーションを追加し、再起動して API で確認する
-- 画像の配信確認: `curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/images/games/<slug>/main.png`
+- ユーザーが `public/images/games/<名前>/main.png`（ツールは `public/images/tools/<名前>/main.png`）に置く。フォルダ名は slug のこともあれば camelCase（`blockDrop`・`charCounter`）のこともあるので、置かれたパスをそのまま使う。パスを言われなかったら `find public/images -newer <前回の画像> -type f` で探す
+- Read ツールで画像を見て、内容（写っている計算や値が正しいか）とサイズ（`file` コマンド）を確認する。カードは 3:2 で `object-cover` なので、比率が違うと端が切れることを、どこが切れるかと一緒に伝える
+- `UPDATE contents SET thumbnail_url = '/images/<games または tools>/<名前>/main.png', updated_at = now() WHERE slug = '<slug>';` のマイグレーションを追加し、再起動して API で確認する
+- 画像の配信確認: `curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/images/<games または tools>/<名前>/main.png`
 
 ## 6. キャッシュ
 

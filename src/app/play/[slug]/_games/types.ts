@@ -22,6 +22,8 @@ export type GameDefinition = {
   pauseKeys?: PauseKeys;
   // 盤面の大きさ。compact は最大 480px、wide は画面の高さに収まる範囲で最大 720px
   size: "compact" | "wide";
+  // 効果音があるか（ヘッダーに音のオン・オフボタンを出す。鳴らすときは _sound の設定に従う）
+  sound?: boolean;
   // 盤面の下に出す操作説明
   controls: {
     pointer: string;

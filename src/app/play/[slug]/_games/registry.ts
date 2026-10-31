@@ -87,6 +87,42 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "タップでジャンプ（長く押すと高く跳ぶ・空中でもう1回跳べる）",
     },
   },
+  "block-puzzle": {
+    component: dynamic(() => import("@/app/play/[slug]/_games/blockPuzzle/BlockPuzzleGame").then((mod) => mod.BlockPuzzleGame), {
+      ssr: false,
+    }),
+    pausable: false,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "下のピースをドラッグして盤面に置く",
+      touch: "下のピースを指でドラッグして置く（ピースは指の少し上に表示）",
+    },
+  },
+  "one-stroke": {
+    component: dynamic(() => import("@/app/play/[slug]/_games/oneStroke/OneStrokeGame").then((mod) => mod.OneStrokeGame), {
+      ssr: false,
+    }),
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "ドラッグでなぞる（矢印キーでも進める・戻る） ・ 線の途中をクリックでそこから引き直し ・ スペースで一時停止",
+      touch: "指でなぞる ・ 来た道を戻ると線が消える ・ 線の途中をタップでそこから引き直し",
+    },
+  },
+  "star-shooter": {
+    component: dynamic(() => import("@/app/play/[slug]/_games/starShooter/StarShooterGame").then((mod) => mod.StarShooterGame), {
+      ssr: false,
+    }),
+    pausable: true,
+    size: "wide",
+    sound: true,
+    controls: {
+      pointer: "マウス / 矢印キー / WASD で移動（弾は自動で撃つ） ・ スペースで一時停止",
+      touch: "画面のどこかをなぞって移動（指が動いた分だけ動く・弾は自動で撃つ）",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
