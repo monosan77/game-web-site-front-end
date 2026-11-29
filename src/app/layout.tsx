@@ -22,6 +22,12 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "PlayHub",
   description: "ブラウザだけで遊べるパズルゲームと便利なツールを収録したプラットフォーム",
+  // 一般公開するまでは検索エンジンに登録させない（doc-repo/02-architecture/system-architecture.md「非公開の仕組み」）。
+  // 公開時は robots.ts とあわせて外す
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function RootLayout({
