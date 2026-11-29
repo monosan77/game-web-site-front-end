@@ -1,0 +1,93 @@
+# main への push で本番（ECS）へデプロイする。
+# AWS へは OIDC でつなぎ、ロールは infra リポジトリ（prod/github_oidc.tf）で管理している。
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".claude/**"
+  workflow_dispatch:
+
+# デプロイは 1 つずつ順番に行う
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  id-token: write # OIDC のトークン取得
+  contents: read
+
+env:
+  AWS_REGION: ap-northeast-1
+  AWS_ROLE_ARN: arn:aws:iam::890316038352:role/playhub-github-deploy-frontend
+  ECR_REPOSITORY: 890316038352.dkr.ecr.ap-northeast-1.amazonaws.com/playhub-frontend
+  ECS_CLUSTER: playhub
+  ECS_SERVICE: playhub-frontend
+  TASK_FAMILY: playhub-frontend
+  # rewrites の転送先と、ビルド時に ISR のページを生成するときの呼び出し先
+  API_BASE_URL: https://api.playhub-jp.com/api/v1
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to ECR
+        run: aws ecr get-login-password | docker login --username AWS --password-stdin "${ECR_REPOSITORY%%/*}"
+
+      # 秘密ヘッダーの値は BuildKit の secret で渡し、イメージには残さない
+      - name: Build and push image
+        id: image
+        run: |
+          X_ORIGIN_VERIFY=$(aws ssm get-parameter --name /playhub/prod/X_ORIGIN_VERIFY \
+            --with-decryption --query Parameter.Value --output text)
+          echo "::add-mask::$X_ORIGIN_VERIFY"
+          export X_ORIGIN_VERIFY
+          IMAGE="$ECR_REPOSITORY:${GITHUB_SHA::7}"
+          docker build --provenance=false \
+            --build-arg API_BASE_URL="$API_BASE_URL" \
+            --secret id=x_origin_verify,env=X_ORIGIN_VERIFY \
+            -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      # 最新のタスク定義のイメージだけを差し替えて新しいリビジョンを登録する
+      # （環境変数などタスク定義のそれ以外の内容は Terraform で管理する）
+      - name: Register task definition
+        id: taskdef
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: |
+          aws ecs describe-task-definition --task-definition "$TASK_FAMILY" --query taskDefinition \
+            | jq --arg image "$IMAGE" '
+                .containerDefinitions[0].image = $image
+                | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                      .compatibilities, .registeredAt, .registeredBy)' > taskdef.json
+          ARN=$(aws ecs register-task-definition --cli-input-json file://taskdef.json \
+            --query taskDefinition.taskDefinitionArn --output text)
+          echo "arn=$ARN" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to ECS
+        env:
+          TASK_DEFINITION_ARN: ${{ steps.taskdef.outputs.arn }}
+        run: |
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" \
+            --task-definition "$TASK_DEFINITION_ARN" > /dev/null
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+          # 起動に失敗するとサーキットブレーカーで前のリビジョンに戻り、その状態でも安定とみなされるため確認する
+          CURRENT=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
+            --query 'services[0].taskDefinition' --output text)
+          if [ "$CURRENT" != "$TASK_DEFINITION_ARN" ]; then
+            echo "::error::デプロイが失敗し、ロールバックされました（現在: $CURRENT）"
+            exit 1
+          fi
