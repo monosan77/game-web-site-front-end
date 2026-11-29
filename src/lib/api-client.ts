@@ -1,5 +1,9 @@
 const SERVER_API_BASE_URL = process.env.API_BASE_URL ?? "http://localhost:8080/api/v1";
 
+// 本番では back-end の手前の ALB が秘密ヘッダーを確認する（doc-repo/02-architecture/system-architecture.md）。
+// Next.js サーバーからの呼び出しにだけ付ける（ブラウザからの呼び出しは proxy.ts で付ける）
+const ORIGIN_VERIFY_HEADER_NAME = "X-Origin-Verify";
+
 // ブラウザからは next.config.ts の rewrites を経由して同一オリジンで呼び出す
 const CLIENT_API_BASE_PATH = "/api/v1";
 
@@ -87,6 +91,10 @@ async function request(path: string, { query, json, ...init }: ApiFetchOptions):
   const headers = new Headers(init.headers);
   if (json !== undefined) {
     headers.set("Content-Type", "application/json");
+  }
+  const originVerify = isBrowser() ? undefined : process.env.X_ORIGIN_VERIFY;
+  if (originVerify) {
+    headers.set(ORIGIN_VERIFY_HEADER_NAME, originVerify);
   }
   const method = (init.method ?? "GET").toUpperCase();
   if (isBrowser() && !SAFE_METHODS.includes(method)) {

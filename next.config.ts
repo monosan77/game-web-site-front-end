@@ -1,8 +1,12 @@
 import type { NextConfig } from "next";
 
+// rewrites の転送先はビルド時に確定する（next.config.ts はビルド時に読み込まれる）。
+// 本番の Docker イメージでは --build-arg API_BASE_URL で渡す
 const API_BASE_URL = process.env.API_BASE_URL ?? "http://localhost:8080/api/v1";
 
 const nextConfig: NextConfig = {
+  // 本番は Docker（ECS）で動かすため、必要なファイルだけを .next/standalone にまとめる
+  output: "standalone",
   images: {
     // 開発中は画像の最適化（とそのキャッシュ）をせず元の画像を表示し、画像を差し替えたらすぐ反映されるようにする
     unoptimized: process.env.NODE_ENV === "development",
