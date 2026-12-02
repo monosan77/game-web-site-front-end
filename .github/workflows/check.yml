@@ -1,4 +1,4 @@
-# lint と型チェックを実行する。PR で実行するほか、deploy.yml からも呼び出してチェックが通ったときだけデプロイする。
+# lint・型チェック・フォーマットチェックを実行する。PR で実行するほか、deploy.yml からも呼び出してチェックが通ったときだけデプロイする。
 # next build はトップページなどを生成するときに back-end を呼ぶため、ここでは行わない（デプロイ時の docker build で確かめる）。
 name: check
 
@@ -29,3 +29,6 @@ jobs:
 
       - name: Type check
         run: npm run typecheck
+
+      - name: Format check
+        run: npm run format:check

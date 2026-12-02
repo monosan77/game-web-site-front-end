@@ -1,0 +1,24 @@
+# Git のフック（lefthook）
+
+`git push` の前に、次のチェックを上から順に自動で実行する。どれかが失敗したら push しない。
+
+| 順番 | チェック | コマンド |
+|---|---|---|
+| 1 | lint・型チェック・フォーマット（並列） | `npm run lint` / `npm run typecheck` / `npm run format:check` |
+| 2 | back-end の起動 | `sh scripts/ensure-backend.sh`（動いていなければ `make -C ../back-end up` して、応答するまで待つ） |
+| 3 | ビルド | `npm run build` |
+| 4 | E2E テスト | `npm run e2e` |
+
+設定は `lefthook.yml`。`npm install` すると自動でフックが設定される（されていなければ `npx lefthook install`）。
+
+## よくあること
+
+- **フォーマットで落ちた**: `npm run format` で整形してコミットし直す
+- **ビルドで落ちた（ECONNREFUSED 127.0.0.1:8080）**: back-end が起動していない。`make -C ../back-end logs` で原因を見る
+- **一時的にチェックを飛ばして push したい**: `git push --no-verify`（CI の lint・型チェック・フォーマットチェックはそれでも動く）
+- **手で実行したい**: `npx lefthook run pre-push`
+
+## 補足
+
+- back-end は、フックで起動した場合も push 後に動いたまま残る（次回の push や開発でそのまま使えるように）。止めるときは `make -C ../back-end down`
+- ビルドと E2E は back-end を呼ぶため、CI では lint・型チェック・フォーマットチェックだけを実行している（`.github/workflows/check.yml`）

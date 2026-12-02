@@ -28,9 +28,11 @@ front-end実装内部のドキュメントは以下を参照する。
 - `npm run dev` — 開発サーバー起動
 - `npm run build` — 本番ビルド
 - `npm run lint` — ESLint実行（コード変更後は必ず実行する）
+- `npm run format` — Prettierで整形（`npm run format:check` は確認のみ）
 - `npm run typecheck` — 型チェック（`next typegen` でルートの型を生成してから `tsc --noEmit`）
 - `npm run e2e` — Playwright の E2E テスト（back-end と開発サーバーは自動で起動する。詳細は [docs/e2e.md](./docs/e2e.md)）。画面の動きに関わる変更をしたら実行する
-- PR では `lint` と `typecheck` が CI（`.github/workflows/check.yml`）で動き、main への push ではこれが通ってからデプロイする。ビルドは back-end を呼ぶため CI では行わず、デプロイ時の `docker build` で確かめる
+- `git push` の前に lefthook が lint・型チェック・フォーマットチェック・ビルド・E2E を実行する（[docs/git-hooks.md](./docs/git-hooks.md)）
+- PR では `lint`・`typecheck`・`format:check` が CI（`.github/workflows/check.yml`）で動き、main への push ではこれが通ってからデプロイする。ビルドは back-end を呼ぶため CI では行わず、デプロイ時の `docker build` で確かめる
 
 ## 実装時の必須ルール
 
