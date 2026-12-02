@@ -13,7 +13,8 @@ npx playwright test e2e/play.spec.ts   # ファイルを指定して実行
 
 - back-end（`../back-end` の docker compose）と front-end の開発サーバー（`npm run dev`）は、動いていなければ Playwright が自動で起動し、テストが終わったら止める。すでに動いていればそれを使い、止めない（初回の back-end 起動は Gradle のビルドで数分かかるので、先に `make up` しておくと速い）
 - back-end は開発用 DB（ローカルのシードデータ入り）を使う。テストは `2048`・`snake`・`roulette` など、`R__contents.sql` で必ず入るゲーム・ツールだけを前提にし、件数やランキングの中身には頼らない
-- CI では動かしていない（front-end と back-end が別リポジトリのため）。代わりに `git push` の前に lefthook が自動で実行する（[git-hooks.md](./git-hooks.md)）
+- `git push` の前に lefthook が自動で実行する（[git-hooks.md](./git-hooks.md)）
+- CI（`.github/workflows/check.yml` の `e2e` ジョブ）でも PR ごとに実行する。back-end の main を隣に checkout して docker compose で立ち上げ、`npm run build` したものを本番と同じ形（`scripts/start-standalone.sh`）で動かして確かめる。失敗したときは Actions の Artifacts の `playwright-report` でスクリーンショットやトレースを見られる
 
 ## テストの範囲
 

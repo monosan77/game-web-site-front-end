@@ -15,10 +15,10 @@
 
 - **フォーマットで落ちた**: `npm run format` で整形してコミットし直す
 - **ビルドで落ちた（ECONNREFUSED 127.0.0.1:8080）**: back-end が起動していない。`make -C ../back-end logs` で原因を見る
-- **一時的にチェックを飛ばして push したい**: `git push --no-verify`（CI の lint・型チェック・フォーマットチェックはそれでも動く）
+- **一時的にチェックを飛ばして push したい**: `git push --no-verify`（CI では同じチェックが動く）
 - **手で実行したい**: `npx lefthook run pre-push`
 
 ## 補足
 
 - back-end は、フックで起動した場合も push 後に動いたまま残る（次回の push や開発でそのまま使えるように）。止めるときは `make -C ../back-end down`
-- ビルドと E2E は back-end を呼ぶため、CI では lint・型チェック・フォーマットチェックだけを実行している（`.github/workflows/check.yml`）
+- CI（`.github/workflows/check.yml`）でも同じチェック（lint・型チェック・フォーマット・ビルド・E2E）を実行している。フックを飛ばしても CI で止まる

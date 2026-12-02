@@ -1,5 +1,5 @@
-# lint・型チェック・フォーマットチェックを実行する。PR で実行するほか、deploy.yml からも呼び出してチェックが通ったときだけデプロイする。
-# next build はトップページなどを生成するときに back-end を呼ぶため、ここでは行わない（デプロイ時の docker build で確かめる）。
+# lint・型チェック・フォーマットチェックと、ビルド・E2E テストを実行する。
+# PR で実行するほか、deploy.yml からも呼び出してチェックが通ったときだけデプロイする。
 name: check
 
 on:
@@ -32,3 +32,61 @@ jobs:
 
       - name: Format check
         run: npm run format:check
+
+  # back-end（main）を隣に checkout して docker compose で立ち上げ、ビルドしたアプリに対して E2E テストを実行する。
+  # ビルドはトップページなどを生成するときに back-end を呼ぶため、このジョブで行う。
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: front-end
+    steps:
+      # 手元と同じく front-end と back-end を同じ階層に並べる（../back-end で参照するため）
+      - uses: actions/checkout@v5
+        with:
+          path: front-end
+
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/game-web-site-back-end
+          path: back-end
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: front-end/package-lock.json
+
+      - run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      # 初回は Gradle の依存関係のダウンロードとビルドがあるため、長めに待つ
+      - name: Start back-end
+        run: sh scripts/ensure-backend.sh
+        env:
+          BACKEND_WAIT_SECONDS: "600"
+
+      - name: Build
+        run: npm run build
+
+      - name: E2E
+        run: npm run e2e
+
+      - name: Show back-end logs
+        if: failure()
+        working-directory: back-end
+        run: docker compose logs app --tail 200
+
+      # 失敗したときに原因を見られるよう、レポート（スクリーンショット・トレース）を残す
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report
+          path: |
+            front-end/playwright-report
+            front-end/test-results
+          retention-days: 7
