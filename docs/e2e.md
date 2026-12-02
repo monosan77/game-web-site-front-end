@@ -23,8 +23,16 @@ npx playwright test e2e/play.spec.ts   # ファイルを指定して実行
 | `e2e/home.spec.ts` | ホームの表示、カード・「もっと見る」からの移動 |
 | `e2e/contents.spec.ts` | 一覧のキーワード検索 |
 | `e2e/play.spec.ts` | 詳細画面 → プレイ画面、ツールを開く、404 |
+| `e2e/all-contents.spec.ts` | back-end に登録された**すべての**ゲーム・ツールについて、プレイ画面が開けること・本体（registry）があること・操作してもエラー（例外・console.error・失敗したリクエスト）が出ないこと |
 
 ログインが必要な流れ（スコア登録・お気に入り・プロフィール）はまだない。
+
+## 新しいゲーム・ツールを足すとき
+
+`all-contents.spec.ts` は back-end の API から一覧を取ってテストするため、contents に登録すれば自動で対象になる。
+front-end と back-end を同じ名前のブランチで作ると、front-end の PR の CI は back-end のそのブランチを立ち上げて確かめる（`.github/workflows/check.yml`）。マージは front-end → back-end の順（`.claude/skills/create-game/SKILL.md`）。
+
+ゲームごとに「操作に反応したか」までは見ていない（操作方法がゲームごとに違うため）。
 
 ## 書き方
 
