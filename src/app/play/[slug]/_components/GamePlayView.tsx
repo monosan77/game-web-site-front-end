@@ -124,7 +124,8 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
           )}
         >
           <ScoreBoard score={score} best={best} gain={gain} />
-          <div className="relative w-full">
+          {/* E2E テストでゲーム本体の場所を見つけるための目印 */}
+          <div className="relative w-full" data-testid="game-body">
             <GameComponent
               key={round}
               onScoreChange={handleScoreChange}

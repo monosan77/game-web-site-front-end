@@ -21,7 +21,8 @@ export function ToolPlayView({ slug, title }: ToolPlayViewProps) {
     <div className="flex min-h-dvh flex-col bg-background">
       <PlayHeader slug={slug} title={title} sound={tool?.sound} />
       {ToolComponent ? (
-        <div className="mx-auto flex w-full max-w-[560px] flex-1 flex-col px-4 py-6 sm:py-10">
+        // data-testid は E2E テストでツール本体の場所を見つけるための目印
+        <div className="mx-auto flex w-full max-w-[560px] flex-1 flex-col px-4 py-6 sm:py-10" data-testid="tool-body">
           <ToolComponent />
         </div>
       ) : (

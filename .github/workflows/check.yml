@@ -47,9 +47,27 @@ jobs:
         with:
           path: front-end
 
+      # back-end に同じ名前のブランチがあればそれを、なければ main を使う。
+      # 新しいゲーム・ツールは front-end（本体）と back-end（contents への登録）を同じ名前のブランチで作るため、
+      # front-end の PR の時点で、まだ main にない back-end の変更と合わせて確かめられる
+      - name: Choose back-end branch
+        id: backend
+        env:
+          BRANCH: ${{ github.head_ref }}
+          BACKEND_REPO: https://github.com/${{ github.repository_owner }}/game-web-site-back-end.git
+        run: |
+          if [ -n "$BRANCH" ] && git ls-remote --exit-code --heads "$BACKEND_REPO" "refs/heads/$BRANCH" > /dev/null; then
+            REF="$BRANCH"
+          else
+            REF=main
+          fi
+          echo "back-end: $REF"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/game-web-site-back-end
+          ref: ${{ steps.backend.outputs.ref }}
           path: back-end
 
       - uses: actions/setup-node@v5
