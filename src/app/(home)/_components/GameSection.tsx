@@ -21,10 +21,7 @@ export function GameSection({ icon: Icon, title, games, moreHref }: GameSectionP
           <Text variant="heading">{title}</Text>
         </div>
         {moreHref && (
-          <Link
-            href={moreHref}
-            className="flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-          >
+          <Link href={moreHref} className="flex items-center gap-1 text-sm font-medium text-primary hover:underline">
             もっと見る
             <ChevronRight size={14} />
           </Link>

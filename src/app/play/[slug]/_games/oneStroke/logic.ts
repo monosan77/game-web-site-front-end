@@ -69,7 +69,8 @@ export function findPath(
   visited[start] = true;
   let steps = 0;
 
-  const freeNeighbors = (index: number) => neighbors(index, rows, cols).filter((next) => !walls[next] && !visited[next]);
+  const freeNeighbors = (index: number) =>
+    neighbors(index, rows, cols).filter((next) => !walls[next] && !visited[next]);
 
   // まだ通っていないマスのうち、もう入れない（行き止まりの）マスがあれば、この道では全部を通れない
   function hopeless(end: number): boolean {

@@ -16,9 +16,7 @@ export function TypeTabs({ params }: { params: ListParams }) {
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex items-center gap-1 rounded-2xl px-4 py-2 text-sm font-bold transition-colors sm:px-6",
-              active
-                ? "bg-primary text-primary-foreground"
-                : "bg-accent text-muted-foreground hover:text-foreground",
+              active ? "bg-primary text-primary-foreground" : "bg-accent text-muted-foreground hover:text-foreground",
             )}
           >
             <Icon size={15} strokeWidth={active ? 7 / 6 : 1.25} absoluteStrokeWidth />

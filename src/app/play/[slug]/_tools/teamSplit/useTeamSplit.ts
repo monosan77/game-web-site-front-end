@@ -39,7 +39,11 @@ export function useTeamSplit() {
   const timerRef = useRef<number | null>(null);
 
   const filled = settings.members.map((m) => m.trim()).filter((m) => m.length > 0);
-  const count = teamCountFor(filled.length, settings.mode, settings.mode === "teams" ? settings.teamCount : settings.teamSize);
+  const count = teamCountFor(
+    filled.length,
+    settings.mode,
+    settings.mode === "teams" ? settings.teamCount : settings.teamSize,
+  );
   const total = teams?.reduce((sum, team) => sum + team.length, 0) ?? 0;
   const dealing = teams !== null && revealed < total;
 

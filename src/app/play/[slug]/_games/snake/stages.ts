@@ -17,7 +17,12 @@ function vertical(x: number, fromY: number, toY: number): Point[] {
 // 上下左右を反転して4か所に置く
 function mirrored(points: Point[], size: number): Point[] {
   const last = size - 1;
-  return points.flatMap((p) => [p, { x: last - p.x, y: p.y }, { x: p.x, y: last - p.y }, { x: last - p.x, y: last - p.y }]);
+  return points.flatMap((p) => [
+    p,
+    { x: last - p.x, y: p.y },
+    { x: p.x, y: last - p.y },
+    { x: last - p.x, y: last - p.y },
+  ]);
 }
 
 // 2周目以降は先頭（障害物なし）を飛ばして繰り返す

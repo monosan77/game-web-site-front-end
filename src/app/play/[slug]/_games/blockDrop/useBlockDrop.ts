@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
-import {
-  AUTO_REPEAT_DELAY,
-  AUTO_REPEAT_INTERVAL,
-  MAX_FRAME_DELTA,
-} from "@/app/play/[slug]/_games/blockDrop/constants";
+import { AUTO_REPEAT_DELAY, AUTO_REPEAT_INTERVAL, MAX_FRAME_DELTA } from "@/app/play/[slug]/_games/blockDrop/constants";
 import {
   FIELD_HEIGHT,
   FIELD_WIDTH,
@@ -70,7 +66,10 @@ function useCanvasWidth(canvasRef: RefObject<HTMLCanvasElement | null>) {
   return widthRef;
 }
 
-export function useBlockDrop(canvasRef: RefObject<HTMLCanvasElement | null>, { onScoreChange, onGameOver, paused }: GameProps) {
+export function useBlockDrop(
+  canvasRef: RefObject<HTMLCanvasElement | null>,
+  { onScoreChange, onGameOver, paused }: GameProps,
+) {
   const gameRef = useRef<BlockDropState | null>(null);
   if (gameRef.current === null) {
     gameRef.current = createInitialState();

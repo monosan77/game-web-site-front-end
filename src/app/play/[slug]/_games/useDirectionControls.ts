@@ -43,7 +43,10 @@ type SwipeOptions = {
 };
 
 // スワイプ（マウスのドラッグも含む）での方向入力。対象の要素に props を渡し、要素には touch-none を付ける
-export function useSwipeDirection(onDirection: (direction: Direction) => void, { continuous = false }: SwipeOptions = {}) {
+export function useSwipeDirection(
+  onDirection: (direction: Direction) => void,
+  { continuous = false }: SwipeOptions = {},
+) {
   const startRef = useRef<{ x: number; y: number } | null>(null);
 
   function onPointerDown(event: PointerEvent<HTMLElement>) {

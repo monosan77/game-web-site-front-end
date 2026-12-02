@@ -245,7 +245,13 @@ export function updateEffects(effects: Effects, dt: number) {
 }
 
 // width は Canvas の表示幅（CSS px）。ctx には devicePixelRatio の拡大をかけておく。time は火花のちらつき用（ms）
-export function drawFrame(ctx: CanvasRenderingContext2D, width: number, state: BreakoutState, effects: Effects, time: number) {
+export function drawFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  state: BreakoutState,
+  effects: Effects,
+  time: number,
+) {
   const scale = width / FIELD_WIDTH;
   ctx.save();
   ctx.scale(scale, scale);

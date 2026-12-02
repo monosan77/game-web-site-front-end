@@ -41,7 +41,11 @@ export function StopwatchPanel({ stopwatch, now, onStart, onPause, onLap, onRese
       <div className="flex min-h-[200px] w-full flex-col items-center justify-center gap-1 sm:min-h-[240px]">
         <Digits ms={elapsed} />
         <span className="h-5 text-sm font-bold text-muted-foreground tabular-nums">
-          {stopwatch.laps.length > 0 ? `ラップ ${stopwatch.laps.length + 1}  ${formatStopwatch(currentLap)}` : stopwatch.status === "paused" ? "一時停止中" : ""}
+          {stopwatch.laps.length > 0
+            ? `ラップ ${stopwatch.laps.length + 1}  ${formatStopwatch(currentLap)}`
+            : stopwatch.status === "paused"
+              ? "一時停止中"
+              : ""}
         </span>
       </div>
 
@@ -52,7 +56,13 @@ export function StopwatchPanel({ stopwatch, now, onStart, onPause, onLap, onRese
             ラップ
           </Button>
         ) : (
-          <Button variant="outline" size="lg" onClick={onReset} disabled={stopwatch.status === "idle"} className="h-12 flex-1 font-bold">
+          <Button
+            variant="outline"
+            size="lg"
+            onClick={onReset}
+            disabled={stopwatch.status === "idle"}
+            className="h-12 flex-1 font-bold"
+          >
             <RotateCcw className="size-[18px]" />
             リセット
           </Button>

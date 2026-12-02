@@ -86,10 +86,30 @@ export function bossTypeAt(stage: number): BossType {
 }
 
 function info(type: BossType, extra: Partial<BossInfo> = {}): BossInfo {
-  return { type, side: 0, mode: 0, modeTime: 0, tx: 0, ty: 0, offsetX: 0, offsetY: 0, phase: 0, timer2: 0, count: 0, ...extra };
+  return {
+    type,
+    side: 0,
+    mode: 0,
+    modeTime: 0,
+    tx: 0,
+    ty: 0,
+    offsetX: 0,
+    offsetY: 0,
+    phase: 0,
+    timer2: 0,
+    count: 0,
+    ...extra,
+  };
 }
 
-function bossEnemy(kind: "boss" | "cannon", x: number, radius: number, hp: number, points: number, boss: BossInfo): Enemy {
+function bossEnemy(
+  kind: "boss" | "cannon",
+  x: number,
+  radius: number,
+  hp: number,
+  points: number,
+  boss: BossInfo,
+): Enemy {
   const rounded = Math.max(1, Math.round(hp));
   return {
     kind,
@@ -124,7 +144,14 @@ export function createBossGroup(type: BossType, hp: number): Enemy[] {
     case "twins":
       return [-1, 1].map((side) =>
         // 入ってくる位置を、戦いが始まったときの位置（moveTwin の t = 0）に合わせる
-        bossEnemy("boss", center + side * TWIN_DISTANCE, 26, hp * TWIN_HP, BOSS_POINTS / 2, info(type, { side, timer2: side > 0 ? 0.5 : 0 })),
+        bossEnemy(
+          "boss",
+          center + side * TWIN_DISTANCE,
+          26,
+          hp * TWIN_HP,
+          BOSS_POINTS / 2,
+          info(type, { side, timer2: side > 0 ? 0.5 : 0 }),
+        ),
       );
     case "mother":
       return [bossEnemy("boss", center, 46, hp, BOSS_POINTS, info(type, { modeTime: 2 }))];
@@ -134,7 +161,14 @@ export function createBossGroup(type: BossType, hp: number): Enemy[] {
       return [
         bossEnemy("boss", center, 40, hp * FORTRESS_CORE_HP, BOSS_POINTS, info(type)),
         ...FORTRESS_CANNONS.map(([offsetX, offsetY], i) =>
-          bossEnemy("cannon", center + offsetX, 16, hp * FORTRESS_CANNON_HP, CANNON_POINTS, info(type, { offsetX, offsetY, count: i })),
+          bossEnemy(
+            "cannon",
+            center + offsetX,
+            16,
+            hp * FORTRESS_CANNON_HP,
+            CANNON_POINTS,
+            info(type, { offsetX, offsetY, count: i }),
+          ),
         ),
       ];
   }
@@ -215,7 +249,8 @@ export function moveBossEnemy(enemy: Enemy, ctx: BossContext) {
 
   // 段階の切り替わり（双子機は相方がいなくなると最後の段階になる）
   const partnerAlive =
-    boss.type !== "twins" || ctx.state.enemies.some((other) => other !== enemy && other.boss?.type === "twins" && other.kind === "boss");
+    boss.type !== "twins" ||
+    ctx.state.enemies.some((other) => other !== enemy && other.boss?.type === "twins" && other.kind === "boss");
   const phase = partnerAlive ? phaseOf(enemy) : 2;
   if (phase !== boss.phase) {
     boss.phase = phase;
@@ -254,10 +289,14 @@ function moveSpinner(enemy: Enemy, boss: BossInfo, t: number, ctx: BossContext) 
     if (due(boss, enemy, "fire", 0.12, ctx)) ctx.shots.push(...ring(muzzle, 2, t * 2.2, 110 * s, SMALL_BULLET_RADIUS));
   } else if (boss.phase === 1) {
     if (due(boss, enemy, "fire", 0.1, ctx)) ctx.shots.push(...ring(muzzle, 3, t * 2.6, 115 * s, SMALL_BULLET_RADIUS));
-    if (due(boss, enemy, "timer2", 2, ctx)) ctx.shots.push(...fan(muzzle, ctx.state.player, 5, 0.2, 150 * s, SMALL_BULLET_RADIUS));
+    if (due(boss, enemy, "timer2", 2, ctx))
+      ctx.shots.push(...fan(muzzle, ctx.state.player, 5, 0.2, 150 * s, SMALL_BULLET_RADIUS));
   } else {
     if (due(boss, enemy, "fire", 0.11, ctx)) {
-      ctx.shots.push(...ring(muzzle, 2, t * 2.8, 115 * s, SMALL_BULLET_RADIUS), ...ring(muzzle, 2, -t * 2.8, 115 * s, SMALL_BULLET_RADIUS));
+      ctx.shots.push(
+        ...ring(muzzle, 2, t * 2.8, 115 * s, SMALL_BULLET_RADIUS),
+        ...ring(muzzle, 2, -t * 2.8, 115 * s, SMALL_BULLET_RADIUS),
+      );
     }
     if (due(boss, enemy, "timer2", 1.6, ctx)) ctx.shots.push(...ring(muzzle, 14, t, 85 * s, LARGE_BULLET_RADIUS));
   }
@@ -273,9 +312,11 @@ function moveTwin(enemy: Enemy, boss: BossInfo, t: number, ctx: BossContext) {
   // 反対側の下へ流れる弾（少し揺らす）
   const cross = () => angled(muzzle, Math.PI / 2 - side * 0.55 + Math.sin(t * 3) * 0.15, 135 * s, SMALL_BULLET_RADIUS);
   if (boss.phase === 0) {
-    if (due(boss, enemy, "fire", 1.1, ctx)) ctx.shots.push(...fan(muzzle, ctx.state.player, 3, 0.18, 150 * s, SMALL_BULLET_RADIUS));
+    if (due(boss, enemy, "fire", 1.1, ctx))
+      ctx.shots.push(...fan(muzzle, ctx.state.player, 3, 0.18, 150 * s, SMALL_BULLET_RADIUS));
   } else if (boss.phase === 1) {
-    if (due(boss, enemy, "fire", 1.0, ctx)) ctx.shots.push(...fan(muzzle, ctx.state.player, 3, 0.18, 155 * s, SMALL_BULLET_RADIUS));
+    if (due(boss, enemy, "fire", 1.0, ctx))
+      ctx.shots.push(...fan(muzzle, ctx.state.player, 3, 0.18, 155 * s, SMALL_BULLET_RADIUS));
     if (due(boss, enemy, "timer2", 0.24, ctx)) ctx.shots.push(cross());
   } else {
     if (due(boss, enemy, "fire", 0.85, ctx)) ctx.shots.push(...ring(muzzle, 10, t, 100 * s, LARGE_BULLET_RADIUS));
@@ -327,7 +368,9 @@ function moveRammer(enemy: Enemy, boss: BossInfo, t: number, ctx: BossContext) {
       // 漂う
       moveToward(enemy, homeX, BOSS_Y, RETURN_SPEED, ctx.dt);
       if (due(boss, enemy, "fire", 0.55, ctx)) {
-        ctx.shots.push(...fan({ x: enemy.x, y: enemy.y + 16 }, player, boss.phase === 0 ? 3 : 5, 0.22, 150 * s, SMALL_BULLET_RADIUS));
+        ctx.shots.push(
+          ...fan({ x: enemy.x, y: enemy.y + 16 }, player, boss.phase === 0 ? 3 : 5, 0.22, 150 * s, SMALL_BULLET_RADIUS),
+        );
       }
       const hoverTime = [1.9, 1.5, 1.1][boss.phase];
       if (boss.modeTime >= hoverTime) {
@@ -374,12 +417,14 @@ function moveFortress(enemy: Enemy, boss: BossInfo, t: number, ctx: BossContext)
   const s = ctx.shotSpeed;
   const muzzle = { x: enemy.x, y: enemy.y + 16 };
   if (shielded(enemy, ctx.state.enemies)) {
-    if (due(boss, enemy, "fire", 2.2, ctx)) ctx.shots.push(aimed(muzzle, ctx.state.player, 110 * s, LARGE_BULLET_RADIUS));
+    if (due(boss, enemy, "fire", 2.2, ctx))
+      ctx.shots.push(aimed(muzzle, ctx.state.player, 110 * s, LARGE_BULLET_RADIUS));
     return;
   }
   if (boss.phase < 2) {
     if (due(boss, enemy, "fire", 0.1, ctx)) ctx.shots.push(...ring(muzzle, 3, t * 2.4, 115 * s, SMALL_BULLET_RADIUS));
-    if (due(boss, enemy, "timer2", 1.5, ctx)) ctx.shots.push(...fan(muzzle, ctx.state.player, 5, 0.2, 155 * s, SMALL_BULLET_RADIUS));
+    if (due(boss, enemy, "timer2", 1.5, ctx))
+      ctx.shots.push(...fan(muzzle, ctx.state.player, 5, 0.2, 155 * s, SMALL_BULLET_RADIUS));
   } else {
     if (due(boss, enemy, "fire", 0.09, ctx)) ctx.shots.push(...ring(muzzle, 4, t * 2.8, 120 * s, SMALL_BULLET_RADIUS));
     if (due(boss, enemy, "timer2", 1.2, ctx)) ctx.shots.push(...ring(muzzle, 16, -t, 90 * s, LARGE_BULLET_RADIUS));

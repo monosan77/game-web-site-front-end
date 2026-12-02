@@ -10,10 +10,7 @@ import { cn } from "@/lib/utils";
 
 // スコア登録の状況。guest は未ログイン（登録しない）
 export type ScoreSubmission =
-  | { status: "guest" }
-  | { status: "pending" }
-  | { status: "success"; rank: number }
-  | { status: "error" };
+  { status: "guest" } | { status: "pending" } | { status: "success"; rank: number } | { status: "error" };
 
 type GameResultDialogProps = {
   open: boolean;
@@ -124,12 +121,21 @@ export function GameResultDialog({
               もう一度遊ぶ
             </Button>
             {isGuest ? (
-              <Button variant="ghost" size="lg" onClick={() => onOpenChange(false)} className="w-full text-muted-foreground">
+              <Button
+                variant="ghost"
+                size="lg"
+                onClick={() => onOpenChange(false)}
+                className="w-full text-muted-foreground"
+              >
                 今回はスキップ
               </Button>
             ) : (
               // プレイ画面を履歴に残さないよう、詳細画面で置き換える
-              <Link href={rankingHref} replace className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-12 w-full font-bold")}>
+              <Link
+                href={rankingHref}
+                replace
+                className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-12 w-full font-bold")}
+              >
                 <Trophy className="size-[18px]" />
                 ランキングを見る
               </Link>

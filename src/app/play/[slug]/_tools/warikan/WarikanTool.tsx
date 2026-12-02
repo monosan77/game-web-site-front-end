@@ -41,7 +41,9 @@ const DEFAULT_SETTINGS: WarikanSettings = {
 type Tier = { count?: number; diff?: number };
 
 // 保存した設定を読み込む。以前の形式（倍率で決めていたころ）には差額がないので、最初の値で補う
-function normalize(stored: Partial<Omit<WarikanSettings, "more" | "less">> & { more?: Tier; less?: Tier }): WarikanSettings {
+function normalize(
+  stored: Partial<Omit<WarikanSettings, "more" | "less">> & { more?: Tier; less?: Tier },
+): WarikanSettings {
   return {
     ...DEFAULT_SETTINGS,
     ...stored,
@@ -77,7 +79,9 @@ function Segmented<T extends string | number>({
           onClick={() => onChange(option)}
           className={cn(
             "rounded-full border px-3 py-1 text-sm font-bold transition-colors",
-            value === option ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-muted",
+            value === option
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border bg-background text-foreground hover:bg-muted",
           )}
         >
           {format(option)}
@@ -156,7 +160,14 @@ export function WarikanTool() {
         </label>
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm font-bold text-muted-foreground">人数</span>
-          <Stepper label="人数" value={settings.people} min={PEOPLE_RANGE.min} max={PEOPLE_RANGE.max} unit="人" onChange={changePeople} />
+          <Stepper
+            label="人数"
+            value={settings.people}
+            min={PEOPLE_RANGE.min}
+            max={PEOPLE_RANGE.max}
+            unit="人"
+            onChange={changePeople}
+          />
         </div>
       </section>
 
@@ -187,7 +198,9 @@ export function WarikanTool() {
             </div>
           </>
         ) : (
-          <p className="py-4 text-center text-sm font-bold text-muted-foreground">合計金額を入れると、1人あたりを計算します</p>
+          <p className="py-4 text-center text-sm font-bold text-muted-foreground">
+            合計金額を入れると、1人あたりを計算します
+          </p>
         )}
       </section>
 
@@ -201,7 +214,9 @@ export function WarikanTool() {
           format={(unit) => formatYen(unit)}
           onChange={changeUnit}
         />
-        <p className="text-xs text-muted-foreground">1人あたりをこの単位で切り上げます。集めすぎた分は「余り」に出ます。</p>
+        <p className="text-xs text-muted-foreground">
+          1人あたりをこの単位で切り上げます。集めすぎた分は「余り」に出ます。
+        </p>
       </section>
 
       {/* 傾斜（任意。開いたときだけ出す） */}

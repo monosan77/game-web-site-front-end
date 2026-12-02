@@ -1,17 +1,11 @@
 import { apiFetch } from "@/lib/api-client";
-import type {
-  ContentDetail,
-  ContentListParams,
-  ContentListResponse,
-} from "@/types/content";
+import type { ContentDetail, ContentListParams, ContentListResponse } from "@/types/content";
 
 // 公開データのため ISR で3600秒キャッシュする。
 // 開発中はマイグレーション等による DB の変更をすぐ確認できるよう、キャッシュしない（0）
 const REVALIDATE_SECONDS = process.env.NODE_ENV === "development" ? 0 : 60 * 60;
 
-export function getContents(
-  params: ContentListParams = {},
-): Promise<ContentListResponse> {
+export function getContents(params: ContentListParams = {}): Promise<ContentListResponse> {
   return apiFetch<ContentListResponse>("/contents", {
     query: params,
     next: { revalidate: REVALIDATE_SECONDS },

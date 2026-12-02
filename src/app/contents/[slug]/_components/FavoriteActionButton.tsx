@@ -21,9 +21,7 @@ export function FavoriteActionButton({ contentId }: { contentId: string }) {
         buttonVariants({ variant: "outline" }),
         // 通信中もスピナーが見えるよう、disabled の半透明（opacity-50）を弱める
         "h-11 w-full bg-card font-bold disabled:opacity-70",
-        isFavorite
-          ? "border-rose-200 text-rose-500 hover:text-rose-500"
-          : "text-muted-foreground",
+        isFavorite ? "border-rose-200 text-rose-500 hover:text-rose-500" : "text-muted-foreground",
       )}
     >
       {busy ? (

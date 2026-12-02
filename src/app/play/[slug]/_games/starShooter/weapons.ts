@@ -36,7 +36,14 @@ const SIDE_ANGLE = 1.1;
 
 type BulletOptions = { homing?: boolean; ttl?: number };
 
-function bullet(x: number, y: number, angle: number, speed: number, damage: number, { homing = false, ttl = Infinity }: BulletOptions = {}): PlayerBullet {
+function bullet(
+  x: number,
+  y: number,
+  angle: number,
+  speed: number,
+  damage: number,
+  { homing = false, ttl = Infinity }: BulletOptions = {},
+): PlayerBullet {
   return { x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, damage, homing, ttl };
 }
 
@@ -55,7 +62,8 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     symbol: "S",
     color: "#4ade80",
     interval: 0.11,
-    fire: (x, y) => [-0.36, -0.18, 0, 0.18, 0.36].map((offset) => bullet(x, y - 12, UP + offset, 640, 1, { ttl: WIDE_TTL })),
+    fire: (x, y) =>
+      [-0.36, -0.18, 0, 0.18, 0.36].map((offset) => bullet(x, y - 12, UP + offset, 640, 1, { ttl: WIDE_TTL })),
   },
   // 正面2発と左右の斜めに撃つ。横から入ってくる敵にも強いが、正面はストレートより少し弱い
   side: {

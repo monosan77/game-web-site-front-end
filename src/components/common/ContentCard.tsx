@@ -33,11 +33,7 @@ export function ContentCard({ content }: { content: ContentSummary }) {
       )}
 
       <div className="relative h-36 w-full shrink-0">
-        <ContentThumbnail
-          src={content.thumbnailUrl}
-          alt={content.title}
-          sizes="(min-width: 1024px) 293px, 50vw"
-        />
+        <ContentThumbnail src={content.thumbnailUrl} alt={content.title} sizes="(min-width: 1024px) 293px, 50vw" />
         {/* z-30 でカード全体のリンク（z-20）より前面に出す */}
         <FavoriteIconButton
           contentId={content.id}

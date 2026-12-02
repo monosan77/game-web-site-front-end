@@ -18,7 +18,9 @@ export function ContentListEmpty({ params, outOfRange }: { params: ListParams; o
           {outOfRange ? "このページにはコンテンツがありません" : "条件に一致するコンテンツが見つかりませんでした"}
         </Text>
         <Text as="p" variant="label" tone="muted" className="font-normal">
-          {outOfRange ? "1ページ目から表示し直してください。" : "キーワードや絞り込みを変えて、もう一度お試しください。"}
+          {outOfRange
+            ? "1ページ目から表示し直してください。"
+            : "キーワードや絞り込みを変えて、もう一度お試しください。"}
         </Text>
       </div>
       <Link href={resetHref} className={buttonVariants({ variant: "outline", className: "font-bold" })}>

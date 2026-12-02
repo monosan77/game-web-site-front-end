@@ -1,10 +1,6 @@
 // ブロック崩しのゲームロジック（React 非依存。乱数は引数で差し替えられる）
 // 座標は盤面の論理サイズ（FIELD_WIDTH × FIELD_HEIGHT）で扱い、描画時に画面の大きさへ拡大縮小する
-import {
-  RANDOM_STAGE_NAME,
-  STAGES,
-  generateRandomRows,
-} from "@/app/play/[slug]/_games/breakout/stages";
+import { RANDOM_STAGE_NAME, STAGES, generateRandomRows } from "@/app/play/[slug]/_games/breakout/stages";
 
 export const FIELD_WIDTH = 480;
 export const FIELD_HEIGHT = 600;
@@ -22,9 +18,7 @@ const BLOCK_TOP = 64;
 const BLOCK_HEIGHT = 20;
 const BLOCK_GAP = 4;
 const BLOCK_SIDE_MARGIN = 16;
-const BLOCK_WIDTH =
-  (FIELD_WIDTH - BLOCK_SIDE_MARGIN * 2 - BLOCK_GAP * (BLOCK_COLUMNS - 1)) /
-  BLOCK_COLUMNS;
+const BLOCK_WIDTH = (FIELD_WIDTH - BLOCK_SIDE_MARGIN * 2 - BLOCK_GAP * (BLOCK_COLUMNS - 1)) / BLOCK_COLUMNS;
 
 // ボールの速さ（論理 px / 秒）。ステージが進むごとに速くなる
 const BASE_BALL_SPEED = 360;
@@ -66,9 +60,7 @@ const TIME_BONUS_PER_SECOND = 10;
 const BASE_STAGE_BLOCKS = 20;
 
 export function timeBonus(stageTime: number, stageBlocks: number): number {
-  const perSecond =
-    (TIME_BONUS_PER_SECOND * BASE_STAGE_BLOCKS) /
-    Math.max(stageBlocks, BASE_STAGE_BLOCKS);
+  const perSecond = (TIME_BONUS_PER_SECOND * BASE_STAGE_BLOCKS) / Math.max(stageBlocks, BASE_STAGE_BLOCKS);
   return Math.max(0, Math.round(TIME_BONUS_MAX - stageTime * perSecond));
 }
 
@@ -158,20 +150,12 @@ export function stageName(stage: number): string {
 }
 
 // ステージの並び。13面目以降は毎回ランダムに作る（繰り返し遊ぶ前提なので、運の要素も楽しみの一つとする）
-export function stageRows(
-  stage: number,
-  random: Random = Math.random,
-): string[] {
-  return isRandomStage(stage)
-    ? generateRandomRows(random)
-    : STAGES[stage - 1].rows;
+export function stageRows(stage: number, random: Random = Math.random): string[] {
+  return isRandomStage(stage) ? generateRandomRows(random) : STAGES[stage - 1].rows;
 }
 
 export function ballSpeed(stage: number): number {
-  return Math.min(
-    MAX_BALL_SPEED,
-    BASE_BALL_SPEED * (1 + STAGE_SPEED_UP * (stage - 1)),
-  );
+  return Math.min(MAX_BALL_SPEED, BASE_BALL_SPEED * (1 + STAGE_SPEED_UP * (stage - 1)));
 }
 
 export function comboMultiplier(combo: number): number {
@@ -186,10 +170,7 @@ function isBreakable(block: Block): boolean {
   return block.kind !== "wall";
 }
 
-export function buildBlocks(
-  stage: number,
-  random: Random = Math.random,
-): Block[] {
+export function buildBlocks(stage: number, random: Random = Math.random): Block[] {
   return stageRows(stage, random).flatMap((line, row) =>
     [...line].flatMap((cell, col): Block[] => {
       const def = CELLS[cell];
@@ -224,10 +205,7 @@ function ballOnPaddle(paddleX: number): Ball {
 
 // ミス・ステージクリアのあと: ボール1つをパドルに乗せて発射待ちにする。
 // ワイド・貫通の効果は、ミスしたときだけ切る（ステージが短いので、クリアのたびに切れるともったいないため）
-function resetToServe(
-  state: BreakoutState,
-  { keepEffects }: { keepEffects: boolean },
-): BreakoutState {
+function resetToServe(state: BreakoutState, { keepEffects }: { keepEffects: boolean }): BreakoutState {
   return {
     ...state,
     combo: 0,
@@ -286,10 +264,7 @@ export function movePaddle(state: BreakoutState, x: number): BreakoutState {
   };
 }
 
-export function launch(
-  state: BreakoutState,
-  random: Random = Math.random,
-): BreakoutState {
+export function launch(state: BreakoutState, random: Random = Math.random): BreakoutState {
   if (!state.serving || state.over) {
     return state;
   }
@@ -308,9 +283,7 @@ function hitBlock(ball: Ball, blocks: Block[]): Block | undefined {
   return blocks.find((block) => {
     const nearestX = clamp(ball.x, block.x, block.x + block.width);
     const nearestY = clamp(ball.y, block.y, block.y + block.height);
-    return (
-      (ball.x - nearestX) ** 2 + (ball.y - nearestY) ** 2 <= BALL_RADIUS ** 2
-    );
+    return (ball.x - nearestX) ** 2 + (ball.y - nearestY) ** 2 <= BALL_RADIUS ** 2;
   });
 }
 
@@ -322,10 +295,7 @@ function bounceOffBlock(ball: Ball, block: Block) {
   const withinY = ball.y >= block.y && ball.y <= block.y + block.height;
   // 角に当たったときは、ブロックの縦横比をならしたうえで、中心からのずれが大きい方向に跳ね返す
   const horizontal =
-    withinY ||
-    (!withinX &&
-      Math.abs(ball.x - centerX) / block.width >
-        Math.abs(ball.y - centerY) / block.height);
+    withinY || (!withinX && Math.abs(ball.x - centerX) / block.width > Math.abs(ball.y - centerY) / block.height);
   if (horizontal) {
     ball.vx = ball.x < centerX ? -Math.abs(ball.vx) : Math.abs(ball.vx);
   } else {
@@ -345,11 +315,7 @@ function rotate(ball: Ball, angle: number): Ball {
 
 // ブロックを壊す。爆弾は周り8マスの（壁以外の）ブロックも壊し、隣の爆弾にも連鎖する。
 // 壊した数だけコンボが伸び、アイテム入りのブロックからはアイテムが落ちてくる
-function destroyBlocks(
-  next: BreakoutState,
-  first: Block,
-  events: BreakoutEvent[],
-) {
+function destroyBlocks(next: BreakoutState, first: Block, events: BreakoutEvent[]) {
   const queue = [first];
   while (queue.length > 0) {
     const block = queue.shift()!;
@@ -358,9 +324,7 @@ function destroyBlocks(
     }
     next.blocks = next.blocks.filter((b) => b.id !== block.id);
     next.combo += 1;
-    const points =
-      BLOCK_POINTS[block.kind as keyof typeof BLOCK_POINTS] *
-      comboMultiplier(next.combo);
+    const points = BLOCK_POINTS[block.kind as keyof typeof BLOCK_POINTS] * comboMultiplier(next.combo);
     next.score += points;
     events.push({
       type: "blockHit",
@@ -373,19 +337,13 @@ function destroyBlocks(
     const centerX = block.x + block.width / 2;
     const centerY = block.y + block.height / 2;
     if (block.item) {
-      next.items = [
-        ...next.items,
-        { id: block.id, kind: block.item, x: centerX, y: centerY },
-      ];
+      next.items = [...next.items, { id: block.id, kind: block.item, x: centerX, y: centerY }];
     }
     if (block.kind === "bomb") {
       events.push({ type: "explosion", x: centerX, y: centerY });
       queue.push(
         ...next.blocks.filter(
-          (b) =>
-            isBreakable(b) &&
-            Math.abs(b.row - block.row) <= 1 &&
-            Math.abs(b.col - block.col) <= 1,
+          (b) => isBreakable(b) && Math.abs(b.row - block.row) <= 1 && Math.abs(b.col - block.col) <= 1,
         ),
       );
     }
@@ -408,12 +366,7 @@ function applyItem(next: BreakoutState, kind: ItemKind) {
 }
 
 // 1つのボールを h 秒動かす。下に落ちたら false を返す
-function moveBall(
-  next: BreakoutState,
-  ball: Ball,
-  h: number,
-  events: BreakoutEvent[],
-): boolean {
+function moveBall(next: BreakoutState, ball: Ball, h: number, events: BreakoutEvent[]): boolean {
   ball.x += ball.vx * h;
   ball.y += ball.vy * h;
 
@@ -441,8 +394,7 @@ function moveBall(
     const offset = clamp((ball.x - next.paddleX) / half, -1, 1);
     // ちょうど真ん中のときは、来た向きに合わせて傾ける
     const side = offset !== 0 ? Math.sign(offset) : ball.vx < 0 ? -1 : 1;
-    const angle =
-      side * Math.max(Math.abs(offset) * MAX_BOUNCE_ANGLE, MIN_BOUNCE_ANGLE);
+    const angle = side * Math.max(Math.abs(offset) * MAX_BOUNCE_ANGLE, MIN_BOUNCE_ANGLE);
     const speed = ballSpeed(next.stage);
     ball.vx = speed * Math.sin(angle);
     ball.vy = -speed * Math.cos(angle);
@@ -461,9 +413,7 @@ function moveBall(
     } else {
       bounceOffBlock(ball, block);
       if (block.hp > 1) {
-        next.blocks = next.blocks.map((b) =>
-          b.id === block.id ? { ...b, hp: b.hp - 1 } : b,
-        );
+        next.blocks = next.blocks.map((b) => (b.id === block.id ? { ...b, hp: b.hp - 1 } : b));
         events.push({
           type: "blockHit",
           block,
@@ -534,10 +484,7 @@ export function update(
         timeBonus: bonus,
       });
       return {
-        state: resetToServe(
-          { ...next, ...stageStart(next.stage + 1, random) },
-          { keepEffects: true },
-        ),
+        state: resetToServe({ ...next, ...stageStart(next.stage + 1, random) }, { keepEffects: true }),
         events,
       };
     }

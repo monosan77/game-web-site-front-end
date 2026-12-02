@@ -32,13 +32,7 @@ export function ToolCard({ tool }: { tool: ContentSummary }) {
               "flex-1 bg-slate-500 font-bold text-white shadow-sm hover:bg-slate-500/90",
             )}
           >
-            <Play
-              size={13}
-              strokeWidth={1.5}
-              absoluteStrokeWidth
-              fill="currentColor"
-              className="size-[13px]"
-            />
+            <Play size={13} strokeWidth={1.5} absoluteStrokeWidth fill="currentColor" className="size-[13px]" />
             開く
           </Link>
           <FavoriteIconButton contentId={tool.id} iconSize={15} className="border" />

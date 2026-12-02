@@ -25,7 +25,14 @@ type DragDropOptions<T> = {
 // 物を持って運んで置く操作（ピースを盤面に置くなど）。
 // dragHandlers(item) の戻り値を持ち上げる要素に渡し、その要素には touch-none と select-none を付ける。
 // 運んでいる間はその要素を消さない（指の操作がその要素に結び付いているため。見えなくするだけにする）
-export function useDragDrop<T>({ touchLift = 0, onStart, onMove, onDrop, onCancel, disabled = false }: DragDropOptions<T>) {
+export function useDragDrop<T>({
+  touchLift = 0,
+  onStart,
+  onMove,
+  onDrop,
+  onCancel,
+  disabled = false,
+}: DragDropOptions<T>) {
   const [drag, setDrag] = useState<DragState<T> | null>(null);
   const callbacksRef = useRef({ onStart, onMove, onDrop, onCancel });
   // 運んでいる最中なら、画面のリスナーを外す関数

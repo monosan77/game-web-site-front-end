@@ -7,7 +7,14 @@ import {
   MAX_FRAME_DELTA,
   PARTICLES_PER_BLOCK,
 } from "@/app/play/[slug]/_games/breakout/constants";
-import { blockColor, createEffects, drawFrame, shake, updateEffects, type Effects } from "@/app/play/[slug]/_games/breakout/draw";
+import {
+  blockColor,
+  createEffects,
+  drawFrame,
+  shake,
+  updateEffects,
+  type Effects,
+} from "@/app/play/[slug]/_games/breakout/draw";
 import {
   FIELD_HEIGHT,
   FIELD_WIDTH,
@@ -92,14 +99,32 @@ function addEffects(effects: Effects, events: BreakoutEvent[], state: BreakoutSt
       effects.explosions.push({ x: event.x, y: event.y, age: 0 });
       shake(effects, EXPLOSION_SHAKE);
     } else if (event.type === "itemCaught") {
-      effects.popups.push({ x: state.paddleX, y: PADDLE_Y - 24, text: ITEM_STYLES[event.kind].label, combo: true, age: 0 });
+      effects.popups.push({
+        x: state.paddleX,
+        y: PADDLE_Y - 24,
+        text: ITEM_STYLES[event.kind].label,
+        combo: true,
+        age: 0,
+      });
     } else if (event.type === "lifeLost") {
       shake(effects);
       effects.trail = [];
     } else if (event.type === "stageClear") {
-      effects.popups.push({ x: FIELD_WIDTH / 2, y: FIELD_HEIGHT / 2, text: `CLEAR +${event.bonus}`, combo: true, age: 0 });
+      effects.popups.push({
+        x: FIELD_WIDTH / 2,
+        y: FIELD_HEIGHT / 2,
+        text: `CLEAR +${event.bonus}`,
+        combo: true,
+        age: 0,
+      });
       if (event.timeBonus > 0) {
-        effects.popups.push({ x: FIELD_WIDTH / 2, y: FIELD_HEIGHT / 2 + 28, text: `タイム +${event.timeBonus}`, combo: true, age: 0 });
+        effects.popups.push({
+          x: FIELD_WIDTH / 2,
+          y: FIELD_HEIGHT / 2 + 28,
+          text: `タイム +${event.timeBonus}`,
+          combo: true,
+          age: 0,
+        });
       }
       effects.trail = [];
     }
@@ -186,8 +211,7 @@ export function useBreakoutGame(
 
       if (!pausedRef.current && !state.over) {
         const keys = heldKeysRef.current;
-        const direction =
-          (RIGHT_KEYS.some((k) => keys.has(k)) ? 1 : 0) - (LEFT_KEYS.some((k) => keys.has(k)) ? 1 : 0);
+        const direction = (RIGHT_KEYS.some((k) => keys.has(k)) ? 1 : 0) - (LEFT_KEYS.some((k) => keys.has(k)) ? 1 : 0);
         if (direction !== 0) {
           state = movePaddle(state, state.paddleX + direction * KEYBOARD_PADDLE_SPEED * dt);
         } else if (pointerTargetRef.current !== null) {

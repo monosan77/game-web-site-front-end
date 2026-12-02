@@ -9,7 +9,8 @@ export function normalizeNewlines(text: string): string {
   return text.replace(/\r\n?/g, "\n");
 }
 
-const segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter("ja", { granularity: "grapheme" }) : null;
+const segmenter =
+  typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter("ja", { granularity: "grapheme" }) : null;
 
 // 見た目の1文字ずつに分ける（絵文字や「が」の濁点の組み合わせも1文字）
 export function graphemes(text: string): string[] {
@@ -31,7 +32,9 @@ export type CharStats = {
 // 原稿用紙の行数。段落（改行）ごとに新しい行から書き始める。空の段落も1行使う（字下げや禁則は考えない）
 export function manuscriptLineCount(text: string): number {
   if (text === "") return 0;
-  return text.split("\n").reduce((sum, paragraph) => sum + Math.max(1, Math.ceil(graphemes(paragraph).length / MANUSCRIPT_COLUMNS)), 0);
+  return text
+    .split("\n")
+    .reduce((sum, paragraph) => sum + Math.max(1, Math.ceil(graphemes(paragraph).length / MANUSCRIPT_COLUMNS)), 0);
 }
 
 export function countChars(input: string): CharStats {

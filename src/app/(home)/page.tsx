@@ -6,11 +6,7 @@ import { FeaturedGameBanner } from "@/app/(home)/_components/FeaturedGameBanner"
 import { GameSection } from "@/app/(home)/_components/GameSection";
 import { HeroSection } from "@/app/(home)/_components/HeroSection";
 import { NewToolsSection } from "@/app/(home)/_components/NewToolsSection";
-import {
-  NEW_GAMES_SIZE,
-  NEW_TOOLS_SIZE,
-  RECOMMENDED_GAMES_SIZE,
-} from "@/app/(home)/_constants/home";
+import { NEW_GAMES_SIZE, NEW_TOOLS_SIZE, RECOMMENDED_GAMES_SIZE } from "@/app/(home)/_constants/home";
 
 export default async function Home() {
   const [recommendedGames, newGames, newTools] = await Promise.all([
@@ -26,20 +22,11 @@ export default async function Home() {
       <HeroSection />
 
       <div className="flex w-full max-w-[1280px] flex-col gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-10">
-        <GameSection
-          icon={SparklesPlus}
-          title="おすすめゲーム"
-          games={recommendedGames.contents}
-        />
+        <GameSection icon={SparklesPlus} title="おすすめゲーム" games={recommendedGames.contents} />
 
         {featuredGame && <FeaturedGameBanner game={featuredGame} />}
 
-        <GameSection
-          icon={Zap}
-          title="新着ゲーム"
-          games={newGames.contents}
-          moreHref={ROUTES.contents("GAME")}
-        />
+        <GameSection icon={Zap} title="新着ゲーム" games={newGames.contents} moreHref={ROUTES.contents("GAME")} />
 
         <NewToolsSection tools={newTools.contents} />
       </div>

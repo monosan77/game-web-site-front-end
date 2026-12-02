@@ -123,7 +123,9 @@ export function ItemListEditor({
                   style={{ backgroundColor: color ?? "transparent" }}
                 />
               )}
-              <span className="w-5 shrink-0 text-right text-xs font-bold text-muted-foreground tabular-nums">{i + 1}</span>
+              <span className="w-5 shrink-0 text-right text-xs font-bold text-muted-foreground tabular-nums">
+                {i + 1}
+              </span>
               <input
                 ref={(el) => {
                   inputRefs.current[i] = el;
@@ -176,7 +178,9 @@ export function ItemListEditor({
           すべて消す
         </button>
       </div>
-      <p className="text-xs text-muted-foreground">Enter で次の欄へ。複数行のテキストを貼り付けると、行ごとに分かれます。</p>
+      <p className="text-xs text-muted-foreground">
+        Enter で次の欄へ。複数行のテキストを貼り付けると、行ごとに分かれます。
+      </p>
     </div>
   );
 }

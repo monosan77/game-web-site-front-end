@@ -114,7 +114,12 @@ function playEvents(effects: CanvasEffects, events: ShooterEvent[], now: number,
       case "enemyDestroyed": {
         const type = ENEMY_TYPES[event.kind];
         const big = event.kind === "tank";
-        burst(effects, event.x, event.y, { color: type.color, count: big ? 28 : 14, speed: big ? 220 : 170, size: big ? 5 : 4 });
+        burst(effects, event.x, event.y, {
+          color: type.color,
+          count: big ? 28 : 14,
+          speed: big ? 220 : 170,
+          size: big ? 5 : 4,
+        });
         addRing(effects, event.x, event.y, { color: type.color, radius: type.radius * 2.4 });
         if (event.points > 0) addPopup(effects, event.x, event.y, `${event.points}`, { size: big ? 15 : 12 });
         if (big) shake(effects, 3);
@@ -182,11 +187,17 @@ function playEvents(effects: CanvasEffects, events: ShooterEvent[], now: number,
           size: 20,
           life: 2.2,
         });
-        addPopup(effects, FIELD_WIDTH / 2, FIELD_HEIGHT / 2 + 30, event.recovered ? "LIFE +1" : `LIFE MAX +${event.lifeBonus}`, {
-          color: COLORS.life,
-          size: 16,
-          life: 2.2,
-        });
+        addPopup(
+          effects,
+          FIELD_WIDTH / 2,
+          FIELD_HEIGHT / 2 + 30,
+          event.recovered ? "LIFE +1" : `LIFE MAX +${event.lifeBonus}`,
+          {
+            color: COLORS.life,
+            size: 16,
+            life: 2.2,
+          },
+        );
         if (event.noMiss) {
           addPopup(effects, FIELD_WIDTH / 2, FIELD_HEIGHT / 2 + 56, "NO MISS!", { size: 16, life: 2.2 });
         }
@@ -223,7 +234,10 @@ function useCanvasWidth(canvasRef: RefObject<HTMLCanvasElement | null>) {
   return widthRef;
 }
 
-export function useStarShooter(canvasRef: RefObject<HTMLCanvasElement | null>, { onScoreChange, onGameOver, paused }: GameProps) {
+export function useStarShooter(
+  canvasRef: RefObject<HTMLCanvasElement | null>,
+  { onScoreChange, onGameOver, paused }: GameProps,
+) {
   const gameRef = useRef<ShooterState | null>(null);
   if (gameRef.current === null) {
     gameRef.current = createInitialState();
@@ -239,7 +253,11 @@ export function useStarShooter(canvasRef: RefObject<HTMLCanvasElement | null>, {
   const heldKeysRef = useRef(new Set<string>());
   const targetRef = useRef<{ x: number; y: number } | null>(null);
   // 指で動かしているときの、触れ始めた指の位置と、そのときの自機の位置
-  const touchRef = useRef<{ pointerId: number; finger: { x: number; y: number }; ship: { x: number; y: number } } | null>(null);
+  const touchRef = useRef<{
+    pointerId: number;
+    finger: { x: number; y: number };
+    ship: { x: number; y: number };
+  } | null>(null);
 
   // ゲームループの effect を作り直さずに最新の値を参照する
   const pausedRef = useRef(paused);

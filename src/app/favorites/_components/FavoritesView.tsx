@@ -91,7 +91,10 @@ function FavoritesBody({ page }: { page: number }) {
           title="このページにはお気に入りがありません"
           description="1ページ目から表示し直してください。"
           action={
-            <Link href={buildFavoritesHref(1)} className={buttonVariants({ variant: "outline", className: "font-bold" })}>
+            <Link
+              href={buildFavoritesHref(1)}
+              className={buttonVariants({ variant: "outline", className: "font-bold" })}
+            >
               1ページ目へ
             </Link>
           }
@@ -104,7 +107,10 @@ function FavoritesBody({ page }: { page: number }) {
         title="お気に入りはまだありません"
         description="気になるゲームやツールをお気に入りに追加しよう。"
         action={
-          <Link href={ROUTES.contents("GAME")} className={buttonVariants({ variant: "outline", className: "font-bold" })}>
+          <Link
+            href={ROUTES.contents("GAME")}
+            className={buttonVariants({ variant: "outline", className: "font-bold" })}
+          >
             ゲームを探す
           </Link>
         }

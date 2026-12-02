@@ -233,19 +233,76 @@ const SIDES: ("left" | "right")[] = ["left", "right"];
 const ENDLESS_BASE_GAP = 0.75;
 
 const ENDLESS_PATTERNS: Pattern[] = [
-  { length: 2.5, make: (at, random) => [...vee(at, "drone", pick([0.3, 0.5, 0.7], random), 7), ...line(at + 0.5, "gunner", [0.5])] },
+  {
+    length: 2.5,
+    make: (at, random) => [...vee(at, "drone", pick([0.3, 0.5, 0.7], random), 7), ...line(at + 0.5, "gunner", [0.5])],
+  },
   { length: 2.5, make: (at, random) => swoop(at, pick(SIDES, random), 6, 0.2, pick([0.1, 0.15, 0.2], random)) },
-  { length: 3, make: (at, random) => [...line(at, "sprayer", [pick([0.25, 0.75], random)]), ...swoop(at + 0.5, pick(SIDES, random), 5, 0.2, 0.15)] },
+  {
+    length: 3,
+    make: (at, random) => [
+      ...line(at, "sprayer", [pick([0.25, 0.75], random)]),
+      ...swoop(at + 0.5, pick(SIDES, random), 5, 0.2, 0.15),
+    ],
+  },
   { length: 3, make: (at) => [...swoop(at, "left", 5, 0.22, 0.12), ...swoop(at + 0.4, "right", 5, 0.22, 0.18)] },
   { length: 2.5, make: (at) => [...column(at, "drone", 0.2, 5, 0.3), ...column(at, "drone", 0.8, 5, 0.3)] },
-  { length: 3, make: (at, random) => line(at, "weaver", pick([[0.25, 0.5, 0.75], [0.1, 0.3, 0.5, 0.7, 0.9]], random)) },
-  { length: 3, make: (at, random) => line(at, "gunner", pick([[0.3, 0.7], [0.2, 0.5, 0.8]], random)) },
-  { length: 3.5, make: (at, random) => [...line(at, "sprayer", [pick([0.3, 0.5, 0.7], random)]), ...vee(at + 1, "drone", 0.5, 5)] },
+  {
+    length: 3,
+    make: (at, random) =>
+      line(
+        at,
+        "weaver",
+        pick(
+          [
+            [0.25, 0.5, 0.75],
+            [0.1, 0.3, 0.5, 0.7, 0.9],
+          ],
+          random,
+        ),
+      ),
+  },
+  {
+    length: 3,
+    make: (at, random) =>
+      line(
+        at,
+        "gunner",
+        pick(
+          [
+            [0.3, 0.7],
+            [0.2, 0.5, 0.8],
+          ],
+          random,
+        ),
+      ),
+  },
+  {
+    length: 3.5,
+    make: (at, random) => [...line(at, "sprayer", [pick([0.3, 0.5, 0.7], random)]), ...vee(at + 1, "drone", 0.5, 5)],
+  },
   {
     length: 4,
-    make: (at, random) => [...line(at, "tank", [pick([0.3, 0.5, 0.7], random)]), ...swoop(at + 0.8, pick(SIDES, random), 5, 0.22, 0.15)],
+    make: (at, random) => [
+      ...line(at, "tank", [pick([0.3, 0.5, 0.7], random)]),
+      ...swoop(at + 0.8, pick(SIDES, random), 5, 0.22, 0.15),
+    ],
   },
-  { length: 3, make: (at, random) => line(at, "dasher", pick([[0.2, 0.5, 0.8], [0.15, 0.4, 0.6, 0.85]], random)) },
+  {
+    length: 3,
+    make: (at, random) =>
+      line(
+        at,
+        "dasher",
+        pick(
+          [
+            [0.2, 0.5, 0.8],
+            [0.15, 0.4, 0.6, 0.85],
+          ],
+          random,
+        ),
+      ),
+  },
   { length: 3.5, make: (at) => [...line(at, "gunner", [0.5]), ...line(at + 1, "dasher", [0.2, 0.8])] },
 ];
 

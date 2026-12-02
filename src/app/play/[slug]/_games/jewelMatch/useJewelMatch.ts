@@ -245,8 +245,15 @@ export function useJewelMatch({ onScoreChange, onGameOver, paused }: GameProps) 
         const centerRow = step.cleared.reduce((sum, c) => sum + c.row, 0) / step.cleared.length;
         const centerCol = step.cleared.reduce((sum, c) => sum + c.col, 0) / step.cleared.length;
         addPopups([
-          { row: centerRow, col: centerCol, text: multiplier > 1 ? `+${gained} ×${multiplier}` : `+${gained}`, big: false },
-          ...(step.chain >= 2 ? [{ row: BOARD_SIZE / 2 - 0.5, col: BOARD_SIZE / 2 - 0.5, text: `${step.chain} れんさ!`, big: true }] : []),
+          {
+            row: centerRow,
+            col: centerCol,
+            text: multiplier > 1 ? `+${gained} ×${multiplier}` : `+${gained}`,
+            big: false,
+          },
+          ...(step.chain >= 2
+            ? [{ row: BOARD_SIZE / 2 - 0.5, col: BOARD_SIZE / 2 - 0.5, text: `${step.chain} れんさ!`, big: true }]
+            : []),
           // 特殊な宝石ができたら、その場所に名前と増えた時間を出す
           ...step.created.map((c) => ({
             row: c.row - 0.4,

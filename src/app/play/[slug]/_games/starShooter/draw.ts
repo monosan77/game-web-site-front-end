@@ -207,7 +207,13 @@ function drawBoss(ctx: CanvasRenderingContext2D, enemy: Enemy, state: ShooterSta
     case "fortress":
       // 六角形の本体。砲台が残っている間はバリアの輪
       ctx.fillStyle = body;
-      polygon(ctx, Array.from({ length: 6 }, (_, i): [number, number] => [Math.cos((i * Math.PI) / 3 + Math.PI / 6) * r, Math.sin((i * Math.PI) / 3 + Math.PI / 6) * r]));
+      polygon(
+        ctx,
+        Array.from({ length: 6 }, (_, i): [number, number] => [
+          Math.cos((i * Math.PI) / 3 + Math.PI / 6) * r,
+          Math.sin((i * Math.PI) / 3 + Math.PI / 6) * r,
+        ]),
+      );
       ctx.fillStyle = core;
       circle(0, 0, r * pulse * 1.2);
       if (shielded(enemy, state.enemies)) {
@@ -283,7 +289,13 @@ function drawEnemy(ctx: CanvasRenderingContext2D, enemy: Enemy, state: ShooterSt
       ]);
       break;
     case "gunner":
-      polygon(ctx, Array.from({ length: 6 }, (_, i): [number, number] => [Math.cos((i * Math.PI) / 3) * r, Math.sin((i * Math.PI) / 3) * r]));
+      polygon(
+        ctx,
+        Array.from({ length: 6 }, (_, i): [number, number] => [
+          Math.cos((i * Math.PI) / 3) * r,
+          Math.sin((i * Math.PI) / 3) * r,
+        ]),
+      );
       ctx.fillRect(-2.5, r * 0.4, 5, r * 0.8);
       break;
     case "sprayer":
@@ -460,7 +472,13 @@ function drawBossBar(ctx: CanvasRenderingContext2D, state: ShooterState) {
 }
 
 // width は Canvas の表示幅（CSS px）。ctx には devicePixelRatio の拡大をかけておく。time は点滅やちらつき用（ms）
-export function drawFrame(ctx: CanvasRenderingContext2D, width: number, state: ShooterState, effects: CanvasEffects, time: number) {
+export function drawFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  state: ShooterState,
+  effects: CanvasEffects,
+  time: number,
+) {
   const scale = width / FIELD_WIDTH;
   ctx.save();
   ctx.scale(scale, scale);

@@ -40,9 +40,12 @@ const GAMES: Record<string, GameDefinition> = {
     },
   },
   "jewel-match": {
-    component: dynamic(() => import("@/app/play/[slug]/_games/jewelMatch/JewelMatchGame").then((mod) => mod.JewelMatchGame), {
-      ssr: false,
-    }),
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/jewelMatch/JewelMatchGame").then((mod) => mod.JewelMatchGame),
+      {
+        ssr: false,
+      },
+    ),
     pausable: true,
     size: "wide",
     controls: {
@@ -51,9 +54,12 @@ const GAMES: Record<string, GameDefinition> = {
     },
   },
   minesweeper: {
-    component: dynamic(() => import("@/app/play/[slug]/_games/minesweeper/MinesweeperGame").then((mod) => mod.MinesweeperGame), {
-      ssr: false,
-    }),
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/minesweeper/MinesweeperGame").then((mod) => mod.MinesweeperGame),
+      {
+        ssr: false,
+      },
+    ),
     pausable: true,
     size: "wide",
     controls: {
@@ -62,22 +68,29 @@ const GAMES: Record<string, GameDefinition> = {
     },
   },
   "block-drop": {
-    component: dynamic(() => import("@/app/play/[slug]/_games/blockDrop/BlockDropGame").then((mod) => mod.BlockDropGame), {
-      ssr: false,
-    }),
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/blockDrop/BlockDropGame").then((mod) => mod.BlockDropGame),
+      {
+        ssr: false,
+      },
+    ),
     pausable: true,
     // スペースはハードドロップに使う
     pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
     size: "wide",
     controls: {
-      pointer: "← → で移動 ・ ↑ / X で右回転 ・ Z で左回転 ・ ↓ で速く落とす ・ スペースで一気に落とす ・ C でホールド ・ P で一時停止",
+      pointer:
+        "← → で移動 ・ ↑ / X で右回転 ・ Z で左回転 ・ ↓ で速く落とす ・ スペースで一気に落とす ・ C でホールド ・ P で一時停止",
       touch: "下のボタンで操作（← → ↓ は押し続けると連続で動く）",
     },
   },
   "endless-jump": {
-    component: dynamic(() => import("@/app/play/[slug]/_games/endlessJump/EndlessJumpGame").then((mod) => mod.EndlessJumpGame), {
-      ssr: false,
-    }),
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/endlessJump/EndlessJumpGame").then((mod) => mod.EndlessJumpGame),
+      {
+        ssr: false,
+      },
+    ),
     pausable: true,
     // スペースはジャンプに使う
     pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
@@ -88,9 +101,12 @@ const GAMES: Record<string, GameDefinition> = {
     },
   },
   "block-puzzle": {
-    component: dynamic(() => import("@/app/play/[slug]/_games/blockPuzzle/BlockPuzzleGame").then((mod) => mod.BlockPuzzleGame), {
-      ssr: false,
-    }),
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/blockPuzzle/BlockPuzzleGame").then((mod) => mod.BlockPuzzleGame),
+      {
+        ssr: false,
+      },
+    ),
     pausable: false,
     size: "compact",
     sound: true,
@@ -100,21 +116,28 @@ const GAMES: Record<string, GameDefinition> = {
     },
   },
   "one-stroke": {
-    component: dynamic(() => import("@/app/play/[slug]/_games/oneStroke/OneStrokeGame").then((mod) => mod.OneStrokeGame), {
-      ssr: false,
-    }),
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/oneStroke/OneStrokeGame").then((mod) => mod.OneStrokeGame),
+      {
+        ssr: false,
+      },
+    ),
     pausable: true,
     size: "compact",
     sound: true,
     controls: {
-      pointer: "ドラッグでなぞる（矢印キーでも進める・戻る） ・ 線の途中をクリックでそこから引き直し ・ スペースで一時停止",
+      pointer:
+        "ドラッグでなぞる（矢印キーでも進める・戻る） ・ 線の途中をクリックでそこから引き直し ・ スペースで一時停止",
       touch: "指でなぞる ・ 来た道を戻ると線が消える ・ 線の途中をタップでそこから引き直し",
     },
   },
   "star-shooter": {
-    component: dynamic(() => import("@/app/play/[slug]/_games/starShooter/StarShooterGame").then((mod) => mod.StarShooterGame), {
-      ssr: false,
-    }),
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/starShooter/StarShooterGame").then((mod) => mod.StarShooterGame),
+      {
+        ssr: false,
+      },
+    ),
     pausable: true,
     size: "wide",
     sound: true,

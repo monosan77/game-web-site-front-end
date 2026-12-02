@@ -1,5 +1,5 @@
-import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "@/lib/utils"
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/utils";
 
 // design-document.md 3章「タイプスケール」に対応
 const textVariants = cva("", {
@@ -24,11 +24,11 @@ const textVariants = cva("", {
     variant: "body",
     tone: "default",
   },
-})
+});
 
-type TextVariant = NonNullable<VariantProps<typeof textVariants>["variant"]>
+type TextVariant = NonNullable<VariantProps<typeof textVariants>["variant"]>;
 
-type TextTag = "h1" | "h2" | "h3" | "h4" | "p" | "span" | "div"
+type TextTag = "h1" | "h2" | "h3" | "h4" | "p" | "span" | "div";
 
 // as を省略した場合のタグ
 const DEFAULT_TAGS: Record<TextVariant, TextTag> = {
@@ -39,22 +39,16 @@ const DEFAULT_TAGS: Record<TextVariant, TextTag> = {
   body: "p",
   label: "span",
   micro: "span",
-}
+};
 
 type TextProps = React.HTMLAttributes<HTMLElement> &
   VariantProps<typeof textVariants> & {
-    as?: TextTag
-  }
+    as?: TextTag;
+  };
 
 function Text({ as, variant, tone, className, ...props }: TextProps) {
-  const Tag = as ?? DEFAULT_TAGS[variant ?? "body"]
-  return (
-    <Tag
-      data-slot="text"
-      className={cn(textVariants({ variant, tone }), className)}
-      {...props}
-    />
-  )
+  const Tag = as ?? DEFAULT_TAGS[variant ?? "body"];
+  return <Tag data-slot="text" className={cn(textVariants({ variant, tone }), className)} {...props} />;
 }
 
-export { Text, textVariants }
+export { Text, textVariants };

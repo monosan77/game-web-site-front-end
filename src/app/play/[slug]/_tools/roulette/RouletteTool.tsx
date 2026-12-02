@@ -5,7 +5,13 @@ import { History, PartyPopper, RotateCcw, Sparkles, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { ItemListEditor } from "@/app/play/[slug]/_tools/ItemListEditor";
-import { MAX_ITEMS, MAX_LABEL_LENGTH, MIN_ITEMS, PRESETS, RESULT_CARD_MS } from "@/app/play/[slug]/_tools/roulette/constants";
+import {
+  MAX_ITEMS,
+  MAX_LABEL_LENGTH,
+  MIN_ITEMS,
+  PRESETS,
+  RESULT_CARD_MS,
+} from "@/app/play/[slug]/_tools/roulette/constants";
 import { segmentColors } from "@/app/play/[slug]/_tools/roulette/logic";
 import { RouletteWheel } from "@/app/play/[slug]/_tools/roulette/RouletteWheel";
 import { useRoulette } from "@/app/play/[slug]/_tools/roulette/useRoulette";
@@ -101,7 +107,12 @@ export function RouletteTool() {
           className="pointer-events-none absolute top-[-6px] left-1/2 -ml-3 h-9 w-6 origin-top drop-shadow"
         >
           <svg viewBox="0 0 24 36" className="size-full">
-            <path d="M 2 2 L 22 2 L 12 34 Z" className="fill-rose-500 stroke-white" strokeWidth="2" strokeLinejoin="round" />
+            <path
+              d="M 2 2 L 22 2 L 12 34 Z"
+              className="fill-rose-500 stroke-white"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
           </svg>
         </div>
       </div>
@@ -117,14 +128,21 @@ export function RouletteTool() {
               <Sparkles className="size-7 shrink-0 text-amber-500" />
               {result.label}
             </p>
-            {pendingRemoval && <p className="text-xs font-bold text-muted-foreground">次に回すと「{pendingRemoval.label}」を外します</p>}
+            {pendingRemoval && (
+              <p className="text-xs font-bold text-muted-foreground">次に回すと「{pendingRemoval.label}」を外します</p>
+            )}
           </>
         ) : (
           <p className="text-sm font-bold text-muted-foreground">{spinning ? "回転中…" : "盤面か下のボタンで回す"}</p>
         )}
       </div>
 
-      <Button size="lg" onClick={roulette.spin} disabled={!canSpin} className="h-14 w-full max-w-[400px] self-center text-lg font-extrabold">
+      <Button
+        size="lg"
+        onClick={roulette.spin}
+        disabled={!canSpin}
+        className="h-14 w-full max-w-[400px] self-center text-lg font-extrabold"
+      >
         {spinning ? "回転中…" : "回す"}
       </Button>
 
@@ -132,7 +150,12 @@ export function RouletteTool() {
       <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-foreground">項目</h2>
-          <span className={cn("text-xs font-bold tabular-nums", filledCount < MIN_ITEMS ? "text-rose-600" : "text-muted-foreground")}>
+          <span
+            className={cn(
+              "text-xs font-bold tabular-nums",
+              filledCount < MIN_ITEMS ? "text-rose-600" : "text-muted-foreground",
+            )}
+          >
             {filledCount} / {MAX_ITEMS}
           </span>
         </div>
@@ -197,7 +220,13 @@ export function RouletteTool() {
           </div>
           <ol className="flex flex-wrap gap-1.5">
             {history.map((label, i) => (
-              <li key={i} className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", i === 0 ? "bg-primary text-primary-foreground" : "bg-muted text-foreground")}>
+              <li
+                key={i}
+                className={cn(
+                  "rounded-full px-2.5 py-0.5 text-xs font-bold",
+                  i === 0 ? "bg-primary text-primary-foreground" : "bg-muted text-foreground",
+                )}
+              >
                 {label}
               </li>
             ))}
@@ -205,7 +234,9 @@ export function RouletteTool() {
         </section>
       )}
 
-      <p className="hidden text-center text-xs text-muted-foreground pointer-fine:block">スペース / Enter でも回せます</p>
+      <p className="hidden text-center text-xs text-muted-foreground pointer-fine:block">
+        スペース / Enter でも回せます
+      </p>
     </div>
   );
 }

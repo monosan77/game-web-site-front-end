@@ -37,9 +37,7 @@ async function getContentOrNotFound(slug: string): Promise<ContentDetail> {
   }
 }
 
-export async function generateMetadata({
-  params,
-}: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const content = await getContentOrNotFound(slug);
   return {
@@ -61,9 +59,7 @@ export default async function ContentDetailPage({ params }: PageProps) {
     category: content.category.slug,
     size: relatedSize + 1,
   });
-  const relatedContents = sameCategory.contents
-    .filter((related) => related.id !== content.id)
-    .slice(0, relatedSize);
+  const relatedContents = sameCategory.contents.filter((related) => related.id !== content.id).slice(0, relatedSize);
 
   const playHref = ROUTES.play(content.slug);
 
@@ -77,27 +73,17 @@ export default async function ContentDetailPage({ params }: PageProps) {
           <ContentTitle content={content} />
           {/* サイドバーが下に回る lg 未満では、プレイボタンが埋もれないようタイトルの直後に出す */}
           <div className="lg:hidden">
-            <PlayActionsCard
-              contentId={content.id}
-              type={content.type}
-              playHref={playHref}
-            />
+            <PlayActionsCard contentId={content.id} type={content.type} playHref={playHref} />
           </div>
           <DescriptionCard content={content} />
           {content.howToPlay && <HowToPlayCard type={content.type} howToPlay={content.howToPlay} />}
           {isGame && <RankingSection slug={content.slug} playHref={playHref} />}
-          {relatedContents.length > 0 && (
-            <RelatedContents type={content.type} contents={relatedContents} />
-          )}
+          {relatedContents.length > 0 && <RelatedContents type={content.type} contents={relatedContents} />}
         </div>
 
         <aside className="flex flex-col gap-6">
           <div className="hidden lg:block">
-            <PlayActionsCard
-              contentId={content.id}
-              type={content.type}
-              playHref={playHref}
-            />
+            <PlayActionsCard contentId={content.id} type={content.type} playHref={playHref} />
           </div>
           {isGame && <RankingTop3Card slug={content.slug} />}
           {content.tags.length > 0 && <TagsCard tags={content.tags} />}

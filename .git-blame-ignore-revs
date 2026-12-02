@@ -1,0 +1,5 @@
+# git blame で無視するコミット（整形だけのコミット）
+# GitHub は自動で読む。手元では git config blame.ignoreRevsFile .git-blame-ignore-revs で有効になる
+
+# Prettier で全体を整形する
+d8989f1b4ec46975f78dac2eb3d347a115313b75

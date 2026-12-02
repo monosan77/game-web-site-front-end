@@ -4,10 +4,7 @@ import { Trophy } from "lucide-react";
 import { Text } from "@/components/ui/Text";
 import { DetailCard } from "@/app/contents/[slug]/_components/DetailCard";
 import { RankingRow } from "@/app/contents/[slug]/_components/RankingRow";
-import {
-  RANKING_SECTION_ID,
-  RANKING_TOP_COUNT,
-} from "@/app/contents/[slug]/_constants/detail";
+import { RANKING_SECTION_ID, RANKING_TOP_COUNT } from "@/app/contents/[slug]/_constants/detail";
 import { useRanking } from "@/app/contents/[slug]/_hooks/useRanking";
 
 export function RankingTop3Card({ slug }: { slug: string }) {
@@ -46,10 +43,7 @@ export function RankingTop3Card({ slug }: { slug: string }) {
               </li>
             ))}
           </ol>
-          <a
-            href={`#${RANKING_SECTION_ID}`}
-            className="text-center text-xs font-medium text-primary hover:underline"
-          >
+          <a href={`#${RANKING_SECTION_ID}`} className="text-center text-xs font-medium text-primary hover:underline">
             全ランキングを見る
           </a>
         </>

@@ -39,7 +39,10 @@ export function Pagination({ params, totalPages }: PaginationProps) {
 
       {getPageItems(current, totalPages).map((item, i) =>
         item === "ellipsis" ? (
-          <span key={`ellipsis-${i}`} className="flex size-9 items-center justify-center text-sm text-muted-foreground/60">
+          <span
+            key={`ellipsis-${i}`}
+            className="flex size-9 items-center justify-center text-sm text-muted-foreground/60"
+          >
             …
           </span>
         ) : item === current ? (

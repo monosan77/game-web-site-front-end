@@ -10,11 +10,6 @@ type DetailBreadcrumbProps = {
 
 export function DetailBreadcrumb({ type, title }: DetailBreadcrumbProps) {
   return (
-    <Breadcrumb
-      items={[
-        { label: CONTENT_TYPE_TEXT[type].listLabel, href: ROUTES.contents(type) },
-        { label: title },
-      ]}
-    />
+    <Breadcrumb items={[{ label: CONTENT_TYPE_TEXT[type].listLabel, href: ROUTES.contents(type) }, { label: title }]} />
   );
 }

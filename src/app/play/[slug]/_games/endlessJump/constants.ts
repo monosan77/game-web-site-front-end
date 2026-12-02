@@ -39,13 +39,14 @@ export const COIN_POINTS = 30;
 
 // エリア（背景の色が変わる区切り。m）
 export const AREA_LENGTH = 500;
-export const AREAS: { name: string; skyTop: string; skyBottom: string; hill: string; ground: string; grass: string }[] = [
-  { name: "そうげん", skyTop: "#7dd3fc", skyBottom: "#e0f2fe", hill: "#86efac", ground: "#a16207", grass: "#22c55e" },
-  { name: "ゆうやけ", skyTop: "#fb923c", skyBottom: "#fde68a", hill: "#f59e0b", ground: "#78350f", grass: "#ea580c" },
-  { name: "よぞら", skyTop: "#1e1b4b", skyBottom: "#4338ca", hill: "#312e81", ground: "#334155", grass: "#818cf8" },
-  { name: "ゆきやま", skyTop: "#93c5fd", skyBottom: "#f8fafc", hill: "#e2e8f0", ground: "#64748b", grass: "#f8fafc" },
-  { name: "かざん", skyTop: "#7f1d1d", skyBottom: "#f97316", hill: "#450a0a", ground: "#292524", grass: "#ef4444" },
-];
+export const AREAS: { name: string; skyTop: string; skyBottom: string; hill: string; ground: string; grass: string }[] =
+  [
+    { name: "そうげん", skyTop: "#7dd3fc", skyBottom: "#e0f2fe", hill: "#86efac", ground: "#a16207", grass: "#22c55e" },
+    { name: "ゆうやけ", skyTop: "#fb923c", skyBottom: "#fde68a", hill: "#f59e0b", ground: "#78350f", grass: "#ea580c" },
+    { name: "よぞら", skyTop: "#1e1b4b", skyBottom: "#4338ca", hill: "#312e81", ground: "#334155", grass: "#818cf8" },
+    { name: "ゆきやま", skyTop: "#93c5fd", skyBottom: "#f8fafc", hill: "#e2e8f0", ground: "#64748b", grass: "#f8fafc" },
+    { name: "かざん", skyTop: "#7f1d1d", skyBottom: "#f97316", hill: "#450a0a", ground: "#292524", grass: "#ef4444" },
+  ];
 
 // ミスしてから、リザルトを出すまで（ms）
 export const GAME_OVER_DELAY_MS = 700;

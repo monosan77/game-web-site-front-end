@@ -44,7 +44,10 @@ export function TimerPanel({ timer, now, onSetDuration, onStart, onPause, onRese
             strokeLinecap="round"
             strokeDasharray={RING_LENGTH}
             strokeDashoffset={RING_LENGTH * (1 - progress)}
-            className={cn("stroke-primary transition-[stroke-dashoffset] duration-100 ease-linear", finished && "stroke-rose-500")}
+            className={cn(
+              "stroke-primary transition-[stroke-dashoffset] duration-100 ease-linear",
+              finished && "stroke-rose-500",
+            )}
           />
         </svg>
         <div
@@ -116,7 +119,13 @@ export function TimerPanel({ timer, now, onSetDuration, onStart, onPause, onRese
       )}
 
       <div className="flex w-full max-w-[360px] gap-3">
-        <Button variant="outline" size="lg" onClick={onReset} disabled={timer.status === "idle"} className="h-12 flex-1 font-bold">
+        <Button
+          variant="outline"
+          size="lg"
+          onClick={onReset}
+          disabled={timer.status === "idle"}
+          className="h-12 flex-1 font-bold"
+        >
           <RotateCcw className="size-[18px]" />
           リセット
         </Button>

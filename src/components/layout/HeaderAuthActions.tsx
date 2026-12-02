@@ -49,22 +49,14 @@ export function HeaderAuthActions({ variant = "bar", onAction }: HeaderAuthActio
     </>
   );
   return (
-    <div
-      className={cn(
-        isMenu ? "flex flex-col gap-1" : "flex flex-1 items-center justify-end gap-2",
-      )}
-    >
+    <div className={cn(isMenu ? "flex flex-col gap-1" : "flex flex-1 items-center justify-end gap-2")}>
       {loggedIn ? (
         <Link href={ROUTES.favorites} onClick={onAction} className={itemClass}>
           {favoritesContent}
         </Link>
       ) : (
         // 未ログインでお気に入りを開こうとした場合はログイン後にお気に入りへ遷移する
-        <button
-          type="button"
-          onClick={() => openLogin(ROUTES.favorites)}
-          className={itemClass}
-        >
+        <button type="button" onClick={() => openLogin(ROUTES.favorites)} className={itemClass}>
           {favoritesContent}
         </button>
       )}
@@ -74,11 +66,7 @@ export function HeaderAuthActions({ variant = "bar", onAction }: HeaderAuthActio
         </Link>
       ) : (
         // 未ログインでプロフィールを開こうとした場合はログイン後にプロフィールへ遷移する
-        <button
-          type="button"
-          onClick={() => openLogin(ROUTES.profile)}
-          className={itemClass}
-        >
+        <button type="button" onClick={() => openLogin(ROUTES.profile)} className={itemClass}>
           {profileContent}
         </button>
       )}
@@ -90,12 +78,7 @@ export function HeaderAuthActions({ variant = "bar", onAction }: HeaderAuthActio
           className={cn(isMenu && "mt-3 h-12 w-full font-bold")}
         >
           {/* Button は子の svg を size-4 にするため、size- クラスで上書きする */}
-          <LogIn
-            size={18}
-            strokeWidth={7 / 6}
-            absoluteStrokeWidth
-            className="size-[18px]"
-          />
+          <LogIn size={18} strokeWidth={7 / 6} absoluteStrokeWidth className="size-[18px]" />
           ログイン
         </Button>
       )}

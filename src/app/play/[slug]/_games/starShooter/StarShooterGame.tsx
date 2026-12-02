@@ -69,7 +69,12 @@ export function StarShooterGame(props: GameProps) {
         )}
         {...pointerHandlers}
       >
-        <canvas ref={canvasRef} role="img" aria-label="スターシューターの画面" className="block aspect-[3/4] w-full rounded-xl" />
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label="スターシューターの画面"
+          className="block aspect-[3/4] w-full rounded-xl"
+        />
 
         {/* ステージ到達の演出。表示して消える */}
         {hud.stage > 1 && (
@@ -95,7 +100,9 @@ export function StarShooterGame(props: GameProps) {
             <span className="border-y-2 border-rose-500 bg-rose-950/60 px-8 py-1 text-3xl font-black tracking-[0.3em] text-rose-400">
               WARNING
             </span>
-            <span className="text-xl font-extrabold text-white drop-shadow-[0_2px_6px_rgba(15,23,42,0.9)]">{hud.bossName}</span>
+            <span className="text-xl font-extrabold text-white drop-shadow-[0_2px_6px_rgba(15,23,42,0.9)]">
+              {hud.bossName}
+            </span>
           </div>
         )}
 

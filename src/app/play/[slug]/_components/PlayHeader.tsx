@@ -70,7 +70,13 @@ export function PlayHeader({ slug, title, onRestart, pause, sound }: PlayHeaderP
           </Button>
         )}
         {onRestart && (
-          <Button variant="outline" size="lg" onClick={onRestart} aria-label="リスタート" className="px-3 font-bold sm:px-4">
+          <Button
+            variant="outline"
+            size="lg"
+            onClick={onRestart}
+            aria-label="リスタート"
+            className="px-3 font-bold sm:px-4"
+          >
             <RotateCcw className="size-[18px]" />
             <span className="hidden sm:inline">リスタート</span>
           </Button>

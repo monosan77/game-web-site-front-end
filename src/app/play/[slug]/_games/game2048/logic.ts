@@ -103,7 +103,10 @@ function cellOf(direction: Direction, line: number, index: number): { row: numbe
 export function move(state: GameState, direction: Direction, random: Random = Math.random): MoveResult {
   // 前のターンの合体元・出現フラグは描画用なので持ち越さない
   const grid = new Map(
-    state.tiles.map((tile) => [cellKey(tile.row, tile.col), { id: tile.id, value: tile.value, row: tile.row, col: tile.col }]),
+    state.tiles.map((tile) => [
+      cellKey(tile.row, tile.col),
+      { id: tile.id, value: tile.value, row: tile.row, col: tile.col },
+    ]),
   );
 
   let nextId = state.nextId;

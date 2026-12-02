@@ -35,7 +35,10 @@ function TimeBar({ timeLeft, started }: { timeLeft: number; started: boolean }) 
       </span>
       <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200">
         <div
-          className={cn("h-full rounded-full transition-[width] duration-100 ease-linear", warning ? "bg-rose-500" : "bg-primary")}
+          className={cn(
+            "h-full rounded-full transition-[width] duration-100 ease-linear",
+            warning ? "bg-rose-500" : "bg-primary",
+          )}
           style={{ width: `${Math.min(100, (seconds / TIME_LIMIT) * 100)}%` }}
         />
       </div>
@@ -62,7 +65,9 @@ function FeverBar({ gauge, feverLeft }: { gauge: number; feverLeft: number }) {
         <div
           className={cn(
             "h-full rounded-full transition-[width] duration-200 ease-out",
-            fever ? "animate-pulse bg-gradient-to-r from-amber-400 to-rose-500 motion-reduce:animate-none" : "bg-amber-400",
+            fever
+              ? "animate-pulse bg-gradient-to-r from-amber-400 to-rose-500 motion-reduce:animate-none"
+              : "bg-amber-400",
           )}
           style={{ width: `${fever ? (feverLeft / (FEVER_SECONDS * 1000)) * 100 : (gauge / FEVER_GAUGE_MAX) * 100}%` }}
         />
@@ -132,7 +137,8 @@ function Legend() {
         ))}
       </div>
       <p className="text-center text-xs text-muted-foreground">
-        光る宝石は<span className="font-bold text-foreground">入れ替えるだけで発動</span>。光る宝石どうしを入れ替えると、もっと強力に!
+        光る宝石は<span className="font-bold text-foreground">入れ替えるだけで発動</span>
+        。光る宝石どうしを入れ替えると、もっと強力に!
       </p>
     </div>
   );
@@ -156,7 +162,13 @@ export function JewelMatchGame(props: GameProps) {
     handleTap,
     handleSwipe,
   } = useJewelMatch(props);
-  const pointerHandlers = useGridPointer({ rows: BOARD_SIZE, cols: BOARD_SIZE, targetRef: gridRef, onTap: handleTap, onSwipe: handleSwipe });
+  const pointerHandlers = useGridPointer({
+    rows: BOARD_SIZE,
+    cols: BOARD_SIZE,
+    targetRef: gridRef,
+    onTap: handleTap,
+    onSwipe: handleSwipe,
+  });
   const fever = feverLeft > 0;
 
   // ID 順に並べて、既存の要素の並び順を変えないようにする（並び替えると移動の transition が途切れる）

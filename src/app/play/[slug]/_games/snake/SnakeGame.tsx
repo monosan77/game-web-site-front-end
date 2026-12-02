@@ -23,7 +23,9 @@ function DifficultySelect({ value, onChange }: { value: Difficulty; onChange: (v
             onClick={() => onChange(d.value)}
             className={cn(
               "rounded-full px-3 py-1.5 text-sm font-bold whitespace-nowrap transition-colors sm:px-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-              d.value === value ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              d.value === value
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             {d.label}
@@ -59,7 +61,10 @@ function SnakeStatus({ hud }: { hud: SnakeHud }) {
 
 export function SnakeGame(props: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { phase, hud, difficulty, canChangeDifficulty, changeDifficulty, handleDirection } = useSnakeGame(canvasRef, props);
+  const { phase, hud, difficulty, canChangeDifficulty, changeDifficulty, handleDirection } = useSnakeGame(
+    canvasRef,
+    props,
+  );
   useKeyboardDirection(handleDirection);
   // 指を離さずに曲がり続けられるよう、続けてスワイプできるようにする
   const swipeHandlers = useSwipeDirection(handleDirection, { continuous: true });

@@ -30,7 +30,12 @@ export function BlockDropGame(props: GameProps) {
         className="relative w-full touch-none overflow-hidden rounded-2xl bg-slate-300 p-1.5 select-none sm:p-2"
         onPointerDown={startGame}
       >
-        <canvas ref={canvasRef} role="img" aria-label="ブロックドロップの盤面" className="block aspect-[17/20] w-full rounded-xl" />
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label="ブロックドロップの盤面"
+          className="block aspect-[17/20] w-full rounded-xl"
+        />
 
         {phase === "ready" && !props.paused && (
           <div className="pointer-events-none absolute inset-x-0 bottom-[30%] flex justify-center">

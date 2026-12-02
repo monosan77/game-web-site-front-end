@@ -25,7 +25,15 @@ type GridPointerOptions = {
 
 // マス目のゲーム（マッチ3・マインスイーパーなど）で、タップしたマスと、マスからのスワイプ・長押し・右クリックを受け取る。
 // 戻り値の props を盤面の要素に渡し、その要素には touch-none と select-none を付ける
-export function useGridPointer({ rows, cols, targetRef, onTap, onSwipe, onLongPress, onSecondaryTap }: GridPointerOptions) {
+export function useGridPointer({
+  rows,
+  cols,
+  targetRef,
+  onTap,
+  onSwipe,
+  onLongPress,
+  onSecondaryTap,
+}: GridPointerOptions) {
   const startRef = useRef<{ x: number; y: number; cell: GridCell; threshold: number } | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
 

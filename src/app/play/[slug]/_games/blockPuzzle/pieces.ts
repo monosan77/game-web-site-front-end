@@ -34,7 +34,16 @@ const FAMILIES: ShapeFamily[] = [
   { name: "i5", color: 4, weight: 4, large: true, patterns: [["#####"], ["#", "#", "#", "#", "#"]] },
   { name: "o2", color: 5, weight: 8, patterns: [["##", "##"]] },
   { name: "o3", color: 6, weight: 3, large: true, patterns: [["###", "###", "###"]] },
-  { name: "rect", color: 0, weight: 3, large: true, patterns: [["###", "###"], ["##", "##", "##"]] },
+  {
+    name: "rect",
+    color: 0,
+    weight: 3,
+    large: true,
+    patterns: [
+      ["###", "###"],
+      ["##", "##", "##"],
+    ],
+  },
   {
     name: "corner3",
     color: 1,

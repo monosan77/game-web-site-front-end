@@ -1,23 +1,19 @@
-"use client"
+"use client";
 
-import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
-import { X } from "lucide-react"
-import { cn } from "cn"
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { X } from "lucide-react";
+import { cn } from "cn";
 
 // 画面の右端からスライドして出るパネル（スマホのヘッダーメニューなど）。開閉・フォーカス管理は Dialog と同じ
 function Sheet(props: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="sheet" {...props} />
+  return <DialogPrimitive.Root data-slot="sheet" {...props} />;
 }
 
 function SheetTitle({ className, ...props }: DialogPrimitive.Title.Props) {
-  return <DialogPrimitive.Title data-slot="sheet-title" className={cn(className)} {...props} />
+  return <DialogPrimitive.Title data-slot="sheet-title" className={cn(className)} {...props} />;
 }
 
-function SheetContent({
-  className,
-  children,
-  ...props
-}: DialogPrimitive.Popup.Props) {
+function SheetContent({ className, children, ...props }: DialogPrimitive.Popup.Props) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop
@@ -28,7 +24,7 @@ function SheetContent({
         data-slot="sheet-content"
         className={cn(
           "fixed inset-y-0 right-0 z-50 flex w-[min(320px,85vw)] flex-col overflow-y-auto bg-background shadow-xl outline-none transition-transform duration-200 ease-out data-ending-style:translate-x-full data-starting-style:translate-x-full motion-reduce:transition-none",
-          className
+          className,
         )}
         {...props}
       >
@@ -41,7 +37,7 @@ function SheetContent({
         </DialogPrimitive.Close>
       </DialogPrimitive.Popup>
     </DialogPrimitive.Portal>
-  )
+  );
 }
 
-export { Sheet, SheetContent, SheetTitle }
+export { Sheet, SheetContent, SheetTitle };

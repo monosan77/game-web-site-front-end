@@ -69,7 +69,8 @@ export function useRoulette(pointerRef: RefObject<HTMLDivElement | null>) {
     .map((label, index) => ({ index, label: label.trim() }))
     .filter((item) => item.label.length > 0 && !settings.excluded.includes(item.index));
   // くじ引きのとき、次に回すと外れる項目
-  const pendingRemoval = settings.removeWinner && result !== null && !settings.excluded.includes(result.index) ? result : null;
+  const pendingRemoval =
+    settings.removeWinner && result !== null && !settings.excluded.includes(result.index) ? result : null;
   const nextActive = pendingRemoval ? active.filter((item) => item.index !== pendingRemoval.index) : active;
   const canSpin = !spinning && nextActive.length >= MIN_ITEMS;
 
@@ -89,7 +90,10 @@ export function useRoulette(pointerRef: RefObject<HTMLDivElement | null>) {
   const wiggle = useCallback(() => {
     const pointer = pointerRef.current;
     if (!pointer) return;
-    pointer.animate([{ transform: "rotate(-18deg)" }, { transform: "rotate(0deg)" }], { duration: 120, easing: "ease-out" });
+    pointer.animate([{ transform: "rotate(-18deg)" }, { transform: "rotate(0deg)" }], {
+      duration: 120,
+      easing: "ease-out",
+    });
   }, [pointerRef]);
 
   const spin = useCallback(() => {

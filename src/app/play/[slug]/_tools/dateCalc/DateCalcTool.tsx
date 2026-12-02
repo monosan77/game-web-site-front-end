@@ -49,10 +49,23 @@ function DateField({ label, value, onChange }: { label: string; value: string; o
   );
 }
 
-function IncludeToggle({ checked, label, onChange }: { checked: boolean; label: string; onChange: (checked: boolean) => void }) {
+function IncludeToggle({
+  checked,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  label: string;
+  onChange: (checked: boolean) => void;
+}) {
   return (
     <label className="flex items-center gap-2 text-sm font-bold text-foreground">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-primary" />
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="size-4 accent-primary"
+      />
       {label}
     </label>
   );
@@ -60,7 +73,10 @@ function IncludeToggle({ checked, label, onChange }: { checked: boolean; label: 
 
 function ResultBox({ children }: { children: ReactNode }) {
   return (
-    <section aria-live="polite" className="flex min-h-[132px] flex-col items-center justify-center gap-1 rounded-2xl bg-primary/5 p-5 text-center">
+    <section
+      aria-live="polite"
+      className="flex min-h-[132px] flex-col items-center justify-center gap-1 rounded-2xl bg-primary/5 p-5 text-center"
+    >
       {children}
     </section>
   );
@@ -86,7 +102,9 @@ function BetweenPanel({ include, onIncludeChange }: { include: boolean; onInclud
           <>
             <p className="flex items-baseline gap-1.5">
               <span className="text-5xl font-extrabold tabular-nums">{format(Math.abs(days))}</span>
-              <span className="text-lg font-bold text-muted-foreground">{days < 0 ? "日前" : include ? "日間" : "日"}</span>
+              <span className="text-lg font-bold text-muted-foreground">
+                {days < 0 ? "日前" : include ? "日間" : "日"}
+              </span>
             </p>
             {weeks && <p className="text-sm font-bold text-muted-foreground">（{weeks}）</p>}
             <p className="text-xs text-muted-foreground">
@@ -148,7 +166,9 @@ function AfterPanel({ include, onIncludeChange }: { include: boolean; onIncludeC
                 onClick={() => setDays(n)}
                 className={cn(
                   "rounded-full border px-3 py-1 text-sm font-bold transition-colors",
-                  days === n ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-muted",
+                  days === n
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background text-foreground hover:bg-muted",
                 )}
               >
                 {n}日

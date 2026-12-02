@@ -13,17 +13,10 @@ type PlayActionsCardProps = {
   playHref: string;
 };
 
-export function PlayActionsCard({
-  contentId,
-  type,
-  playHref,
-}: PlayActionsCardProps) {
+export function PlayActionsCard({ contentId, type, playHref }: PlayActionsCardProps) {
   return (
     <DetailCard as="div">
-      <Link
-        href={playHref}
-        className={cn(buttonVariants(), "h-[50px] w-full font-bold shadow-lg")}
-      >
+      <Link href={playHref} className={cn(buttonVariants(), "h-[50px] w-full font-bold shadow-lg")}>
         <Play size={18} fill="currentColor" className="size-[18px]" />
         {CONTENT_TYPE_TEXT[type].actionLabel}
       </Link>

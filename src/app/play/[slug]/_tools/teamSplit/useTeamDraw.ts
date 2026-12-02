@@ -12,7 +12,10 @@ export type DrawPhase = "setup" | "hidden" | "revealed" | "done";
 
 // 回し引き: 1台のスマホを回して、1人ずつくじを引く
 export function useTeamDraw() {
-  const [settings, setSettings] = useStoredState<DrawSettings>(DRAW_STORAGE_KEY, { people: 8, teamCount: TEAM_COUNT_RANGE.min });
+  const [settings, setSettings] = useStoredState<DrawSettings>(DRAW_STORAGE_KEY, {
+    people: 8,
+    teamCount: TEAM_COUNT_RANGE.min,
+  });
   const [deck, setDeck] = useState<number[]>([]);
   // 何人目まで引いたか（revealed のときは、今見せている人を含む）
   const [drawn, setDrawn] = useState(0);

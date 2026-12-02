@@ -18,8 +18,15 @@ export function AuthField({ label, icon: Icon, ...inputProps }: AuthFieldProps) 
         {label}
       </label>
       <div className="relative">
-        <Icon size={14} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input id={id} className="h-[46px] rounded-[18px] border-border bg-muted pr-4 pl-10 md:text-sm" {...inputProps} />
+        <Icon
+          size={14}
+          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          id={id}
+          className="h-[46px] rounded-[18px] border-border bg-muted pr-4 pl-10 md:text-sm"
+          {...inputProps}
+        />
       </div>
     </div>
   );
@@ -41,7 +48,10 @@ export function PasswordField({ label, ...inputProps }: PasswordFieldProps) {
         {label}
       </label>
       <div className="relative">
-        <Lock size={14} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Lock
+          size={14}
+          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-foreground"
+        />
         <Input
           id={id}
           type={visible ? "text" : "password"}

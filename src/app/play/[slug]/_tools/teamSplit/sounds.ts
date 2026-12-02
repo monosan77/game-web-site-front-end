@@ -6,7 +6,13 @@ import { isSoundEnabled } from "@/app/play/[slug]/_sound/soundSetting";
 export function playDeal(index: number) {
   const ctx = getAudioContext();
   if (!ctx || !isSoundEnabled()) return;
-  playTone(ctx, { frequency: Math.min(1200, 520 + index * 18), at: ctx.currentTime, duration: 0.08, volume: 0.12, type: "sine" });
+  playTone(ctx, {
+    frequency: Math.min(1200, 520 + index * 18),
+    at: ctx.currentTime,
+    duration: 0.08,
+    volume: 0.12,
+    type: "sine",
+  });
 }
 
 // くじを開いたときの「ジャン！」（ド・ミ・ソを素早く上がって、和音で止める。チームごとに少し高さを変える）

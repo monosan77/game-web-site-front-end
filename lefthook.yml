@@ -1,0 +1,26 @@
+# Git のフック（lefthook）。npm install で自動的に設定される。
+# 実行方法・飛ばし方は docs/git-hooks.md 参照。
+pre-push:
+  # 上から順に実行し、失敗したらそこで止めて push しない
+  piped: true
+  jobs:
+    - name: static checks
+      group:
+        parallel: true
+        jobs:
+          - name: lint
+            run: npm run lint
+          - name: typecheck
+            run: npm run typecheck
+          - name: format
+            run: npm run format:check
+
+    # ビルドと E2E は back-end を呼ぶため、先に起動しておく
+    - name: backend
+      run: sh scripts/ensure-backend.sh
+
+    - name: build
+      run: npm run build
+
+    - name: e2e
+      run: npm run e2e

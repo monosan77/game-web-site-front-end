@@ -33,7 +33,10 @@ function resolveYear(calendar: string, value: number): { year: number | null; hi
     return { year: ok ? value : null, hint: `西暦は${MIN_YEAR}〜${MAX_YEAR}年で入れてください` };
   }
   const era = ERAS.find((e) => e.name === calendar)!;
-  return { year: fromWareki(calendar, value), hint: `${calendar}は1〜${maxEraYear(era)}年で入れてください（元年は 1）` };
+  return {
+    year: fromWareki(calendar, value),
+    hint: `${calendar}は1〜${maxEraYear(era)}年で入れてください（元年は 1）`,
+  };
 }
 
 // 書類やフォームに書き写せるよう、押すとその文字をコピーする
@@ -163,7 +166,9 @@ export function WarekiTool() {
               }}
               className={cn(
                 "rounded-full border px-3.5 py-1.5 text-sm font-bold transition-colors",
-                calendar === name ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-muted",
+                calendar === name
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-background text-foreground hover:bg-muted",
               )}
             >
               {name}
@@ -210,7 +215,9 @@ export function WarekiTool() {
               <dd className="text-center text-base font-extrabold tabular-nums">
                 {age === null ? "まだ生まれていません" : `今年${age.after}歳になる`}
               </dd>
-              {age !== null && age.after > 0 && <dd className="text-xs text-muted-foreground tabular-nums">誕生日前は{age.before}歳</dd>}
+              {age !== null && age.after > 0 && (
+                <dd className="text-xs text-muted-foreground tabular-nums">誕生日前は{age.before}歳</dd>
+              )}
             </div>
             <div className="flex flex-col items-center gap-0.5 rounded-xl bg-card px-2 py-3">
               <dt className="text-xs font-bold text-muted-foreground">干支</dt>
@@ -245,7 +252,10 @@ export function WarekiTool() {
                       setCalendar(SEIREKI);
                       setValue(y);
                     }}
-                    className={cn("cursor-pointer border-t border-border hover:bg-muted", selected && "bg-primary/10 font-bold")}
+                    className={cn(
+                      "cursor-pointer border-t border-border hover:bg-muted",
+                      selected && "bg-primary/10 font-bold",
+                    )}
                   >
                     <td className="px-3 py-1.5">{y}</td>
                     <td className="px-3 py-1.5">{toWareki(y).join(" / ")}</td>

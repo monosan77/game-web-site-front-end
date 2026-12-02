@@ -1,0 +1,6 @@
+# .gitignore に書いたもの（.next・node_modules など）は自動で除外される
+package-lock.json
+public/
+# 文章は手で整えるため、Markdown は整形しない
+*.md
+.claude/

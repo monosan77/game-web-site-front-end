@@ -50,10 +50,7 @@ export function SiteFooter() {
               <ul className="flex flex-col gap-2.5 pt-4">
                 {column.links.map((link) => (
                   <li key={link.href}>
-                    <Link
-                      href={link.href}
-                      className="text-sm text-muted-foreground hover:text-foreground"
-                    >
+                    <Link href={link.href} className="text-sm text-muted-foreground hover:text-foreground">
                       {link.label}
                     </Link>
                   </li>

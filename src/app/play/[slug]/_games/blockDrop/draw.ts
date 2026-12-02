@@ -127,7 +127,14 @@ function cellPosition(x: number, y: number): { px: number; py: number } | null {
 }
 
 // HOLD・NEXT の小さなブロック。枠 (cx, cy) の中央に置く
-function drawMiniPiece(ctx: CanvasRenderingContext2D, type: PieceType, cx: number, cy: number, size: number, dimmed: boolean) {
+function drawMiniPiece(
+  ctx: CanvasRenderingContext2D,
+  type: PieceType,
+  cx: number,
+  cy: number,
+  size: number,
+  dimmed: boolean,
+) {
   const cells = SHAPES[type][0];
   const minX = Math.min(...cells.map((c) => c.x));
   const maxX = Math.max(...cells.map((c) => c.x));
