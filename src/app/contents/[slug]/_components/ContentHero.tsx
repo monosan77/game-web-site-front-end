@@ -4,7 +4,6 @@ import { Text } from "@/components/ui/Text";
 import { isNewContent } from "@/utils/content";
 
 export function ContentHero({ content }: { content: ContentDetail }) {
-  console.log("ContentHero rendered", content); // デバッグ用ログ
   return (
     <div className="relative h-[200px] w-full overflow-hidden rounded-3xl sm:h-[280px]">
       <ContentThumbnail
