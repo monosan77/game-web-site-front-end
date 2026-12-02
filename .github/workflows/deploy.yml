@@ -1,4 +1,4 @@
-# main への push で本番（ECS）へデプロイする。
+# main への push で本番（ECS）へデプロイする。チェック（check.yml）が通らなければデプロイしない。
 # AWS へは OIDC でつなぎ、ロールは infra リポジトリ（prod/github_oidc.tf）で管理している。
 name: deploy
 
@@ -31,7 +31,11 @@ env:
   API_BASE_URL: https://api.playhub-jp.com/api/v1
 
 jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
   deploy:
+    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

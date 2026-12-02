@@ -28,7 +28,9 @@ front-end実装内部のドキュメントは以下を参照する。
 - `npm run dev` — 開発サーバー起動
 - `npm run build` — 本番ビルド
 - `npm run lint` — ESLint実行（コード変更後は必ず実行する）
+- `npm run typecheck` — 型チェック（`next typegen` でルートの型を生成してから `tsc --noEmit`）
 - テストは未整備（テストコマンドは存在しない）
+- PR では `lint` と `typecheck` が CI（`.github/workflows/check.yml`）で動き、main への push ではこれが通ってからデプロイする。ビルドは back-end を呼ぶため CI では行わず、デプロイ時の `docker build` で確かめる
 
 ## 実装時の必須ルール
 
