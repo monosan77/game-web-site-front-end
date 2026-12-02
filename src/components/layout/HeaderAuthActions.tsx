@@ -48,7 +48,6 @@ export function HeaderAuthActions({ variant = "bar", onAction }: HeaderAuthActio
       プロフィール
     </>
   );
-  console.log(loggedIn, "me");
   return (
     <div
       className={cn(

@@ -13,7 +13,11 @@ type PlayActionsCardProps = {
   playHref: string;
 };
 
-export function PlayActionsCard({ contentId, type, playHref }: PlayActionsCardProps) {
+export function PlayActionsCard({
+  contentId,
+  type,
+  playHref,
+}: PlayActionsCardProps) {
   return (
     <DetailCard as="div">
       <Link

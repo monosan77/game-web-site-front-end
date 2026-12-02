@@ -51,36 +51,23 @@ sed -e 's|import type { Direction } from "@/app/play/\[slug\]/_games/types";|typ
 
 ## 4. DB 登録（マイグレーション）
 
-置き場所: `back-end/src/main/resources/db/migration/`。次のバージョン番号は `ls` で最新を確かめる（`ls` の並びは文字列順なので `V9` が `V15` より後に見える点に注意）。
+ゲーム・ツールのデータは `back-end/src/main/resources/db/migration/R__contents.sql` の1ファイルにまとめている（Flyway の繰り返し実行マイグレーション。中身が変わると次の起動で1回実行される。本番も同じ）。新しいバージョンのマイグレーション（V__）は作らない。
 
-コンテンツ登録のひな形:
+- **足す**: 「ゲーム・ツール」の `VALUES` に1行足す（ゲームはゲームの最後、ツールはツールの最後）。形は次のとおり。文字列の中の `'` は `''` と書く
 
-```sql
--- ゲーム「<タイトル>」のコンテンツ。ゲーム本体は front-end の app/play/[slug]/_games に slug で登録されている
--- （ツールなら type を 'TOOL'、カテゴリを 'tool'、コメントの _games を _tools にする）
-INSERT INTO contents (category_id, slug, type, title, description, how_to_play, thumbnail_url)
-SELECT c.id, '<slug>', 'GAME', '<タイトル>', '<説明文（1〜2文）>',
+  ```sql
+      -- <タイトル>
+      ('<puzzle / action / tool>', '<slug>', '<GAME / TOOL>', '<タイトル>', '<説明文（1〜2文）>',
        '<遊び方・使い方（改行を含むプレーンテキスト。ゲームは最後に「【操作】PC: … / スマホ: …」）>',
-       NULL
-FROM categories c
-WHERE c.slug = '<puzzle / action / tool>'
-ON CONFLICT (slug) DO NOTHING;
+       NULL),
+  ```
 
-INSERT INTO tags (slug, name) VALUES
-    ('<tag-slug>', '<タグ名>')
-ON CONFLICT (slug) DO NOTHING;
-
-INSERT INTO content_tags (content_id, tag_id)
-SELECT ct.id, t.id
-FROM contents ct
-JOIN tags t ON t.slug IN ('<tag-slug>')
-WHERE ct.slug = '<slug>'
-ON CONFLICT DO NOTHING;
-```
-
-- 既存のタグ: `number`（数字）、`beginner`（初心者向け）、`reflex`（反射神経）、`daily`（日常で使える。ツールに付けている）。使うタグは必ず `INSERT ... ON CONFLICT DO NOTHING` で作る（本番の DB にあるとは限らないため）
-- 開発用シード（`db/seed/local/R__seed_local_contents.sql`）は、今はサンプルを片付ける SQL だけになっている（サンプルのゲーム・ツール・ダミーユーザーは入れない）。シードはここを書き換えると次の起動で1回実行される。ファイルを消すと、適用済みの記録と合わずに起動が失敗するので消さない
-- 機能や操作を変えて説明・遊び方が古くなったら、`UPDATE contents SET description = …, how_to_play = …, updated_at = now() WHERE slug = …` を新しいバージョンで追加する
+  タグを付けるときは「タグの付け方」の `VALUES` に `('<slug>', '<タグの slug>'),` を足す。新しいタグは「タグ」の `VALUES` に足す
+- **直す**（説明・遊び方・サムネイル）: その行を書き換える。中身が変わった行だけ `updated_at` が更新される
+- **消す**: 行を消すだけでは DB から消えない。参照している行（スコア・お気に入り・プレイ履歴・おすすめ・タグ）を先に消す DELETE を書き足す
+- 既存のタグ: `number`（数字）、`beginner`（初心者向け）、`reflex`（反射神経）、`daily`（日常で使える。ツールに付けている）
+- テーブルの形を変えるときだけ、新しいバージョンのマイグレーションを作る。**番号は V60 から**（2026-10-31 にコンテンツ用の V12〜V59 を R__contents.sql にまとめて消した。開発用 DB は V59 まで適用済みなので、それより小さい番号は使えない。消したファイルの記録は `application-local.yml` の `ignore-migration-patterns: "*:missing"` で無視している）
+- 開発用シード（`db/seed/local/R__seed_local_contents.sql`）は、今はサンプルを片付ける SQL だけになっている（サンプルのゲーム・ツール・ダミーユーザーは入れない）。ファイルを消すと、適用済みの記録と合わずに起動が失敗するので消さない
 
 再起動と確認（Bash ツール）:
 
@@ -96,7 +83,7 @@ curl -s -o /dev/null -w "play page: %{http_code}\n" --max-time 60 http://localho
 
 - ユーザーが `public/images/games/<名前>/main.png`（ツールは `public/images/tools/<名前>/main.png`）に置く。フォルダ名は slug のこともあれば camelCase（`blockDrop`・`charCounter`）のこともあるので、置かれたパスをそのまま使う。パスを言われなかったら `find public/images -newer <前回の画像> -type f` で探す
 - Read ツールで画像を見て、内容（写っている計算や値が正しいか）とサイズ（`file` コマンド）を確認する。カードは 3:2 で `object-cover` なので、比率が違うと端が切れることを、どこが切れるかと一緒に伝える
-- `UPDATE contents SET thumbnail_url = '/images/<games または tools>/<名前>/main.png', updated_at = now() WHERE slug = '<slug>';` のマイグレーションを追加し、再起動して API で確認する
+- `R__contents.sql` のその行の `thumbnail_url`（最後の値）を `'/images/<games または tools>/<名前>/main.png'` に書き換え、再起動して API で確認する
 - 画像の配信確認: `curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/images/<games または tools>/<名前>/main.png`
 
 ## 6. キャッシュ

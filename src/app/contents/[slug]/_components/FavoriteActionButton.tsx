@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 // サイドバーの「お気に入りに追加」ボタン（ログイン状態に依存するため Client Component に切り出す）
 export function FavoriteActionButton({ contentId }: { contentId: string }) {
   const { isFavorite, toggle, isLoading, isPending } = useToggleFavorite(contentId);
-  console.log("isFavorite", isFavorite, "isPending", isPending);
   const busy = isLoading || isPending;
   return (
     <button
