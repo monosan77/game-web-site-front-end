@@ -33,7 +33,12 @@ export function pickIndex(count: number, random: () => number = Math.random): nu
 }
 
 // 今の回転から、当たりの項目で止まる回転を決める。少なくとも MIN_TURNS 回は回し、止まる位置は項目の境目近くを避ける
-export function targetRotation(current: number, index: number, count: number, random: () => number = Math.random): number {
+export function targetRotation(
+  current: number,
+  index: number,
+  count: number,
+  random: () => number = Math.random,
+): number {
   const segment = 360 / count;
   const pointAngle = (index + EDGE_MARGIN + (1 - EDGE_MARGIN * 2) * random()) * segment;
   const base = current + (MIN_TURNS + Math.floor(random() * (EXTRA_TURNS + 1))) * 360;

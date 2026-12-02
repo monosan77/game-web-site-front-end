@@ -2,7 +2,14 @@
 // 年単位で変換する。元号が変わった年（例: 2019年）は、前後どちらの元号でも表せるので両方を返す
 
 // short: 書類などで使うアルファベットの略号。startMonth / startDay: 元号が始まった月日（明治は慣例で1月1日から数える）
-export type Era = { name: string; short: string; start: number; startMonth: number; startDay: number; last: number | null };
+export type Era = {
+  name: string;
+  short: string;
+  start: number;
+  startMonth: number;
+  startDay: number;
+  last: number | null;
+};
 
 // 元号と、元年の西暦・最後の年（今の元号は null）
 export const ERAS: Era[] = [
@@ -23,7 +30,9 @@ function part(era: Era, year: number): WarekiPart {
 // 西暦 → 和暦の各表し方（元号が変わった年は2つ）。略号（H12 など）も付ける
 export function toWarekiParts(year: number): WarekiPart[] {
   if (year < MIN_YEAR || year > MAX_YEAR) return [];
-  return ERAS.filter((era) => year >= era.start && (era.last === null || year <= era.last)).map((era) => part(era, year));
+  return ERAS.filter((era) => year >= era.start && (era.last === null || year <= era.last)).map((era) =>
+    part(era, year),
+  );
 }
 
 // 日付まで分かっているときの和暦（1つに決まる）。例: 2019年4月1日 → 平成31年、2019年5月1日 → 令和元年
@@ -43,7 +52,20 @@ export function toWarekiOn(year: number, month: number, day: number): WarekiPart
 export const MIN_YEAR = 1868;
 export const MAX_YEAR = 2100;
 
-const ETO = ["子（ね）", "丑（うし）", "寅（とら）", "卯（う）", "辰（たつ）", "巳（み）", "午（うま）", "未（ひつじ）", "申（さる）", "酉（とり）", "戌（いぬ）", "亥（い）"];
+const ETO = [
+  "子（ね）",
+  "丑（うし）",
+  "寅（とら）",
+  "卯（う）",
+  "辰（たつ）",
+  "巳（み）",
+  "午（うま）",
+  "未（ひつじ）",
+  "申（さる）",
+  "酉（とり）",
+  "戌（いぬ）",
+  "亥（い）",
+];
 
 // 西暦 → 和暦（元号が変わった年は2つ。範囲外は空）
 export function toWareki(year: number): string[] {

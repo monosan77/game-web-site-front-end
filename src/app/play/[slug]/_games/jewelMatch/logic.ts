@@ -80,7 +80,10 @@ function cloneBoard(board: Board): Board {
 }
 
 function allCells(): Cell[] {
-  return Array.from({ length: BOARD_SIZE * BOARD_SIZE }, (_, i) => ({ row: Math.floor(i / BOARD_SIZE), col: i % BOARD_SIZE }));
+  return Array.from({ length: BOARD_SIZE * BOARD_SIZE }, (_, i) => ({
+    row: Math.floor(i / BOARD_SIZE),
+    col: i % BOARD_SIZE,
+  }));
 }
 
 // 宝石の ID を払い出す（描画時の key に使うため、同じ値を使い回さない）
@@ -111,7 +114,10 @@ function findRuns(board: Board): Run[] {
       let start = 0;
       for (let i = 1; i <= BOARD_SIZE; i++) {
         const cellAt = (n: number): Cell => (horizontal ? { row: line, col: n } : { row: n, col: line });
-        const same = i < BOARD_SIZE && colorAt(board, cellAt(i)) !== null && colorAt(board, cellAt(i)) === colorAt(board, cellAt(start));
+        const same =
+          i < BOARD_SIZE &&
+          colorAt(board, cellAt(i)) !== null &&
+          colorAt(board, cellAt(i)) === colorAt(board, cellAt(start));
         if (!same) {
           if (i - start >= 3 && colorAt(board, cellAt(start)) !== null) {
             runs.push({ cells: Array.from({ length: i - start }, (_, k) => cellAt(start + k)), horizontal });
@@ -131,7 +137,10 @@ export function findGroups(board: Board): MatchGroup[] {
   for (const run of runs) {
     const runKeys = run.cells.map(key);
     const touching = groups.filter((g) => runKeys.some((k) => g.keys.has(k)));
-    const merged = { runs: [run, ...touching.flatMap((g) => g.runs)], keys: new Set([...runKeys, ...touching.flatMap((g) => [...g.keys])]) };
+    const merged = {
+      runs: [run, ...touching.flatMap((g) => g.runs)],
+      keys: new Set([...runKeys, ...touching.flatMap((g) => [...g.keys])]),
+    };
     for (const g of touching) {
       groups.splice(groups.indexOf(g), 1);
     }
@@ -224,7 +233,10 @@ export function hasMove(board: Board): boolean {
     return true;
   }
   for (const cell of allCells()) {
-    for (const next of [{ row: cell.row, col: cell.col + 1 }, { row: cell.row + 1, col: cell.col }]) {
+    for (const next of [
+      { row: cell.row, col: cell.col + 1 },
+      { row: cell.row + 1, col: cell.col },
+    ]) {
       if (!inBounds(next)) continue;
       const swapped = swapCells(board, cell, next);
       if (findGroups(swapped).length > 0) return true;
@@ -344,7 +356,10 @@ function resolveCascades(
       const special = specialFor(group);
       if (special === "none") continue;
       const cell = specialCell(group, chain === 1 ? preferred : []);
-      created.push({ ...cell, gem: { id: ids.take(), color: special === "rainbow" ? RAINBOW_COLOR : group.color, special } });
+      created.push({
+        ...cell,
+        gem: { id: ids.take(), color: special === "rainbow" ? RAINBOW_COLOR : group.color, special },
+      });
     }
     const protectedKeys = new Set(created.map(key));
     const initial = [...(first?.forced ?? []), ...groups.flatMap((g) => g.cells)];
@@ -377,7 +392,12 @@ function resolveCascades(
 
 // 入れ替えで特殊な宝石を発動させる場合の指定。特殊な宝石が関わらなければ null。
 // 入れ替えたあと、a の宝石は b に、b の宝石は a にいる
-function swapActivation(board: Board, swapped: Board, a: Cell, b: Cell): { activation: Activation; combo: Combo | null } | null {
+function swapActivation(
+  board: Board,
+  swapped: Board,
+  a: Cell,
+  b: Cell,
+): { activation: Activation; combo: Combo | null } | null {
   const gemA = board[a.row][a.col]!;
   const gemB = board[b.row][b.col]!;
   const specialA = gemA.special !== "none";
@@ -392,7 +412,10 @@ function swapActivation(board: Board, swapped: Board, a: Cell, b: Cell): { activ
     const gem = specialA ? gemA : gemB;
     const other = specialA ? gemB : gemA;
     if (gem.special === "rainbow") {
-      return { activation: { forced: [cell, ...colorCells(other.color)], noActivate: [cell], overrides: new Map() }, combo: null };
+      return {
+        activation: { forced: [cell, ...colorCells(other.color)], noActivate: [cell], overrides: new Map() },
+        combo: null,
+      };
     }
     return { activation: { forced: [cell], noActivate: [], overrides: new Map() }, combo: null };
   }
@@ -444,7 +467,14 @@ export function trySwap(
   }
 
   const ids = new IdCounter(nextId);
-  const { board: resolved, steps } = resolveCascades(swapped, ids, random, [a, b], special?.activation ?? null, spawnSpecialRate);
+  const { board: resolved, steps } = resolveCascades(
+    swapped,
+    ids,
+    random,
+    [a, b],
+    special?.activation ?? null,
+    spawnSpecialRate,
+  );
   let reshuffled: Board | null = null;
   let final = resolved;
   if (!hasMove(resolved)) {

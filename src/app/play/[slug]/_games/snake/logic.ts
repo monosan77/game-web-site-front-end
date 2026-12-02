@@ -125,7 +125,9 @@ function settleObstacles(state: SnakeState): SnakeState {
   const vector = VECTORS[state.direction];
   const unsafe = new Set([
     ...state.snake.map(key),
-    ...Array.from({ length: OBSTACLE_SAFE_AHEAD }, (_, i) => key({ x: head.x + vector.x * (i + 1), y: head.y + vector.y * (i + 1) })),
+    ...Array.from({ length: OBSTACLE_SAFE_AHEAD }, (_, i) =>
+      key({ x: head.x + vector.x * (i + 1), y: head.y + vector.y * (i + 1) }),
+    ),
   ]);
   const settled = state.pendingObstacles.filter((p) => !unsafe.has(key(p)));
   if (settled.length === 0) {

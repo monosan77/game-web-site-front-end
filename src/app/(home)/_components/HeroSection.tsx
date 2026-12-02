@@ -9,20 +9,14 @@ export function HeroSection() {
     <section
       className="flex w-full flex-col items-center"
       style={{
-        backgroundImage:
-          "linear-gradient(158deg, rgb(15, 23, 43) 0%, rgb(22, 36, 86) 50%, rgb(30, 26, 77) 100%)",
+        backgroundImage: "linear-gradient(158deg, rgb(15, 23, 43) 0%, rgb(22, 36, 86) 50%, rgb(30, 26, 77) 100%)",
       }}
     >
       <div className="w-full max-w-[1280px] px-4 py-16 sm:px-6 sm:py-28">
         <div className="flex max-w-[672px] flex-col items-start">
           <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5">
             <SparklesPlus size={12} className="text-[#8ec5ff]" />
-            <Text
-              as="p"
-              variant="label"
-              tone="inherit"
-              className="font-medium text-[#8ec5ff]"
-            >
+            <Text as="p" variant="label" tone="inherit" className="font-medium text-[#8ec5ff]">
               新しいゲームを毎週追加中
             </Text>
           </div>
@@ -47,10 +41,7 @@ export function HeroSection() {
             <p>アカウントを作ってスコアを記録、世界に挑戦しよう。</p>
           </Text>
 
-          <form
-            action={SEARCH_ACTION}
-            className="flex w-full max-w-[512px] flex-col gap-3 pt-10 sm:flex-row"
-          >
+          <form action={SEARCH_ACTION} className="flex w-full max-w-[512px] flex-col gap-3 pt-10 sm:flex-row">
             <div className="relative min-w-0 flex-1">
               <Search
                 size={16}

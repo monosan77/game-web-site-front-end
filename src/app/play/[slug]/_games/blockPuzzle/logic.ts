@@ -133,7 +133,12 @@ function pickShape(shapes: Shape[], placed: number, random: Random): Shape {
 }
 
 // 手持ちを配る。どれも置けない3つにはしない（配り直し、それでもだめなら1つを置ける形に差し替える）
-export function dealHand(board: Board, placed: number, nextId: number, random: Random = Math.random): { hand: Piece[]; nextId: number } {
+export function dealHand(
+  board: Board,
+  placed: number,
+  nextId: number,
+  random: Random = Math.random,
+): { hand: Piece[]; nextId: number } {
   let shapes: Shape[] = [];
   for (let attempt = 0; attempt <= DEAL_RETRIES; attempt++) {
     shapes = Array.from({ length: HAND_SIZE }, () => pickShape(SHAPES, placed, random));
@@ -160,7 +165,13 @@ export function createInitialState(random: Random = Math.random): GameState {
 }
 
 // 手持ちの handIndex 番目を (row, col) を左上にして置く。置けなければ null
-export function place(state: GameState, handIndex: number, row: number, col: number, random: Random = Math.random): PlaceResult | null {
+export function place(
+  state: GameState,
+  handIndex: number,
+  row: number,
+  col: number,
+  random: Random = Math.random,
+): PlaceResult | null {
   const piece = state.hand[handIndex];
   if (state.over || !piece) {
     return null;

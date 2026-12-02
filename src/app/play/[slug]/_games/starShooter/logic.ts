@@ -300,7 +300,10 @@ function moveEnemy(enemy: Enemy, dt: number, state: ShooterState, shots: EnemyBu
     case "swooper": {
       // 画面の横から入って、下へ回り込むように曲がる
       const limit = enemy.turn > 0 ? Math.PI * 0.75 : Math.PI * 0.25;
-      enemy.angle = enemy.turn > 0 ? Math.min(limit, enemy.angle + SWOOP_TURN_RATE * dt) : Math.max(limit, enemy.angle - SWOOP_TURN_RATE * dt);
+      enemy.angle =
+        enemy.turn > 0
+          ? Math.min(limit, enemy.angle + SWOOP_TURN_RATE * dt)
+          : Math.max(limit, enemy.angle - SWOOP_TURN_RATE * dt);
       enemy.vx = Math.cos(enemy.angle) * speed;
       enemy.vy = Math.sin(enemy.angle) * speed;
       enemy.x += enemy.vx * dt;
@@ -556,7 +559,8 @@ export function update(
   // ビーム: 自機より上で、ビームに触れている敵すべてに、時間に応じたダメージ
   if (weapon.beam && state.phase !== "over") {
     for (const enemy of state.enemies) {
-      if (destroyed.has(enemy) || bossEntering(enemy) || shielded(enemy, state.enemies) || !inBeam(state.player, enemy)) continue;
+      if (destroyed.has(enemy) || bossEntering(enemy) || shielded(enemy, state.enemies) || !inBeam(state.player, enemy))
+        continue;
       enemy.hp -= BEAM_DPS * dt;
       if (enemy.hp <= 0) {
         destroyed.add(enemy);
@@ -628,8 +632,12 @@ export function update(
   // 自機がやられる（敵の弾か、敵の体に当たった）
   if (state.phase === "stage" && state.invincible <= 0) {
     const hitByBullet = state.enemyBullets.some((b) => hits(b, state.player, b.r + PLAYER_HITBOX));
-    const hitByBody = state.enemies.some((e) => !bossEntering(e) && hits(e, state.player, e.radius * 0.8 + PLAYER_HITBOX));
-    const hitByLaser = state.lasers.some((l) => l.warn <= 0 && l.active > 0 && Math.abs(l.x - state.player.x) < l.width / 2 + PLAYER_HITBOX);
+    const hitByBody = state.enemies.some(
+      (e) => !bossEntering(e) && hits(e, state.player, e.radius * 0.8 + PLAYER_HITBOX),
+    );
+    const hitByLaser = state.lasers.some(
+      (l) => l.warn <= 0 && l.active > 0 && Math.abs(l.x - state.player.x) < l.width / 2 + PLAYER_HITBOX,
+    );
     const hit = hitByBullet || hitByBody || hitByLaser;
     if (hit && state.barrier) {
       // バリアが1回だけ防ぐ（ライフは減らず、ノーミスのまま）

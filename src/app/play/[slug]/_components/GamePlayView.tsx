@@ -112,16 +112,17 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
         slug={slug}
         title={title}
         onRestart={game ? handleRestart : undefined}
-        pause={
-          game?.pausable
-            ? { paused: pause.paused, disabled: result !== null, onToggle: pause.toggle }
-            : undefined
-        }
+        pause={game?.pausable ? { paused: pause.paused, disabled: result !== null, onToggle: pause.toggle } : undefined}
         sound={game?.sound}
       />
 
       {GameComponent ? (
-        <div className={cn("mx-auto flex w-full flex-1 flex-col items-center gap-5 px-4 py-6 sm:py-10", BOARD_SIZES[game.size])}>
+        <div
+          className={cn(
+            "mx-auto flex w-full flex-1 flex-col items-center gap-5 px-4 py-6 sm:py-10",
+            BOARD_SIZES[game.size],
+          )}
+        >
           <ScoreBoard score={score} best={best} gain={gain} />
           <div className="relative w-full">
             <GameComponent

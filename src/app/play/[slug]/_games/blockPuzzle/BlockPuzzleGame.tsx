@@ -106,7 +106,11 @@ function ClearEffects({ effect }: { effect: MoveEffect }) {
           animationDelay: `${clearDelay(shard.index)}ms`,
         } as CSSProperties;
         return (
-          <div key={shard.id} className={cn("absolute animate-block-shard rounded-[20%]", BLOCK_STYLES[shard.color])} style={style} />
+          <div
+            key={shard.id}
+            className={cn("absolute animate-block-shard rounded-[20%]", BLOCK_STYLES[shard.color])}
+            style={style}
+          />
         );
       })}
       {effect.center && (

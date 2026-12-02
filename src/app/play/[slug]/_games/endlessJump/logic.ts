@@ -307,7 +307,12 @@ function step(state: RunnerState, dt: number, speed: number, events: RunnerEvent
     const colX = col * TILE;
     for (const row of column.spikes) {
       const spikeBottom = row * TILE;
-      if (right > colX + SPIKE_LEFT && left < colX + SPIKE_RIGHT && top > spikeBottom && bottom < spikeBottom + SPIKE_HEIGHT) {
+      if (
+        right > colX + SPIKE_LEFT &&
+        left < colX + SPIKE_RIGHT &&
+        top > spikeBottom &&
+        bottom < spikeBottom + SPIKE_HEIGHT
+      ) {
         miss(state, "spike", events);
         return;
       }

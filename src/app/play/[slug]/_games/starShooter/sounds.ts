@@ -8,7 +8,15 @@ function context(): AudioContext | null {
 }
 
 // 高さを from から to へ下げながら鳴らす（爆発の「ボン」など）
-function sweep(ctx: AudioContext, from: number, to: number, duration: number, volume: number, type: OscillatorType, delay = 0) {
+function sweep(
+  ctx: AudioContext,
+  from: number,
+  to: number,
+  duration: number,
+  volume: number,
+  type: OscillatorType,
+  delay = 0,
+) {
   const at = ctx.currentTime + delay;
   const oscillator = ctx.createOscillator();
   const gain = ctx.createGain();

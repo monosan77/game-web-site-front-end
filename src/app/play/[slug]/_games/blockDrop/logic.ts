@@ -243,7 +243,10 @@ function lock(state: BlockDropState, random: () => number): StepResult {
   let next: BlockDropState = { ...state, board, active: null };
   if (fullRows.length > 0) {
     const remaining = board.filter((_, y) => !fullRows.includes(y));
-    const cleared = [...Array.from({ length: fullRows.length }, () => Array<BoardCell>(BOARD_WIDTH).fill(null)), ...remaining];
+    const cleared = [
+      ...Array.from({ length: fullRows.length }, () => Array<BoardCell>(BOARD_WIDTH).fill(null)),
+      ...remaining,
+    ];
     const tetris = fullRows.length === 4;
     const backToBack = tetris && state.backToBack;
     const combo = state.combo + 1;
@@ -272,7 +275,12 @@ export function hardDrop(state: BlockDropState, random: () => number = Math.rand
 }
 
 // 時間を dt 秒進める。softDrop の間は速く落とし、1段ごとに点を足す
-export function tick(state: BlockDropState, dt: number, softDrop: boolean, random: () => number = Math.random): StepResult {
+export function tick(
+  state: BlockDropState,
+  dt: number,
+  softDrop: boolean,
+  random: () => number = Math.random,
+): StepResult {
   const piece = state.active;
   if (!piece || state.over) return { state, events: [] };
 

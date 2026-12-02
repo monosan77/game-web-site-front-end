@@ -21,7 +21,10 @@ function BreakoutStatus({ hud }: { hud: BreakoutHud }) {
       </span>
       <span className="flex shrink-0 items-center gap-3">
         {multiplier > 1 && (
-          <span key={hud.combo} className="animate-tile-pop rounded-full bg-primary px-2.5 py-0.5 text-xs font-extrabold text-primary-foreground motion-reduce:animate-none">
+          <span
+            key={hud.combo}
+            className="animate-tile-pop rounded-full bg-primary px-2.5 py-0.5 text-xs font-extrabold text-primary-foreground motion-reduce:animate-none"
+          >
             コンボ ×{multiplier}
           </span>
         )}
@@ -82,7 +85,12 @@ export function BreakoutGame(props: GameProps) {
         )}
         {...pointerHandlers}
       >
-        <canvas ref={canvasRef} role="img" aria-label="ブロック崩しの盤面" className="block aspect-[4/5] w-full rounded-xl" />
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label="ブロック崩しの盤面"
+          className="block aspect-[4/5] w-full rounded-xl"
+        />
 
         <ActiveItems hud={hud} />
 

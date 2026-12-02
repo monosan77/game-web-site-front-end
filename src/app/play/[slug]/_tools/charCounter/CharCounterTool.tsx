@@ -65,7 +65,12 @@ export function CharCounterTool() {
 
       <section aria-live="polite" className="flex flex-col gap-4 rounded-2xl bg-primary/5 p-5">
         <div className="flex items-baseline justify-center gap-2">
-          <span className={cn("text-5xl font-extrabold tabular-nums", status && !status.ok && setting.mode === "max" && "text-rose-600")}>
+          <span
+            className={cn(
+              "text-5xl font-extrabold tabular-nums",
+              status && !status.ok && setting.mode === "max" && "text-rose-600",
+            )}
+          >
             {format(stats.total)}
           </span>
           <span className="text-base font-bold text-muted-foreground">
@@ -109,7 +114,18 @@ export function CharCounterTool() {
               </div>
             </div>
             {status && (
-              <span className={cn("tabular-nums", status.ok ? (setting.mode === "min" ? "text-emerald-600" : "text-foreground") : setting.mode === "max" ? "text-rose-600" : "text-foreground")}>
+              <span
+                className={cn(
+                  "tabular-nums",
+                  status.ok
+                    ? setting.mode === "min"
+                      ? "text-emerald-600"
+                      : "text-foreground"
+                    : setting.mode === "max"
+                      ? "text-rose-600"
+                      : "text-foreground",
+                )}
+              >
                 {status.message}
               </span>
             )}
@@ -119,7 +135,13 @@ export function CharCounterTool() {
               <div
                 className={cn(
                   "h-full rounded-full transition-[width] duration-150",
-                  setting.mode === "max" ? (status.ok ? "bg-primary" : "bg-rose-500") : status.ok ? "bg-emerald-500" : "bg-primary",
+                  setting.mode === "max"
+                    ? status.ok
+                      ? "bg-primary"
+                      : "bg-rose-500"
+                    : status.ok
+                      ? "bg-emerald-500"
+                      : "bg-primary",
                 )}
                 style={{ width: `${Math.min(100, status.ratio * 100)}%` }}
               />

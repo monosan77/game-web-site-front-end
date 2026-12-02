@@ -172,17 +172,14 @@ export function useSnakeGame(
 
   // 難易度はゲームを始める前だけ変えられる
   const canChangeDifficulty = phase === "ready";
-  const changeDifficulty = useCallback(
-    (next: Difficulty) => {
-      if (phaseRef.current !== "ready") {
-        return;
-      }
-      setDifficulty(next);
-      storeDifficulty(next);
-      gameRef.current = newGame(next);
-    },
-    [],
-  );
+  const changeDifficulty = useCallback((next: Difficulty) => {
+    if (phaseRef.current !== "ready") {
+      return;
+    }
+    setDifficulty(next);
+    storeDifficulty(next);
+    gameRef.current = newGame(next);
+  }, []);
 
   // 方向入力。進行方向・直前の入力と同じ方向や真後ろへの転換は受け付けない
   const handleDirection = useCallback(

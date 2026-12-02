@@ -49,11 +49,7 @@ export function ProfileCard({ profile }: { profile: Profile }) {
             <StatBox value={profile.favoriteGames.length} label="お気に入り" />
           </div>
 
-          <Button
-            variant="outline"
-            onClick={() => setEditing(true)}
-            className="h-12 w-full gap-1 bg-card font-normal"
-          >
+          <Button variant="outline" onClick={() => setEditing(true)} className="h-12 w-full gap-1 bg-card font-normal">
             <Pencil size={13} className="size-[13px]" />
             編集
           </Button>

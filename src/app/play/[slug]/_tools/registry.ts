@@ -18,9 +18,12 @@ const TOOLS: Record<string, ToolDefinition> = {
     sound: true,
   },
   "team-split": {
-    component: dynamic(() => import("@/app/play/[slug]/_tools/teamSplit/TeamSplitTool").then((mod) => mod.TeamSplitTool), {
-      ssr: false,
-    }),
+    component: dynamic(
+      () => import("@/app/play/[slug]/_tools/teamSplit/TeamSplitTool").then((mod) => mod.TeamSplitTool),
+      {
+        ssr: false,
+      },
+    ),
     sound: true,
   },
   warikan: {
@@ -29,9 +32,12 @@ const TOOLS: Record<string, ToolDefinition> = {
     }),
   },
   "char-counter": {
-    component: dynamic(() => import("@/app/play/[slug]/_tools/charCounter/CharCounterTool").then((mod) => mod.CharCounterTool), {
-      ssr: false,
-    }),
+    component: dynamic(
+      () => import("@/app/play/[slug]/_tools/charCounter/CharCounterTool").then((mod) => mod.CharCounterTool),
+      {
+        ssr: false,
+      },
+    ),
   },
   "date-calc": {
     component: dynamic(() => import("@/app/play/[slug]/_tools/dateCalc/DateCalcTool").then((mod) => mod.DateCalcTool), {

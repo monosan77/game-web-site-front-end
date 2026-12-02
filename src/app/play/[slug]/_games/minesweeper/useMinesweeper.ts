@@ -136,7 +136,9 @@ export function useMinesweeper({ onScoreChange, onGameOver, paused }: GameProps)
       changeBoard(next);
       if (opened.length > 0) {
         setRevealDelays(
-          Object.fromEntries(opened.map((o) => [o.index, Math.min(REVEAL_STAGGER_MAX_MS, o.depth * REVEAL_STAGGER_MS)])),
+          Object.fromEntries(
+            opened.map((o) => [o.index, Math.min(REVEAL_STAGGER_MAX_MS, o.depth * REVEAL_STAGGER_MS)]),
+          ),
         );
       }
       addScore(openScore(opened.length));

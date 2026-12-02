@@ -21,7 +21,14 @@ export function DrawPanel() {
         <section className="flex flex-col items-center gap-5 rounded-2xl border border-border bg-card p-5">
           <div className="flex flex-col items-center gap-2">
             <span className="text-sm font-bold text-muted-foreground">何人で分ける？</span>
-            <Stepper label="人数" value={settings.people} min={PEOPLE_RANGE.min} max={PEOPLE_RANGE.max} unit="人" onChange={draw.setPeople} />
+            <Stepper
+              label="人数"
+              value={settings.people}
+              min={PEOPLE_RANGE.min}
+              max={PEOPLE_RANGE.max}
+              unit="人"
+              onChange={draw.setPeople}
+            />
           </div>
           <div className="flex flex-col items-center gap-2">
             <span className="text-sm font-bold text-muted-foreground">いくつのチームに？</span>
@@ -53,9 +60,7 @@ export function DrawPanel() {
 
   if (phase === "done") {
     // チームごとの「何番目に引いた人か」
-    const members = Array.from({ length: teamCount }, (_, team) =>
-      deck.flatMap((t, i) => (t === team ? [i + 1] : [])),
-    );
+    const members = Array.from({ length: teamCount }, (_, team) => deck.flatMap((t, i) => (t === team ? [i + 1] : [])));
     return (
       <div className="flex flex-col gap-4">
         <h2 className="text-center text-lg font-extrabold">全員引き終わりました！</h2>
@@ -107,7 +112,10 @@ export function DrawPanel() {
         style={{ backgroundColor: revealed ? teamColor(currentTeam) : "#334155" }}
       >
         {revealed ? (
-          <span key={drawn} className="flex animate-result-pop flex-col items-center gap-2 text-slate-900 motion-reduce:animate-none">
+          <span
+            key={drawn}
+            className="flex animate-result-pop flex-col items-center gap-2 text-slate-900 motion-reduce:animate-none"
+          >
             <span className="text-base font-extrabold tracking-widest">あなたは</span>
             <span className="text-5xl font-extrabold sm:text-6xl">{teamName(currentTeam)}</span>
           </span>
@@ -120,7 +128,11 @@ export function DrawPanel() {
         )}
       </button>
       <p className="h-5 text-center text-sm font-bold text-muted-foreground">
-        {revealed ? (last ? "タップして結果を見る" : "確認したら、タップして隠してから次の人へ") : "ほかの人には見せないように"}
+        {revealed
+          ? last
+            ? "タップして結果を見る"
+            : "確認したら、タップして隠してから次の人へ"
+          : "ほかの人には見せないように"}
       </p>
       <Button variant="ghost" size="sm" onClick={draw.reset} className="self-center text-muted-foreground">
         やめて設定に戻る

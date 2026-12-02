@@ -8,10 +8,7 @@ type DetailCardProps = React.HTMLAttributes<HTMLElement> & {
 export function DetailCard({ as: Tag = "section", className, ...props }: DetailCardProps) {
   return (
     <Tag
-      className={cn(
-        "flex w-full flex-col gap-4 rounded-3xl border border-border bg-card p-6",
-        className,
-      )}
+      className={cn("flex w-full flex-col gap-4 rounded-3xl border border-border bg-card p-6", className)}
       {...props}
     />
   );

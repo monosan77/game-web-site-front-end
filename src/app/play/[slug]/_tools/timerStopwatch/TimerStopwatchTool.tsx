@@ -6,7 +6,12 @@ import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { useStoredState } from "@/app/play/[slug]/_tools/useStoredState";
 import { STORAGE_KEYS } from "@/app/play/[slug]/_tools/timerStopwatch/constants";
-import { formatStopwatch, formatTimer, stopwatchElapsed, timerRemaining } from "@/app/play/[slug]/_tools/timerStopwatch/logic";
+import {
+  formatStopwatch,
+  formatTimer,
+  stopwatchElapsed,
+  timerRemaining,
+} from "@/app/play/[slug]/_tools/timerStopwatch/logic";
 import { StopwatchPanel } from "@/app/play/[slug]/_tools/timerStopwatch/StopwatchPanel";
 import { TimerPanel } from "@/app/play/[slug]/_tools/timerStopwatch/TimerPanel";
 import { useStopwatch, useTimer } from "@/app/play/[slug]/_tools/timerStopwatch/useTimerStopwatch";
@@ -117,7 +122,10 @@ export function TimerStopwatchTool() {
 
       {/* ストップウォッチを見ている間にタイマーが終わったとき */}
       {finished && tab !== "timer" && (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-rose-500 px-4 py-3 text-white">
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-2xl bg-rose-500 px-4 py-3 text-white"
+        >
           <span className="flex items-center gap-2 font-bold">
             <BellRing size={18} className="animate-pulse motion-reduce:animate-none" />
             タイマーの時間です！

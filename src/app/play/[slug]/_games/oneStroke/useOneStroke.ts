@@ -2,7 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Direction, GameProps } from "@/app/play/[slug]/_games/types";
 import type { GridCell } from "@/app/play/[slug]/_games/useGridPointer";
 import { primeAudio } from "@/app/play/[slug]/_sound/audio";
-import { GAME_OVER_DELAY_MS, STAGE_CLEAR_DELAY_MS, WARNING_SECONDS } from "@/app/play/[slug]/_games/oneStroke/constants";
+import {
+  GAME_OVER_DELAY_MS,
+  STAGE_CLEAR_DELAY_MS,
+  WARNING_SECONDS,
+} from "@/app/play/[slug]/_games/oneStroke/constants";
 import {
   clearPoints,
   generatePuzzle,

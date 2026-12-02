@@ -1,19 +1,19 @@
-"use client"
+"use client";
 
-import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
-import { X } from "lucide-react"
-import { cn } from "cn"
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { X } from "lucide-react";
+import { cn } from "cn";
 
 function Dialog(props: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+  return <DialogPrimitive.Root data-slot="dialog" {...props} />;
 }
 
 function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
-  return <DialogPrimitive.Title data-slot="dialog-title" className={cn(className)} {...props} />
+  return <DialogPrimitive.Title data-slot="dialog-title" className={cn(className)} {...props} />;
 }
 
 function DialogDescription({ className, ...props }: DialogPrimitive.Description.Props) {
-  return <DialogPrimitive.Description data-slot="dialog-description" className={cn(className)} {...props} />
+  return <DialogPrimitive.Description data-slot="dialog-description" className={cn(className)} {...props} />;
 }
 
 // 背景のブラー付きオーバーレイ＋中央配置のパネル（design-document.md: モーダルは rounded-3xl / shadow-xl / backdrop-blur-xl）
@@ -34,7 +34,7 @@ function DialogContent({
           data-slot="dialog-content"
           className={cn(
             "relative w-full rounded-3xl bg-background shadow-xl outline-none transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
-            className
+            className,
           )}
           {...props}
         >
@@ -50,7 +50,7 @@ function DialogContent({
         </DialogPrimitive.Popup>
       </DialogPrimitive.Viewport>
     </DialogPrimitive.Portal>
-  )
+  );
 }
 
-export { Dialog, DialogContent, DialogTitle, DialogDescription }
+export { Dialog, DialogContent, DialogTitle, DialogDescription };

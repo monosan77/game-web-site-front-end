@@ -37,10 +37,13 @@ export function useTimer() {
   // 開き直したときにもう時刻を過ぎていたら、すぐ終了にする
   useEffect(() => {
     if (timer.status !== "running" || timer.endAt === null) return;
-    const id = window.setTimeout(() => {
-      setTimer((current) => (current.status === "running" ? finishTimer(current) : current));
-      navigator.vibrate?.([200, 100, 200]);
-    }, Math.max(0, timer.endAt - Date.now()));
+    const id = window.setTimeout(
+      () => {
+        setTimer((current) => (current.status === "running" ? finishTimer(current) : current));
+        navigator.vibrate?.([200, 100, 200]);
+      },
+      Math.max(0, timer.endAt - Date.now()),
+    );
     return () => window.clearTimeout(id);
   }, [timer.status, timer.endAt, setTimer]);
 

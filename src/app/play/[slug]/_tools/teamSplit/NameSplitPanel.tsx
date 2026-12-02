@@ -119,7 +119,9 @@ export function NameSplitPanel() {
           />
         )}
         <p className="text-center text-xs font-bold text-muted-foreground tabular-nums">
-          {canSplit ? `→ ${count}チーム（${sizes.map((s) => `${s}人`).join("・")}）` : `メンバーを${MIN_MEMBERS}人以上入れてください`}
+          {canSplit
+            ? `→ ${count}チーム（${sizes.map((s) => `${s}人`).join("・")}）`
+            : `メンバーを${MIN_MEMBERS}人以上入れてください`}
         </p>
         <label className="flex items-center gap-2 text-sm font-bold text-foreground">
           <input
@@ -132,7 +134,12 @@ export function NameSplitPanel() {
         </label>
       </section>
 
-      <Button size="lg" onClick={team.split} disabled={!canSplit || dealing} className="h-14 w-full text-lg font-extrabold">
+      <Button
+        size="lg"
+        onClick={team.split}
+        disabled={!canSplit || dealing}
+        className="h-14 w-full text-lg font-extrabold"
+      >
         <Shuffle className="size-5" />
         {teams ? "分け直す" : "チームに分ける"}
       </Button>

@@ -6,7 +6,13 @@ import {
   GAME_OVER_DELAY_MS,
   MAX_FRAME_DELTA,
 } from "@/app/play/[slug]/_games/endlessJump/constants";
-import { addEffects, createEffects, drawFrame, updateEffects, type Effects } from "@/app/play/[slug]/_games/endlessJump/draw";
+import {
+  addEffects,
+  createEffects,
+  drawFrame,
+  updateEffects,
+  type Effects,
+} from "@/app/play/[slug]/_games/endlessJump/draw";
 import {
   areaOf,
   createInitialState,
@@ -52,7 +58,10 @@ function useCanvasWidth(canvasRef: RefObject<HTMLCanvasElement | null>) {
   return widthRef;
 }
 
-export function useEndlessJump(canvasRef: RefObject<HTMLCanvasElement | null>, { onScoreChange, onGameOver, paused }: GameProps) {
+export function useEndlessJump(
+  canvasRef: RefObject<HTMLCanvasElement | null>,
+  { onScoreChange, onGameOver, paused }: GameProps,
+) {
   const gameRef = useRef<RunnerState | null>(null);
   if (gameRef.current === null) {
     gameRef.current = createInitialState();

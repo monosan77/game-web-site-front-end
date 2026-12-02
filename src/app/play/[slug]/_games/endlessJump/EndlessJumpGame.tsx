@@ -37,7 +37,12 @@ export function EndlessJumpGame(props: GameProps) {
         className="relative w-full touch-none overflow-hidden rounded-2xl bg-slate-300 p-1.5 select-none [-webkit-touch-callout:none] sm:p-2"
         {...pointerHandlers}
       >
-        <canvas ref={canvasRef} role="img" aria-label="エンドレスジャンプの画面" className="block aspect-[3/2] w-full rounded-xl" />
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label="エンドレスジャンプの画面"
+          className="block aspect-[3/2] w-full rounded-xl"
+        />
 
         {/* エリア到達の演出。表示して消える */}
         {hud.area > 0 && (
@@ -46,7 +51,9 @@ export function EndlessJumpGame(props: GameProps) {
             aria-live="polite"
             className="pointer-events-none absolute inset-0 flex animate-stage-banner flex-col items-center justify-center motion-reduce:hidden"
           >
-            <span className="text-lg font-extrabold tracking-[0.3em] text-primary drop-shadow">AREA {hud.area + 1}</span>
+            <span className="text-lg font-extrabold tracking-[0.3em] text-primary drop-shadow">
+              AREA {hud.area + 1}
+            </span>
             <span className="text-4xl font-extrabold text-foreground drop-shadow-[0_2px_6px_rgba(255,255,255,0.9)]">
               {areaName(hud.area)}
             </span>
