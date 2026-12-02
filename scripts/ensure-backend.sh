@@ -18,11 +18,12 @@ fi
 echo "back-end を起動します（初回は Gradle のビルドで数分かかります）"
 make -C "$BACKEND_DIR" up
 
-# 最大 5 分待つ
+# 最大 BACKEND_WAIT_SECONDS 秒（既定 5 分）待つ
+WAIT_SECONDS="${BACKEND_WAIT_SECONDS:-300}"
 i=0
 until curl -sf "$HEALTH_URL" > /dev/null; do
-  i=$((i + 1))
-  if [ "$i" -ge 150 ]; then
+  i=$((i + 2))
+  if [ "$i" -ge "$WAIT_SECONDS" ]; then
     echo "back-end が起動しませんでした（make -C ../back-end logs で確認してください）" >&2
     exit 1
   fi

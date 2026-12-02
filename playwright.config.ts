@@ -8,7 +8,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  reporter: process.env.CI ? "github" : "list",
+  // CI では失敗したときに見られるよう HTML レポートも出す（check.yml でアップロードする）
+  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: "http://localhost:3000",
     trace: "on-first-retry",
@@ -25,7 +26,8 @@ export default defineConfig({
       gracefulShutdown: { signal: "SIGINT", timeout: 30_000 },
     },
     {
-      command: "npm run dev",
+      // CI では本番に近い状態で確かめるため、ビルド済みのもの（npm run build）を動かす
+      command: process.env.CI ? "sh scripts/start-standalone.sh" : "npm run dev",
       url: "http://localhost:3000",
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
