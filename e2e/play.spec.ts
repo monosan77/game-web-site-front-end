@@ -4,7 +4,16 @@ test("ゲームの詳細画面にランキングがあり、プレイ開始で�
   await page.goto("/contents/2048");
 
   await expect(page.getByRole("heading", { level: 1, name: "2048" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "ランキング TOP 100" })).toBeVisible();
+  // ランキングは、読み込みが終わってから、スコアがあれば一覧（見出し「ランキング TOP 100」）、なければ「まだスコアがありません」を出す。
+  // DB にスコアがあるかどうかに左右されないよう、どちらかが出ていることを確かめる
+  await expect(page.getByLabel("ランキングを読み込み中")).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("heading", { name: "ランキング TOP 100" })
+      // 「まだスコアがありません」はランキングと上位3位のカードの2か所に出る
+      .or(page.getByText("まだスコアがありません"))
+      .first(),
+  ).toBeVisible();
 
   // プレイ画面を開くと、プレイ回数を数える API が呼ばれる
   const recordPlay = page.waitForResponse(
