@@ -16,7 +16,7 @@
 - **フォーマットで落ちた**: `npm run format` で整形してコミットし直す
 - **ビルドで落ちた（ECONNREFUSED 127.0.0.1:8080）**: back-end が起動していない。`make -C ../back-end logs` で原因を見る
 - **一時的にチェックを飛ばして push したい**: `git push --no-verify`（CI では同じチェックが動く）
-- **手で実行したい**: `npx lefthook run pre-push`
+- **手で実行したい**: `npx lefthook run pre-push --force`（`--force` がないと、push するコミットがないときに「no matching push files」ですべて飛ばされる）
 
 ## 補足
 
