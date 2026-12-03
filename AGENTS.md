@@ -1,7 +1,11 @@
 <!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->
 
 ## 回答言語
@@ -44,3 +48,11 @@ front-end実装内部のドキュメントは以下を参照する。
 - **パスエイリアス**: importは相対パスではなく `@/*`（`src/*` を指す）を使う。
 - **アイコン**: Figmaのアイコンは Lucide で描かれているため、SVGファイルを書き出さず `lucide-react` のコンポーネントを使う。サイズは `size`、色は `text-*`（塗りは `fill-*` / `fill="currentColor"`）、線幅がデザインと異なる場合は `strokeWidth` と `absoluteStrokeWidth` で指定する。現行の Lucide に同じ形がない場合のみ `src/components/icons/` に `createLucideIcon` で定義する（例: `SparklesPlus`）。`Button` / `buttonVariants` 内のアイコンは子の svg が `size-4` に固定されるため、`className="size-[18px]"` のように `size-` クラスで上書きする。
 - 新しいNext.js APIを使う場合は先頭の「This is NOT the Next.js you know」の注意に従い、`node_modules/next/dist/docs/` を確認してから実装する。
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
