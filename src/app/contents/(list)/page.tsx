@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
-import { Breadcrumb } from "@/components/common/Breadcrumb";
+import { Suspense } from "react";
 import { ContentCard } from "@/components/common/ContentCard";
-import { Text } from "@/components/ui/Text";
 import { getCategories } from "@/services/categories";
 import { getContents } from "@/services/contents";
-import { ActiveCategory } from "@/app/contents/(list)/_components/ActiveCategory";
 import { ContentListEmpty } from "@/app/contents/(list)/_components/ContentListEmpty";
-import { ContentSearchForm } from "@/app/contents/(list)/_components/ContentSearchForm";
+import { ListHeader } from "@/app/contents/(list)/_components/ListHeader";
+import { ListNavigationProvider, PendingSwap } from "@/app/contents/(list)/_components/ListNavigation";
+import { ContentGridSkeleton, ListSummarySkeleton } from "@/app/contents/(list)/_components/ListSkeletons";
 import { Pagination } from "@/app/contents/(list)/_components/Pagination";
-import { SortTabs } from "@/app/contents/(list)/_components/SortTabs";
-import { TypeTabs } from "@/app/contents/(list)/_components/TypeTabs";
 import { LIST_PAGE_SIZE, LIST_TEXT } from "@/app/contents/(list)/_constants/list";
-import { parseListParams, type SearchParams } from "@/app/contents/(list)/_utils/listParams";
+import {
+  buildListHref,
+  parseListParams,
+  type ListParams,
+  type SearchParams,
+} from "@/app/contents/(list)/_utils/listParams";
 
 type PageProps = {
   searchParams: Promise<SearchParams>;
@@ -22,52 +25,32 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   return { title: `${LIST_TEXT[params.type ?? "ALL"].title} | PlayHub` };
 }
 
-// コンテンツ一覧（ゲーム/ツール共通）。種類・検索語・並び順・カテゴリ・ページは URL のクエリで管理する
-export default async function ContentListPage({ searchParams }: PageProps) {
-  const params = parseListParams(await searchParams);
+// 件数の行と一覧で同じものを呼ぶ（同じ描画の中の同じ fetch は Next.js が1回にまとめる）
+function fetchList(params: ListParams) {
+  return getContents({
+    type: params.type,
+    keyword: params.keyword,
+    category: params.category,
+    sort: params.sort,
+    page: params.page,
+    size: LIST_PAGE_SIZE,
+  });
+}
+
+async function ListSummary({ params }: { params: ListParams }) {
+  const { pagination } = await fetchList(params);
   const text = LIST_TEXT[params.type ?? "ALL"];
+  return params.keyword
+    ? `「${params.keyword}」の検索結果：${pagination.totalCount} 件`
+    : `${pagination.totalCount} 件の${text.noun}`;
+}
 
-  const [result, categories] = await Promise.all([
-    getContents({
-      type: params.type,
-      keyword: params.keyword,
-      category: params.category,
-      sort: params.sort,
-      page: params.page,
-      size: LIST_PAGE_SIZE,
-    }),
-    params.category ? getCategories() : Promise.resolve([]),
-  ]);
-
-  const { contents, pagination } = result;
-  const categoryName = params.category
-    ? (categories.find((c) => c.slug === params.category)?.name ?? params.category)
-    : undefined;
+async function ContentGrid({ params }: { params: ListParams }) {
+  const { contents, pagination } = await fetchList(params);
   const outOfRange = contents.length === 0 && pagination.totalCount > 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 pb-[90px] pt-6 sm:px-6 sm:pt-8">
-      <Breadcrumb items={[{ label: text.title }]} />
-
-      <div className="flex flex-col gap-2">
-        <Text variant="title" as="h1" className="leading-9 tracking-[-0.75px]">
-          {text.title}
-        </Text>
-        <Text as="p" tone="muted" className="text-base">
-          {params.keyword
-            ? `「${params.keyword}」の検索結果：${pagination.totalCount} 件`
-            : `${pagination.totalCount} 件の${text.noun}`}
-        </Text>
-      </div>
-
-      <TypeTabs params={params} />
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-        <ContentSearchForm params={params} />
-        <SortTabs params={params} />
-        {categoryName && <ActiveCategory params={params} categoryName={categoryName} />}
-      </div>
-
+    <>
       {contents.length > 0 ? (
         <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-5 lg:grid-cols-5">
           {contents.map((content) => (
@@ -79,6 +62,40 @@ export default async function ContentListPage({ searchParams }: PageProps) {
       )}
 
       <Pagination params={params} totalPages={pagination.totalPages} />
-    </div>
+    </>
+  );
+}
+
+// コンテンツ一覧（ゲーム/ツール共通）。種類・検索語・並び順・カテゴリ・ページは URL のクエリで管理する。
+// 一覧の中の移動は ListNavigation で行い、押した瞬間に見出し・タブを切り替えて、件数と一覧をスケルトンにする（PendingSwap）。
+// 初めて開いたときは、見出しを先に表示し、件数と一覧は取得できたところから表示する（Suspense）
+export default async function ContentListPage({ searchParams }: PageProps) {
+  const params = parseListParams(await searchParams);
+  const key = buildListHref(params);
+  const categoryName = params.category
+    ? (await getCategories()).find((c) => c.slug === params.category)?.name
+    : undefined;
+
+  return (
+    <ListNavigationProvider>
+      <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 pb-[90px] pt-6 sm:px-6 sm:pt-8">
+        <ListHeader
+          categoryName={categoryName}
+          summary={
+            <PendingSwap fallback={<ListSummarySkeleton />}>
+              <Suspense key={key} fallback={<ListSummarySkeleton />}>
+                <ListSummary params={params} />
+              </Suspense>
+            </PendingSwap>
+          }
+        />
+
+        <PendingSwap fallback={<ContentGridSkeleton />}>
+          <Suspense key={key} fallback={<ContentGridSkeleton />}>
+            <ContentGrid params={params} />
+          </Suspense>
+        </PendingSwap>
+      </div>
+    </ListNavigationProvider>
   );
 }

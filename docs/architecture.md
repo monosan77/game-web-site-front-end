@@ -188,10 +188,15 @@ app/contents/[slug]
 - `app` 直下には `layout.tsx` / `globals.css` / `not-found.tsx` などルーティング基盤のみを置き、画面専用の `_components` 等は置かない
 - これにより「`app/_components` = 全体共通？」という誤読を防ぎ、共通部品は `src/components` に一本化する
 
-### URLクエリで状態を切り替える画面に `loading.tsx` を置かない
-- コンテンツ一覧（`/contents`）のように、同じ画面のまま `router.replace` / `router.push` でクエリだけを変える画面には `loading.tsx` を置かない
-- 置いた状態では、サーバー起動直後の最初のクエリ変更（検索欄の × ボタンでの検索解除など）で、レスポンスは返るのに画面が切り替わらない現象を確認したため（Next.js 16.2.10）
-- 一覧のサーバー応答は十分速いため、読み込み中表示がなくても切り替え前の画面がそのまま表示されるだけで支障はない
+### URLクエリで状態を切り替える画面の読み込み中表示（コンテンツ一覧）
+- コンテンツ一覧（`/contents`）は、種類・並び順・ページ・検索語・カテゴリを URL のクエリで持つ。クエリだけが変わる移動では、Next.js は新しい画面ができるまで前の画面を表示し続け、`loading.tsx` も使われない。そのままでは押しても固まったように見える
+- そこで一覧の中の移動はすべて `(list)/_components/ListNavigation.tsx` を通す（リンクは `ListLink`、検索は `navigate`）。transition の中で移動し、`useOptimistic` で「移動先のクエリ」と「取得中」を押した瞬間に反映する
+  - 見出し・タブ・検索・並び順（`ListHeader`）は URL だけで決まるため、取得中も移動先の状態で表示する
+  - 件数と一覧は `PendingSwap` で取得中はスケルトン（`ListSkeletons.tsx`）にする
+- 初めて開いたときは、見出しを先に出し、件数と一覧は `Suspense` で取得できたところから表示する。ほかの画面から一覧へ移るときは `loading.tsx` でスケルトンを出す
+- `useSearchParams` を使う部品はビルド時の HTML（URL が分からない）用に `Suspense` で囲む必要がある（`loading.tsx` の `ListHeaderSkeleton`）
+- 以前は `loading.tsx` を置くと、サーバー起動直後の最初のクエリ変更（検索欄の × での検索解除など）で画面が切り替わらない現象があった（Next.js 16.2.10）。Next.js 16.5.0 と今の作りでは、開発サーバー・本番ビルドとも起きないことを確認した（2026-12-03）
+- E2E（`e2e/contents.spec.ts`）で、一覧の取得を止めて取得中の表示を確かめている
 
 ### プレイ画面とゲーム本体
 - プレイ画面（`/play/[slug]`）はヘッダー・フッターを出さない全画面とする。Provider・ログインモーダルは共通で使うためレイアウトは分けず、ルートレイアウトの `components/layout/HideOnFullscreen` が `constants/routes.ts` の `FULLSCREEN_PATH_PREFIXES` に一致するパスでヘッダー・フッターを出さない

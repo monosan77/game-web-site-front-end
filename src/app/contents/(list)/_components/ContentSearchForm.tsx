@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { LoaderCircle, Search, X } from "lucide-react";
 import { SEARCH_ACTION, SEARCH_QUERY_NAME } from "@/constants/routes";
 import { DEFAULT_SORT, SEARCH_DEBOUNCE_MS } from "@/app/contents/(list)/_constants/list";
 import type { ListParams } from "@/app/contents/(list)/_utils/listParams";
+import { useListNavigation } from "@/app/contents/(list)/_components/ListNavigation";
 
 // キーワード検索
 // - 入力が止まって SEARCH_DEBOUNCE_MS 経過したら自動で検索する（履歴は増やさない）
@@ -13,7 +13,7 @@ import type { ListParams } from "@/app/contents/(list)/_utils/listParams";
 // - 入力を空にしたら（× ボタン含む）すぐに検索を解除する
 // - 日本語の変換中は検索せず、確定してから検索する
 export function ContentSearchForm({ params }: { params: ListParams }) {
-  const router = useRouter();
+  const { navigate } = useListNavigation();
   const [value, setValue] = useState(params.keyword ?? "");
   // 検索を開始した検索語（URL に反映されるまでスピナーを表示する）
   const [pendingKeyword, setPendingKeyword] = useState<string | null>(null);
@@ -64,7 +64,7 @@ export function ContentSearchForm({ params }: { params: ListParams }) {
     }
     url.searchParams.delete("page");
     setPendingKeyword(keyword);
-    router[mode](`${url.pathname}${url.search}`, { scroll: false });
+    navigate(`${url.pathname}${url.search}`, { replace: mode === "replace", scroll: false });
   }
 
   function scheduleSearch(input: string) {
