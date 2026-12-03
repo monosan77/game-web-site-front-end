@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buildListHref, type ListParams } from "@/app/contents/(list)/_utils/listParams";
 import { getPageItems } from "@/app/contents/(list)/_utils/pagination";
+import { ListLink } from "@/app/contents/(list)/_components/ListNavigation";
 
 const circle =
   "flex size-9 items-center justify-center rounded-full border border-border bg-card text-sm font-medium text-muted-foreground";
@@ -24,13 +24,13 @@ export function Pagination({ params, totalPages }: PaginationProps) {
   return (
     <nav aria-label="ページ送り" className="flex items-center justify-center gap-1.5">
       {hasPrev ? (
-        <Link
+        <ListLink
           href={buildListHref(params, { page: current - 1 })}
           aria-label="前のページ"
           className={cn(circle, "transition-colors hover:bg-muted")}
         >
           <ChevronLeft size={16} strokeWidth={4 / 3} absoluteStrokeWidth />
-        </Link>
+        </ListLink>
       ) : (
         <span aria-hidden className={cn(circle, "text-muted-foreground/30")}>
           <ChevronLeft size={16} strokeWidth={4 / 3} absoluteStrokeWidth />
@@ -54,25 +54,25 @@ export function Pagination({ params, totalPages }: PaginationProps) {
             {item}
           </span>
         ) : (
-          <Link
+          <ListLink
             key={item}
             href={buildListHref(params, { page: item })}
             aria-label={`${item}ページ目`}
             className={cn(circle, "transition-colors hover:bg-muted hover:text-foreground")}
           >
             {item}
-          </Link>
+          </ListLink>
         ),
       )}
 
       {hasNext ? (
-        <Link
+        <ListLink
           href={buildListHref(params, { page: current + 1 })}
           aria-label="次のページ"
           className={cn(circle, "transition-colors hover:bg-muted")}
         >
           <ChevronRight size={16} strokeWidth={4 / 3} absoluteStrokeWidth />
-        </Link>
+        </ListLink>
       ) : (
         <span aria-hidden className={cn(circle, "text-muted-foreground/30")}>
           <ChevronRight size={16} strokeWidth={4 / 3} absoluteStrokeWidth />

@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { TYPE_TABS } from "@/app/contents/(list)/_constants/list";
 import { buildListHref, type ListParams } from "@/app/contents/(list)/_utils/listParams";
+import { ListLink } from "@/app/contents/(list)/_components/ListNavigation";
 
 // 種類の切り替え（すべて／ゲーム／ツール）。切り替えたら1ページ目に戻す
 export function TypeTabs({ params }: { params: ListParams }) {
@@ -10,7 +10,7 @@ export function TypeTabs({ params }: { params: ListParams }) {
       {TYPE_TABS.map(({ type, label, icon: Icon }) => {
         const active = params.type === type;
         return (
-          <Link
+          <ListLink
             key={label}
             href={buildListHref(params, { type, page: 1 })}
             aria-current={active ? "page" : undefined}
@@ -21,7 +21,7 @@ export function TypeTabs({ params }: { params: ListParams }) {
           >
             <Icon size={15} strokeWidth={active ? 7 / 6 : 1.25} absoluteStrokeWidth />
             {label}
-          </Link>
+          </ListLink>
         );
       })}
     </nav>

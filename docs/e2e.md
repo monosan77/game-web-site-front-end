@@ -21,7 +21,7 @@ npx playwright test e2e/play.spec.ts   # ファイルを指定して実行
 | ファイル | 内容 |
 |---|---|
 | `e2e/home.spec.ts` | ホームの表示、カード・「もっと見る」からの移動 |
-| `e2e/contents.spec.ts` | 一覧のキーワード検索 |
+| `e2e/contents.spec.ts` | 一覧のキーワード検索、切り替えたときに取得中はすぐスケルトンが出ること（一覧の取得を止めて確かめる） |
 | `e2e/play.spec.ts` | 詳細画面 → プレイ画面、ツールを開く、404 |
 | `e2e/all-contents.spec.ts` | back-end に登録された**すべての**ゲーム・ツールについて、プレイ画面が開けること・本体（registry）があること・操作してもエラー（例外・console.error・失敗したリクエスト）が出ないこと |
 
