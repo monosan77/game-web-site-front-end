@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ApiError } from "@/lib/api-client";
-import { getContent } from "@/services/contents";
+import { getAllContents, getContent } from "@/services/contents";
 import type { ContentDetail } from "@/types/content";
 import { ROUTES } from "@/constants/routes";
 import { pageMetadata } from "@/lib/seo";
@@ -12,9 +12,11 @@ type PageProps = {
   params: Promise<{ slug: string }>;
 };
 
-// ビルド時には生成せず、初回アクセス時に生成して ISR でキャッシュする
+// 登録されているすべてのゲーム・ツールのページをビルド時に作っておき、最初に開いた人も待たないようにする（ISR で1時間ごとに作り直す）。
+// ビルドのあとに登録されたものは、初めて開かれたときに作る
 export async function generateStaticParams() {
-  return [];
+  const contents = await getAllContents();
+  return contents.map((content) => ({ slug: content.slug }));
 }
 
 // 存在しない slug は 404 にする

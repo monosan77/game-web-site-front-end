@@ -1,30 +1,15 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/constants/site";
 import { ROUTES } from "@/constants/routes";
-import { getContents } from "@/services/contents";
-import type { ContentSummary } from "@/types/content";
-
-// 一覧の取得は 100 件ずつ
-const PAGE_SIZE = 100;
+import { getAllContents } from "@/services/contents";
 
 // ISR で1時間ごとに作り直す（ゲーム・ツールを追加したら、遅くとも1時間で載る）
 export const revalidate = 3600;
 
-async function fetchAllContents(): Promise<ContentSummary[]> {
-  const contents: ContentSummary[] = [];
-  for (let page = 1; ; page++) {
-    const result = await getContents({ page, size: PAGE_SIZE });
-    contents.push(...result.contents);
-    if (page >= result.pagination.totalPages) {
-      return contents;
-    }
-  }
-}
-
 // 検索エンジンに伝えるページの一覧。検索から来てもらうページ（ホーム・一覧・詳細）だけを載せ、
 // プレイ画面（詳細から入る）・ログインした人だけのページ・検索結果は載せない
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const contents = await fetchAllContents();
+  const contents = await getAllContents();
   const url = (path: string) => `${SITE_URL}${path}`;
 
   return [
