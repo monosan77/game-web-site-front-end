@@ -29,3 +29,19 @@ test("「もっと見る」からゲーム一覧へ移動できる", async ({ pa
   await expect(page).toHaveURL(/\/contents\?type=GAME$/);
   await expect(page.getByRole("heading", { level: 1, name: "ゲーム一覧" })).toBeVisible();
 });
+
+test("フッターのリンクがすべて開け、「ログイン / 新規登録」でログイン画面が開く", async ({ page, request }) => {
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo");
+
+  const hrefs = await footer.getByRole("link").evaluateAll((links) => links.map((a) => a.getAttribute("href") ?? ""));
+  expect(hrefs.length).toBeGreaterThan(0);
+  for (const href of hrefs) {
+    const res = await request.get(href);
+    expect(res.status(), href).toBe(200);
+  }
+
+  await footer.getByRole("button", { name: "ログイン / 新規登録" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("link", { name: "利用規約" })).toHaveAttribute("href", "/terms");
+});

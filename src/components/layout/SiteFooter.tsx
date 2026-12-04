@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { FooterLoginButton } from "@/components/layout/FooterLoginButton";
 import { Logo } from "@/components/layout/Logo";
 import { Text } from "@/components/ui/Text";
 import { ROUTES } from "@/constants/routes";
+
+const LINK_CLASS = "text-sm text-muted-foreground hover:text-foreground";
 
 const FOOTER_COLUMNS = [
   {
@@ -14,17 +17,16 @@ const FOOTER_COLUMNS = [
   },
   {
     heading: "アカウント",
-    links: [
-      { href: ROUTES.profile, label: "プロフィール" },
-      { href: "/login", label: "ログイン / 新規登録" },
-    ],
+    links: [{ href: ROUTES.profile, label: "プロフィール" }],
+    // ログインはモーダルのため、リンクではなくボタンで開く
+    extra: <FooterLoginButton className={LINK_CLASS} />,
   },
   {
     heading: "サポート",
     links: [
-      { href: "/contact", label: "お問い合わせ" },
-      { href: "/privacy", label: "プライバシーポリシー" },
-      { href: "/terms", label: "利用規約" },
+      { href: ROUTES.contact, label: "お問い合わせ" },
+      { href: ROUTES.privacy, label: "プライバシーポリシー" },
+      { href: ROUTES.terms, label: "利用規約" },
     ],
   },
 ];
@@ -50,11 +52,12 @@ export function SiteFooter() {
               <ul className="flex flex-col gap-2.5 pt-4">
                 {column.links.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className="text-sm text-muted-foreground hover:text-foreground">
+                    <Link href={link.href} className={LINK_CLASS}>
                       {link.label}
                     </Link>
                   </li>
                 ))}
+                {"extra" in column && <li>{column.extra}</li>}
               </ul>
             </div>
           ))}
@@ -62,7 +65,7 @@ export function SiteFooter() {
 
         <div className="mt-10 flex flex-col items-center gap-2 border-t border-border pt-6 sm:flex-row sm:justify-between">
           <Text as="p" variant="label" tone="muted" className="font-normal">
-            © 2024 PlayHub. All rights reserved.
+            © 2026 PlayHub. All rights reserved.
           </Text>
           <Text as="p" variant="label" tone="muted" className="font-normal">
             随時コンテンツ更新中 🎮
