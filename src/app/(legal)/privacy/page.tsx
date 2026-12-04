@@ -64,7 +64,8 @@ export default function PrivacyPage() {
         <p>
           本サービスは、利用状況を把握するために Google LLC の「Google アナリティクス」を使います。Google
           アナリティクスは Cookie などを使い、閲覧したページ、利用した端末・ブラウザの情報、おおよその地域などを Google
-          に送ります。送られた情報は Google のプライバシーポリシーに従って管理されます。
+          に送ります。送られた情報は Google のプライバシーポリシーに従って管理されます。Google LLC
+          は米国の事業者で、送られた情報は米国などのサーバーで処理されることがあります。
         </p>
         <LegalList
           items={[

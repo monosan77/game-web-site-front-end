@@ -17,7 +17,7 @@ export const SITE_INDEXABLE = false;
 export const CONTACT_FORM_URL = "https://forms.gle/Uo9GxTXQP9ZA3wTb6";
 
 // 規約・ポリシーの制定日・改定日（内容を変えたら更新する）
-export const LEGAL_UPDATED_AT = "2026年12月4日";
+export const LEGAL_UPDATED_AT = "2026年12月5日";
 
 // 共有用の画像の既定（src/app/opengraph-image.tsx で作る）
 export const DEFAULT_OG_IMAGE = "/opengraph-image";
