@@ -3,8 +3,10 @@ import { Breadcrumb } from "@/components/common/Breadcrumb";
 import { FavoritesView } from "@/app/favorites/_components/FavoritesView";
 import { parsePage, type SearchParams } from "@/app/favorites/_utils/favoritesParams";
 
+// ログインした人だけのページのため、検索結果に載せない
 export const metadata: Metadata = {
-  title: "お気に入り | PlayHub",
+  title: "お気に入り",
+  robots: { index: false, follow: false },
 };
 
 type PageProps = {

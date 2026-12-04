@@ -8,7 +8,8 @@ import { ListHeader } from "@/app/contents/(list)/_components/ListHeader";
 import { ListNavigationProvider, PendingSwap } from "@/app/contents/(list)/_components/ListNavigation";
 import { ContentGridSkeleton, ListSummarySkeleton } from "@/app/contents/(list)/_components/ListSkeletons";
 import { Pagination } from "@/app/contents/(list)/_components/Pagination";
-import { LIST_PAGE_SIZE, LIST_TEXT } from "@/app/contents/(list)/_constants/list";
+import { pageMetadata } from "@/lib/seo";
+import { DEFAULT_SORT, LIST_DESCRIPTION, LIST_PAGE_SIZE, LIST_TEXT } from "@/app/contents/(list)/_constants/list";
 import {
   buildListHref,
   parseListParams,
@@ -22,7 +23,15 @@ type PageProps = {
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const params = parseListParams(await searchParams);
-  return { title: `${LIST_TEXT[params.type ?? "ALL"].title} | PlayHub` };
+  const text = LIST_TEXT[params.type ?? "ALL"];
+  return pageMetadata({
+    title: params.page > 1 ? `${text.title}（${params.page}ページ目）` : text.title,
+    description: LIST_DESCRIPTION[params.type ?? "ALL"],
+    // 並び順・カテゴリの違いは同じ一覧として扱い、種類とページだけの URL を正規 URL にする
+    path: buildListHref({ type: params.type, sort: DEFAULT_SORT, page: params.page }),
+    // キーワード検索の結果は、検索語ごとに中身の薄いページができるため載せない
+    noindex: Boolean(params.keyword),
+  });
 }
 
 // 件数の行と一覧で同じものを呼ぶ（同じ描画の中の同じ fetch は Next.js が1回にまとめる）

@@ -15,6 +15,9 @@ import { RankingTop3Card } from "@/app/contents/[slug]/_components/RankingTop3Ca
 import { RelatedContents } from "@/app/contents/[slug]/_components/RelatedContents";
 import { TagsCard } from "@/app/contents/[slug]/_components/TagsCard";
 import { RELATED_CONTENTS_SIZE } from "@/app/contents/[slug]/_constants/detail";
+import { breadcrumbJsonLd, contentJsonLd } from "@/app/contents/[slug]/_utils/structuredData";
+import { JsonLd } from "@/components/common/JsonLd";
+import { pageMetadata } from "@/lib/seo";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -40,11 +43,21 @@ async function getContentOrNotFound(slug: string): Promise<ContentDetail> {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const content = await getContentOrNotFound(slug);
-  return {
-    title: `${content.title} | PlayHub`,
-    description: content.description ?? undefined,
-  };
+  return pageMetadata({
+    // 検索されやすい言葉（無料・ブラウザ）をタイトルに入れる
+    title: `${content.title}${DETAIL_TITLE_SUFFIX[content.type]}`,
+    description:
+      content.description ??
+      `${content.title}は、登録なし・無料でブラウザから${content.type === "GAME" ? "遊べるゲーム" : "使えるツール"}です。`,
+    path: ROUTES.detail(content.slug),
+    image: content.thumbnailUrl ?? undefined,
+  });
 }
+
+const DETAIL_TITLE_SUFFIX: Record<ContentDetail["type"], string> = {
+  GAME: "｜無料で遊べるブラウザゲーム",
+  TOOL: "｜無料で使えるオンラインツール",
+};
 
 // コンテンツ詳細（ゲーム/ツール共通）。ランキングはゲームのみ表示する
 export default async function ContentDetailPage({ params }: PageProps) {
@@ -65,6 +78,8 @@ export default async function ContentDetailPage({ params }: PageProps) {
 
   return (
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 pb-[90px] pt-6 sm:px-6 sm:pt-8">
+      <JsonLd data={contentJsonLd(content)} />
+      <JsonLd data={breadcrumbJsonLd(content)} />
       <DetailBreadcrumb type={content.type} title={content.title} />
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_384px] lg:gap-10">

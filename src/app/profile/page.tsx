@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { Breadcrumb } from "@/components/common/Breadcrumb";
 import { ProfileView } from "@/app/profile/_components/ProfileView";
 
+// ログインした人だけのページのため、検索結果に載せない
 export const metadata: Metadata = {
-  title: "プロフィール | PlayHub",
+  title: "プロフィール",
+  robots: { index: false, follow: false },
 };
 
 // ログインユーザー個人のデータのみを表示するため、中身はすべてクライアントで取得する（docs/architecture.md 7章）

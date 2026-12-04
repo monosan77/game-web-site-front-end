@@ -1,0 +1,44 @@
+import { expect, test, type Page } from "@playwright/test";
+import { SITE_URL } from "../src/constants/site";
+
+// 検索エンジン向けの情報（正規 URL・共有用の情報・構造化データ・サイトマップ）が壊れていないことを確かめる
+
+async function jsonLdTypes(page: Page): Promise<string[]> {
+  const scripts = await page.locator('script[type="application/ld+json"]').allTextContents();
+  return scripts.map((text) => JSON.parse(text)["@type"]);
+}
+
+test("詳細画面に、正規 URL・共有用の画像・構造化データ（ゲーム・パンくず）がある", async ({ page }) => {
+  await page.goto("/contents/snake");
+
+  await expect(page).toHaveTitle(/^スネーク.*\| PlayHub$/);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${SITE_URL}/contents/snake`);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/images\/games\/.+\.png$/);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /.+/);
+  expect(await jsonLdTypes(page)).toEqual(["VideoGame", "BreadcrumbList"]);
+});
+
+test("ツールの詳細画面の構造化データは WebApplication", async ({ page }) => {
+  await page.goto("/contents/roulette");
+
+  expect(await jsonLdTypes(page)).toEqual(["WebApplication", "BreadcrumbList"]);
+});
+
+test("プレイ画面・検索結果・ログインした人だけのページは、検索結果に載せない", async ({ page }) => {
+  for (const path of ["/play/snake", "/contents?keyword=2048", "/favorites", "/profile"]) {
+    await page.goto(path);
+    await expect(page.locator('meta[name="robots"]'), path).toHaveAttribute("content", /noindex/);
+  }
+});
+
+test("登録されているすべてのゲーム・ツールの詳細画面が、サイトマップに載っている", async ({ request }) => {
+  const contents = await request.get("/api/v1/contents?size=100");
+  expect(contents.ok()).toBeTruthy();
+  const slugs = ((await contents.json()) as { contents: { slug: string }[] }).contents.map((c) => c.slug);
+  expect(slugs.length).toBeGreaterThan(0);
+
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  for (const slug of slugs) {
+    expect(sitemap, slug).toContain(`<loc>${SITE_URL}/contents/${encodeURIComponent(slug)}</loc>`);
+  }
+});
