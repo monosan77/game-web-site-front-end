@@ -198,6 +198,16 @@ app/contents/[slug]
 - 以前は `loading.tsx` を置くと、サーバー起動直後の最初のクエリ変更（検索欄の × での検索解除など）で画面が切り替わらない現象があった（Next.js 16.2.10）。Next.js 16.5.0 と今の作りでは、開発サーバー・本番ビルドとも起きないことを確認した（2026-12-03）
 - E2E（`e2e/contents.spec.ts`）で、一覧の取得を止めて取得中の表示を確かめている
 
+### SEO（検索エンジン向けの情報）
+- ページのメタデータは `lib/seo.ts` の `pageMetadata` で作る（タイトル・説明・正規 URL・共有用の画像・noindex）。`openGraph` や `twitter` は子のページで書くと親の値がまるごと置き換わるため、画像も含めて毎回すべて指定する
+- タイトルはルートレイアウトの `title.template` で「〇〇 | PlayHub」になる（ページでは「| PlayHub」を書かない）
+- 検索から来てもらう入口は、ホーム・一覧（種類ごと）・詳細。プレイ画面・キーワード検索の結果・ログインした人だけのページは noindex にする
+- 詳細画面には構造化データ（ゲームは `VideoGame`、ツールは `WebApplication`、あわせて `BreadcrumbList`）を `components/common/JsonLd` で出す（`contents/[slug]/_utils/structuredData.ts`）
+- 共有用の画像は、詳細・プレイ画面はゲーム・ツールのサムネイル、それ以外は `app/opengraph-image.tsx`（ロゴ入りの画像）
+- サイトマップ（`app/sitemap.ts`）は API からゲーム・ツールを取得して作る。contents に登録すれば自動で載る
+- 一般公開するまでは `constants/site.ts` の `SITE_INDEXABLE` が `false` で、`robots.txt` ですべて拒否し、全ページを noindex にしている。公開するときに `true` にする
+- E2E（`e2e/seo.spec.ts`）で、正規 URL・構造化データ・noindex・サイトマップを確かめている
+
 ### プレイ画面とゲーム本体
 - プレイ画面（`/play/[slug]`）はヘッダー・フッターを出さない全画面とする。Provider・ログインモーダルは共通で使うためレイアウトは分けず、ルートレイアウトの `components/layout/HideOnFullscreen` が `constants/routes.ts` の `FULLSCREEN_PATH_PREFIXES` に一致するパスでヘッダー・フッターを出さない
 - 外枠（`_components/GamePlayView`）がスコア表示・リスタート・一時停止・リザルト・スコア登録を受け持ち、ゲーム本体は `_games/types.ts` の `GameProps`（`onScoreChange` / `onGameOver` / `paused`）だけで外枠とやり取りする

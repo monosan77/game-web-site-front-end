@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { ApiError } from "@/lib/api-client";
 import { getContent } from "@/services/contents";
 import type { ContentDetail } from "@/types/content";
+import { ROUTES } from "@/constants/routes";
+import { pageMetadata } from "@/lib/seo";
 import { GamePlayView } from "@/app/play/[slug]/_components/GamePlayView";
 import { ToolPlayView } from "@/app/play/[slug]/_components/ToolPlayView";
 
@@ -30,10 +32,14 @@ async function getContentOrNotFound(slug: string): Promise<ContentDetail> {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const content = await getContentOrNotFound(slug);
-  return {
-    title: content.type === "TOOL" ? `${content.title} | PlayHub` : `${content.title} をプレイ | PlayHub`,
-    description: content.description ?? undefined,
-  };
+  return pageMetadata({
+    title: content.type === "TOOL" ? content.title : `${content.title} をプレイ`,
+    description: content.description ?? content.title,
+    path: ROUTES.play(content.slug),
+    image: content.thumbnailUrl ?? undefined,
+    // 中身はゲーム・ツールの画面だけのため、検索からの入口は詳細画面にまとめる（リンクはたどってよい）
+    noindex: true,
+  });
 }
 
 // プレイ画面（全画面。ヘッダー・フッターは components/layout/HideOnFullscreen で出さない）。

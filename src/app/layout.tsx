@@ -7,6 +7,7 @@ import { QueryProvider } from "@/components/providers/QueryProvider";
 import { JotaiProvider } from "@/components/providers/JotaiProvider";
 import { NavigationTracker } from "@/components/providers/NavigationTracker";
 import { LoginModal } from "@/components/auth/LoginModal";
+import { SITE_DESCRIPTION, SITE_INDEXABLE, SITE_NAME, SITE_URL } from "@/constants/site";
 import "./globals.css";
 
 const inter = Inter({
@@ -20,14 +21,16 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "PlayHub",
-  description: "ブラウザだけで遊べるパズルゲームと便利なツールを収録したプラットフォーム",
-  // 一般公開するまでは検索エンジンに登録させない（doc-repo/02-architecture/system-architecture.md「非公開の仕組み」）。
-  // 公開時は robots.ts とあわせて外す
-  robots: {
-    index: false,
-    follow: false,
+  // 正規 URL・共有用の画像などの相対パスを、本番の URL で絶対 URL にする
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: `${SITE_NAME}｜無料で遊べるブラウザゲーム・便利ツール`,
+    template: `%s | ${SITE_NAME}`,
   },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  // 一般公開するまでは検索エンジンに登録させない（constants/site.ts の SITE_INDEXABLE で切り替える）
+  ...(SITE_INDEXABLE ? {} : { robots: { index: false, follow: false } }),
 };
 
 export default function RootLayout({
