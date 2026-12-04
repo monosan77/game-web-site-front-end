@@ -26,8 +26,9 @@ export function FeaturedGameBanner({ game }: { game: ContentSummary }) {
         <Text as="h3" variant="title" tone="inherit" className="tracking-[-0.9px] text-white sm:text-4xl">
           {game.title}
         </Text>
+        {/* 説明文は詳細画面で全文読めるため、バナーでは3行で切って高さをそろえる（説明文は最初の1文に要点を書いている） */}
         {game.description && (
-          <Text tone="inherit" className="max-w-md text-base leading-relaxed text-white/75">
+          <Text tone="inherit" className="line-clamp-3 max-w-md text-base leading-relaxed text-white/75">
             {game.description}
           </Text>
         )}
