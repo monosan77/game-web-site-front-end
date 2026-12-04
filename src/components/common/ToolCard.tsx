@@ -20,9 +20,13 @@ export function ToolCard({ tool }: { tool: ContentSummary }) {
           ツール
         </Text>
         <Text variant="subheading">{tool.title}</Text>
-        <Text tone="muted" className="line-clamp-2 flex-1 sm:line-clamp-3">
-          {tool.description}
-        </Text>
+        {/* 余った高さは外側の箱で埋め、説明文そのものは伸ばさない（伸ばすと line-clamp で隠した行がはみ出して見える）。
+            カードの高さは固定のため、PC・スマホとも2行まで */}
+        <div className="min-h-0 flex-1">
+          <Text tone="muted" className="line-clamp-2">
+            {tool.description}
+          </Text>
+        </div>
 
         <div className="flex items-center gap-2">
           <Link
