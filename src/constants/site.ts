@@ -12,5 +12,12 @@ export const SITE_DESCRIPTION =
 // doc-repo/02-architecture/system-architecture.md「非公開の仕組み」
 export const SITE_INDEXABLE = false;
 
+// お問い合わせフォーム（Google フォーム）の URL。空のあいだは、お問い合わせ画面に「準備中」と出す。
+// 一般公開する前に設定する（プライバシーポリシーで、個人情報の開示などの請求の窓口にしているため）
+export const CONTACT_FORM_URL = "";
+
+// 規約・ポリシーの制定日・改定日（内容を変えたら更新する）
+export const LEGAL_UPDATED_AT = "2026年12月4日";
+
 // 共有用の画像の既定（src/app/opengraph-image.tsx で作る）
 export const DEFAULT_OG_IMAGE = "/opengraph-image";

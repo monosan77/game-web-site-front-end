@@ -8,6 +8,7 @@ import { RegisterForm } from "@/components/auth/RegisterForm";
 import { LogoMark } from "@/components/layout/Logo";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/Dialog";
 import { AUTH_ERROR_MESSAGES, AUTH_ERROR_QUERY_NAME } from "@/constants/auth";
+import { ROUTES } from "@/constants/routes";
 import { useLoginModal } from "@/hooks/useLoginModal";
 import type { LoginModalMode } from "@/atoms/loginModal";
 
@@ -95,10 +96,17 @@ export function LoginModal() {
             </p>
           </div>
 
-          {/* 利用規約・プライバシーポリシーのページは未作成のため、リンクにせず文言のみ表示する */}
+          {/* 登録の途中で読んでも入力が消えないよう、新しいタブで開く */}
           <p className="text-center text-xs leading-[19.5px] text-muted-foreground">
-            ご利用にあたっては<span className="text-primary">利用規約</span>と
-            <span className="text-primary">プライバシーポリシー</span>に同意したものとみなされます。
+            ご利用にあたっては
+            <a href={ROUTES.terms} target="_blank" rel="noopener" className="text-primary hover:underline">
+              利用規約
+            </a>
+            と
+            <a href={ROUTES.privacy} target="_blank" rel="noopener" className="text-primary hover:underline">
+              プライバシーポリシー
+            </a>
+            に同意したものとみなされます。
           </p>
         </div>
       </DialogContent>

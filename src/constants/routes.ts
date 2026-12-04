@@ -13,6 +13,9 @@ export const ROUTES = {
   play: (slug: string) => `/play/${encodeURIComponent(slug)}`,
   favorites: "/favorites",
   profile: "/profile",
+  privacy: "/privacy",
+  terms: "/terms",
+  contact: "/contact",
 } as const;
 
 // ヘッダー・フッターを出さない全画面の画面（プレイ画面）のパスの先頭

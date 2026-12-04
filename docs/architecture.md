@@ -208,6 +208,12 @@ app/contents/[slug]
 - 一般公開するまでは `constants/site.ts` の `SITE_INDEXABLE` が `false` で、`robots.txt` ですべて拒否し、全ページを noindex にしている。公開するときに `true` にする
 - E2E（`e2e/seo.spec.ts`）で、正規 URL・構造化データ・noindex・サイトマップを確かめている
 
+### 規約・ポリシー（`/privacy`・`/terms`・`/contact`）
+- ルートグループ `app/(legal)/` に置き、共通の見た目は `(legal)/_components/LegalDocument.tsx` を使う
+- プライバシーポリシーには「実際に集めている情報と、送っている外部サービス」を書いている。**集める情報（DB のカラム・Cookie・ブラウザへの保存）や外部サービス（アクセス解析など）を足したら、プライバシーポリシーも直し、`constants/site.ts` の `LEGAL_UPDATED_AT` を更新する**
+- お問い合わせは Google フォームへのリンク。URL は `constants/site.ts` の `CONTACT_FORM_URL`（空のあいだは「準備中」と出す）。プライバシーポリシーで個人情報の開示などの請求の窓口にしているため、一般公開の前に設定する
+- 運営者の氏名・住所は載せず、「お問い合わせがあれば遅滞なく回答する」としている
+
 ### プレイ画面とゲーム本体
 - プレイ画面（`/play/[slug]`）はヘッダー・フッターを出さない全画面とする。Provider・ログインモーダルは共通で使うためレイアウトは分けず、ルートレイアウトの `components/layout/HideOnFullscreen` が `constants/routes.ts` の `FULLSCREEN_PATH_PREFIXES` に一致するパスでヘッダー・フッターを出さない
 - 外枠（`_components/GamePlayView`）がスコア表示・リスタート・一時停止・リザルト・スコア登録を受け持ち、ゲーム本体は `_games/types.ts` の `GameProps`（`onScoreChange` / `onGameOver` / `paused`）だけで外枠とやり取りする
