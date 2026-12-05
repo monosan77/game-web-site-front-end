@@ -38,6 +38,7 @@ front-end実装内部のドキュメントは以下を参照する。
 - `npm run e2e` — Playwright の E2E テスト（back-end と開発サーバーは自動で起動する。詳細は [docs/e2e.md](./docs/e2e.md)）。画面の動きに関わる変更をしたら実行する
 - `git push` の前に lefthook が lint・型チェック・フォーマットチェック・ビルド・E2E を実行する（[docs/git-hooks.md](./docs/git-hooks.md)）
 - PR では `lint`・`typecheck`・`format:check`（`check` ジョブ）と、back-end を立ち上げてのビルド・E2E（`e2e` ジョブ）が CI（`.github/workflows/check.yml`）で動く。main への push ではこれが通ってからデプロイする
+- 脆弱性のチェックは `.github/workflows/security.yml`（PR・毎週月曜・手動）。`npm audit --audit-level=high` と、本番のイメージの Trivy のスキャン。デプロイの条件には入れていない（新しい脆弱性はコードを変えなくても見つかるため）
 
 ## 実装時の必須ルール
 
