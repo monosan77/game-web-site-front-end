@@ -1,0 +1,72 @@
+# 脆弱性のチェック。critical・high があれば失敗にする。
+# - npm-audit: 開発用も含めたすべての npm のライブラリ
+# - image-scan: 本番のイメージ（OS と、イメージに入っているライブラリ）を Trivy でスキャンする
+# いつ動くか:
+# - PR: 変更で脆弱性が入っていないかを確かめる（デプロイの条件には入れない。新しい脆弱性はコードを変えなくても
+#   見つかるため、条件にすると関係のない修正まで出せなくなる）
+# - 毎週月曜 9:00（日本時間）: 何も変えていなくても、新しく見つかった脆弱性がないかを確かめる（失敗すると GitHub からメールが届く）
+# - 手動: Actions の画面から
+# Trivy は、修正版がまだないもの（--ignore-unfixed）は失敗にしない。重大度は NVD と OS の両方で見る（ECR のスキャンに近づける）
+name: security
+
+on:
+  pull_request:
+  schedule:
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  npm-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - name: npm audit
+        run: npm audit --audit-level=high
+
+  image-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: front-end
+    steps:
+      # 本番のイメージのビルドでトップページなどを作るときに back-end を呼ぶため、back-end の main も並べて起動する
+      - uses: actions/checkout@v5
+        with:
+          path: front-end
+
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/game-web-site-back-end
+          ref: main
+          path: back-end
+
+      - name: Start back-end
+        run: sh scripts/ensure-backend.sh
+        env:
+          BACKEND_WAIT_SECONDS: "600"
+
+      - name: Build production image
+        run: docker build --network host --build-arg API_BASE_URL=http://localhost:8080/api/v1 -t playhub-frontend:scan .
+
+      - name: Scan image with Trivy
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$HOME/.cache/trivy:/root/.cache" \
+            aquasec/trivy:latest image \
+            --scanners vuln \
+            --severity CRITICAL,HIGH \
+            --vuln-severity-source nvd,auto \
+            --ignore-unfixed \
+            --exit-code 1 \
+            playhub-frontend:scan
