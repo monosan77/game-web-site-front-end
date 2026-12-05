@@ -1,9 +1,11 @@
 import { useEffect, useRef } from "react";
 import { recordPlay } from "@/services/contents";
+import { trackEvent } from "@/lib/analytics";
+import type { ContentType } from "@/types/content";
 
 // プレイ画面を開いたときに1回だけプレイ回数を数える（ゲームのリスタートでは数えない）。
 // 数えられなくても遊ぶのには影響しないので、失敗は無視する
-export function useRecordPlay(slug: string, enabled: boolean) {
+export function useRecordPlay(slug: string, type: ContentType, enabled: boolean) {
   const recordedRef = useRef(false);
 
   useEffect(() => {
@@ -13,5 +15,6 @@ export function useRecordPlay(slug: string, enabled: boolean) {
     }
     recordedRef.current = true;
     recordPlay(slug).catch(() => {});
-  }, [slug, enabled]);
+    trackEvent("play_content", { content_slug: slug, content_type: type });
+  }, [slug, type, enabled]);
 }

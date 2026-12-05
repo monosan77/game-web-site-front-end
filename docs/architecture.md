@@ -208,6 +208,14 @@ app/contents/[slug]
 - 一般公開するまでは `constants/site.ts` の `SITE_INDEXABLE` が `false` で、`robots.txt` ですべて拒否し、全ページを noindex にしている。公開するときに `true` にする
 - E2E（`e2e/seo.spec.ts`）で、正規 URL・構造化データ・noindex・サイトマップを確かめている
 
+### アクセス解析（Google アナリティクス 4）
+- 本番のドメイン（`constants/site.ts` の `SITE_URL`）で開いたときだけ計測する。手元の開発・CI の E2E では読み込まない（`lib/analytics.ts` の `isAnalyticsEnabled`）
+- 読み込みは `components/providers/Analytics.tsx`（ルートレイアウト）。ページビューは GA4 が自動で数え、画面の切り替えも「拡張計測機能」のブラウザ履歴の変化で数える
+- イベントは `lib/analytics.ts` の `trackEvent` で送る。送れるイベントと項目は同じファイルの `AnalyticsEvents` に型で決めてある（GA4 の推奨イベントがあるものは、その名前と項目名に合わせる）
+- `trackEvent` は、送る前に必ず gtag の準備（`config`）を行う。`@next/third-parties` の部品は、ページの表示のあとで準備するため、ページを開いた直後のイベントを取りこぼした（E2E の `e2e/analytics.spec.ts` で確かめている）
+- 表示速度（Core Web Vitals）は `web_vitals` イベントで送る（`metric_name` に LCP・CLS・INP など）
+- 計測する情報を増やしたら、プライバシーポリシーも確かめる
+
 ### 規約・ポリシー（`/privacy`・`/terms`・`/contact`）
 - ルートグループ `app/(legal)/` に置き、共通の見た目は `(legal)/_components/LegalDocument.tsx` を使う
 - プライバシーポリシーには「実際に集めている情報と、送っている外部サービス」を書いている。**集める情報（DB のカラム・Cookie・ブラウザへの保存）や外部サービス（アクセス解析など）を足したら、プライバシーポリシーも直し、`constants/site.ts` の `LEGAL_UPDATED_AT` を更新する**

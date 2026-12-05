@@ -6,6 +6,7 @@ import { SEARCH_ACTION, SEARCH_QUERY_NAME } from "@/constants/routes";
 import { DEFAULT_SORT, SEARCH_DEBOUNCE_MS } from "@/app/contents/(list)/_constants/list";
 import type { ListParams } from "@/app/contents/(list)/_utils/listParams";
 import { useListNavigation } from "@/app/contents/(list)/_components/ListNavigation";
+import { trackEvent } from "@/lib/analytics";
 
 // キーワード検索
 // - 入力が止まって SEARCH_DEBOUNCE_MS 経過したら自動で検索する（履歴は増やさない）
@@ -64,6 +65,10 @@ export function ContentSearchForm({ params }: { params: ListParams }) {
     }
     url.searchParams.delete("page");
     setPendingKeyword(keyword);
+    // 入力が止まったとき・Enter のときだけここに来るため、入力途中の文字は送らない
+    if (keyword) {
+      trackEvent("search", { search_term: keyword });
+    }
     navigate(`${url.pathname}${url.search}`, { replace: mode === "replace", scroll: false });
   }
 

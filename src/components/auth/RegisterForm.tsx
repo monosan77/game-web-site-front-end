@@ -6,6 +6,7 @@ import { SubmitButton, FormError } from "@/components/common/FormParts";
 import { useRegister } from "@/hooks/useAuthMutations";
 import { NICKNAME_MAX_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/constants/auth";
 import { getFormErrorMessage } from "@/utils/apiError";
+import { trackEvent } from "@/lib/analytics";
 
 type RegisterFormProps = {
   onSuccess: () => void;
@@ -23,7 +24,12 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
         email: String(formData.get("email")),
         password: String(formData.get("password")),
       },
-      { onSuccess },
+      {
+        onSuccess: () => {
+          trackEvent("sign_up", { method: "email" });
+          onSuccess();
+        },
+      },
     );
   }
 
