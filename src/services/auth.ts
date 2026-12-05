@@ -19,6 +19,11 @@ export function logout(): Promise<void> {
   return apiFetch<void>("/auth/logout", { method: "POST" });
 }
 
+// 退会。アカウントとデータをすべて削除する（元に戻せない）
+export function deleteAccount(): Promise<void> {
+  return apiFetch<void>("/me", { method: "DELETE" });
+}
+
 // Googleログインは fetch ではなく画面遷移で開始する。完了後は redirectPath の画面に戻る
 export function getGoogleLoginUrl(redirectPath: string): string {
   return `/api/v1/oauth2/authorization/google?redirect=${encodeURIComponent(redirectPath)}`;

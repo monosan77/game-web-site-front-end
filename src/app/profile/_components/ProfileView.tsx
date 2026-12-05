@@ -6,6 +6,7 @@ import { Text } from "@/components/ui/Text";
 import { ROUTES } from "@/constants/routes";
 import { useLoginModal } from "@/hooks/useLoginModal";
 import { useMe } from "@/hooks/useMe";
+import { DeleteAccountButton } from "@/app/profile/_components/DeleteAccountButton";
 import { LogoutButton } from "@/app/profile/_components/LogoutButton";
 import { ProfileCard } from "@/app/profile/_components/ProfileCard";
 import { ProfileTabs } from "@/app/profile/_components/ProfileTabs";
@@ -83,6 +84,8 @@ export function ProfileView() {
       <div className={`${SIDEBAR_CLASS} self-start`}>
         <ProfileCard profile={profile} />
         <LogoutButton />
+        {/* 誤って押さないよう、目立たない文字のリンクにする */}
+        <DeleteAccountButton />
       </div>
       <div className={MAIN_CLASS}>
         <ProfileTabs profile={profile} />
