@@ -7,6 +7,9 @@ const API_BASE_URL = process.env.API_BASE_URL ?? "http://localhost:8080/api/v1";
 const nextConfig: NextConfig = {
   // 本番は Docker（ECS）で動かすため、必要なファイルだけを .next/standalone にまとめる
   output: "standalone",
+  // 開発サーバーは、localhost 以外のドメインからの開発用ファイルの読み込みを止める。
+  // アクセス解析の E2E（e2e/analytics.spec.ts）は playhub-jp.com として開くため、許可する（開発サーバーでだけ効く）
+  allowedDevOrigins: ["playhub-jp.com"],
   images: {
     // 開発中は画像の最適化（とそのキャッシュ）をせず元の画像を表示し、画像を差し替えたらすぐ反映されるようにする
     unoptimized: process.env.NODE_ENV === "development",

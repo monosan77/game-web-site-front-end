@@ -208,6 +208,12 @@ app/contents/[slug]
 - 一般公開するまでは `constants/site.ts` の `SITE_INDEXABLE` が `false` で、`robots.txt` ですべて拒否し、全ページを noindex にしている。公開するときに `true` にする
 - E2E（`e2e/seo.spec.ts`）で、正規 URL・構造化データ・noindex・サイトマップを確かめている
 
+### アクセス解析（Google アナリティクス 4）
+仕様（送るイベントと項目）・設計（シーケンス図）・イベントを足すときの手順は [analytics.md](./analytics.md) にまとめている。要点:
+- 本番のドメインで開いたときだけ計測する。イベントは `lib/analytics.ts` の `trackEvent` で送り、送れるイベントは `AnalyticsEvents` に型で決めてある
+- `window.gtag` を直接呼ばない（`trackEvent` が送る前に gtag を準備するため。直接呼ぶと、ページを開いた直後のイベントが捨てられる）
+- イベントを足したら、analytics.md の仕様とプライバシーポリシーも更新する
+
 ### 規約・ポリシー（`/privacy`・`/terms`・`/contact`）
 - ルートグループ `app/(legal)/` に置き、共通の見た目は `(legal)/_components/LegalDocument.tsx` を使う
 - プライバシーポリシーには「実際に集めている情報と、送っている外部サービス」を書いている。**集める情報（DB のカラム・Cookie・ブラウザへの保存）や外部サービス（アクセス解析など）を足したら、プライバシーポリシーも直し、`constants/site.ts` の `LEGAL_UPDATED_AT` を更新する**

@@ -17,6 +17,7 @@ import { useBestScore } from "@/app/play/[slug]/_hooks/useBestScore";
 import { DEFAULT_PAUSE_KEYS, usePause } from "@/app/play/[slug]/_hooks/usePause";
 import { useRecordPlay } from "@/app/play/[slug]/_hooks/useRecordPlay";
 import { useSubmitScore } from "@/app/play/[slug]/_hooks/useSubmitScore";
+import { trackEvent } from "@/lib/analytics";
 
 type GamePlayViewProps = {
   slug: string;
@@ -52,7 +53,7 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
   const [resultOpen, setResultOpen] = useState(false);
   // 一時停止はゲーム中（終了前）だけ
   // 準備中（registry に登録のない）ゲームは数えない
-  useRecordPlay(slug, Boolean(game));
+  useRecordPlay(slug, "GAME", Boolean(game));
   const pauseKeys = game?.pauseKeys ?? DEFAULT_PAUSE_KEYS;
   const pause = usePause(Boolean(game?.pausable) && result === null, pauseKeys.keys);
 
@@ -74,8 +75,9 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
       if (!isLoggedIn) {
         recordGuestScore(finalScore);
       }
+      trackEvent("game_over", { content_slug: slug, score: finalScore, logged_in: isLoggedIn });
     },
-    [best, isLoggedIn, recordGuestScore],
+    [best, isLoggedIn, recordGuestScore, slug],
   );
 
   // ログイン済みならゲーム終了時に登録する。リザルトからメールアドレスでログインした場合も、ログインした時点で登録する

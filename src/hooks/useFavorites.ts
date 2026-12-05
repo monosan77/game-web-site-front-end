@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/api-client";
 import { useLoginModal } from "@/hooks/useLoginModal";
 import { useMe } from "@/hooks/useMe";
 import { addFavorite, getFavorites, removeFavorite } from "@/services/favorites";
+import { trackEvent } from "@/lib/analytics";
 
 // お気に入り関連のクエリ（一覧画面のページごとのキャッシュも含む）は ["favorites", ...] にまとめ、登録/解除後に一括で再取得する
 export const FAVORITES_QUERY_KEY = ["favorites"] as const;
@@ -54,6 +55,9 @@ export function useToggleFavorite(contentId: string) {
     },
     // スピナーが消えた瞬間に新しい表示になるよう、再取得を待たずに ID のキャッシュを更新する
     onSuccess: (_data, favorite) => {
+      if (favorite) {
+        trackEvent("add_favorite", { content_id: contentId });
+      }
       queryClient.setQueryData<Set<string>>(FAVORITE_IDS_QUERY_KEY, (previous) => {
         const next = new Set(previous);
         if (favorite) {

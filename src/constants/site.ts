@@ -12,6 +12,10 @@ export const SITE_DESCRIPTION =
 // doc-repo/02-architecture/system-architecture.md「非公開の仕組み」
 export const SITE_INDEXABLE = false;
 
+// Google アナリティクス 4 の測定 ID（ページに書き込まれ誰でも見られる値で、秘密ではない）。
+// 本番のドメイン（SITE_URL）で開いたときだけ計測する（lib/analytics.ts）
+export const GA_MEASUREMENT_ID = "G-ZHWZPFG4NQ";
+
 // お問い合わせフォーム（Google フォーム）の URL。空にすると、お問い合わせ画面に「準備中」と出す。
 // 一般公開する前に設定する（プライバシーポリシーで、個人情報の開示などの請求の窓口にしているため）
 export const CONTACT_FORM_URL = "https://forms.gle/Uo9GxTXQP9ZA3wTb6";

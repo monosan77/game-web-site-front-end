@@ -14,7 +14,7 @@ type ToolPlayViewProps = {
 export function ToolPlayView({ slug, title }: ToolPlayViewProps) {
   const tool = findTool(slug);
   // 準備中（registry に登録のない）ツールは数えない
-  useRecordPlay(slug, Boolean(tool));
+  useRecordPlay(slug, "TOOL", Boolean(tool));
   const ToolComponent = tool?.component;
 
   return (

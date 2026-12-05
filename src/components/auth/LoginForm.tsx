@@ -5,6 +5,7 @@ import { AuthField, PasswordField } from "@/components/auth/AuthField";
 import { SubmitButton, FormError } from "@/components/common/FormParts";
 import { useLogin } from "@/hooks/useAuthMutations";
 import { getFormErrorMessage } from "@/utils/apiError";
+import { trackEvent } from "@/lib/analytics";
 
 type LoginFormProps = {
   initialError?: string;
@@ -22,7 +23,12 @@ export function LoginForm({ initialError, onSuccess }: LoginFormProps) {
         email: String(formData.get("email")),
         password: String(formData.get("password")),
       },
-      { onSuccess },
+      {
+        onSuccess: () => {
+          trackEvent("login", { method: "email" });
+          onSuccess();
+        },
+      },
     );
   }
 

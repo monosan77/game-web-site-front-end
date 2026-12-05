@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { HideOnFullscreen } from "@/components/layout/HideOnFullscreen";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { JotaiProvider } from "@/components/providers/JotaiProvider";
+import { Analytics } from "@/components/providers/Analytics";
 import { NavigationTracker } from "@/components/providers/NavigationTracker";
 import { LoginModal } from "@/components/auth/LoginModal";
 import { SITE_DESCRIPTION, SITE_INDEXABLE, SITE_NAME, SITE_URL } from "@/constants/site";
@@ -52,6 +53,7 @@ export default function RootLayout({
             </HideOnFullscreen>
             <LoginModal />
             <NavigationTracker />
+            <Analytics />
           </JotaiProvider>
         </QueryProvider>
       </body>
