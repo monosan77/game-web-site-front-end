@@ -101,7 +101,9 @@ PlayHub は「ゲーム・便利ツールのプラットフォーム」で、ゲ
 
 1. **back-end を先に push する**。front-end の CI は、動いた時点で back-end に同じ名前のブランチがなければ main を使うため、新しいゲームがテストされないまま通ってしまう（失敗しないので気づけない）。front-end を先に push してしまったら、back-end を push したあとで front-end の PR の CI を Re-run する
 2. front-end を push して PR を作る → CI（E2E）が通ったら、ユーザーがマージする
-3. **front-end のデプロイ（Actions の deploy）が終わってから**、back-end の PR をマージする。デプロイ中にマージすると back-end が先に本番に出て、「準備中」のカードが出ることがある
+3. back-end の PR を作る。back-end の CI の E2E は **front-end の main** を相手に動くため、front-end をマージするまでは新しいゲームが「準備中」になって失敗する（順番を間違えてマージしないための仕組み。失敗してよい）
+4. front-end をマージしたら、**back-end の PR の CI を Re-run する**（GitHub の PR の「Checks」→「Re-run」）。通ることを確かめる
+5. **front-end のデプロイ（Actions の deploy）が終わってから**、back-end の PR をマージする。デプロイ中にマージすると back-end が先に本番に出て、「準備中」のカードが出ることがある
 
 ### 6. サムネイルを設定する
 
