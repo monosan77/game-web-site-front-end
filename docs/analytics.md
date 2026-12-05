@@ -210,7 +210,7 @@ Next.js の `useReportWebVitals` で受け取り、`web_vitals` イベントと�
 
 仕組み:
 
-- ブラウザに `playhub-jp.com` をテスト用のサーバー（`127.0.0.1:3000`）だと思わせて開く（Chromium の `--host-resolver-rules`）
+- ブラウザに `playhub-jp.com` をテスト用のサーバー（`localhost:3000`）だと思わせて開く（Chromium の `--host-resolver-rules`）。`127.0.0.1` と書くと、サーバーが IPv6 の `::1` だけで待ち受けている環境（GitHub の CI）でつながらない（実際に CI で失敗した）
 - GA4 への送信（`/g/collect`）は、実際には送らず **204 で成功したことにして** 中身だけを見る。失敗させる（abort）と gtag.js が送り直すため、同じイベントが2回に見える
 - 開発サーバーは、`localhost` 以外のドメインからの開発用ファイルの読み込みを止めるため、`next.config.ts` の `allowedDevOrigins` で `playhub-jp.com` を許可している（開発サーバーでだけ効く）
 
@@ -240,7 +240,7 @@ Next.js の `useReportWebVitals` で受け取り、`web_vitals` イベントと�
 
 ```js
 // Playwright の例: 本番ビルドを 3100 番で動かしているとき
-const browser = await chromium.launch({ args: ["--host-resolver-rules=MAP playhub-jp.com 127.0.0.1:3100"] });
+const browser = await chromium.launch({ args: ["--host-resolver-rules=MAP playhub-jp.com localhost:3100"] });
 ```
 
 GA4 に実際に送らないよう、`/g/collect` は `route.fulfill({ status: 204 })` で止める。
