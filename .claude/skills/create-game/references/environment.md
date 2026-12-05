@@ -59,8 +59,10 @@ sed -e 's|import type { Direction } from "@/app/play/\[slug\]/_games/types";|typ
       -- <タイトル>
       ('<puzzle / action / tool>', '<slug>', '<GAME / TOOL>', '<タイトル>', '<説明文（1〜2文）>',
        '<遊び方・使い方（改行を含むプレーンテキスト。ゲームは最後に「【操作】PC: … / スマホ: …」）>',
-       NULL),
+       NULL, <スコアの上限（ゲーム）/ NULL（ツール）>),  -- max_score: <上限の根拠>
   ```
+
+  最後の2つは、サムネイルの URL（用意できるまで `NULL`）と、スコアの上限（`max_score`）。上限の決め方は SKILL.md「5. DB に登録する」
 
   タグを付けるときは「タグの付け方」の `VALUES` に `('<slug>', '<タグの slug>'),` を足す。新しいタグは「タグ」の `VALUES` に足す
 - **直す**（説明・遊び方・サムネイル）: その行を書き換える。中身が変わった行だけ `updated_at` が更新される
@@ -83,7 +85,7 @@ curl -s -o /dev/null -w "play page: %{http_code}\n" --max-time 60 http://localho
 
 - ユーザーが `public/images/games/<名前>/main.png`（ツールは `public/images/tools/<名前>/main.png`）に置く。フォルダ名は slug のこともあれば camelCase（`blockDrop`・`charCounter`）のこともあるので、置かれたパスをそのまま使う。パスを言われなかったら `find public/images -newer <前回の画像> -type f` で探す
 - Read ツールで画像を見て、内容（写っている計算や値が正しいか）とサイズ（`file` コマンド）を確認する。カードは 3:2 で `object-cover` なので、比率が違うと端が切れることを、どこが切れるかと一緒に伝える
-- `R__contents.sql` のその行の `thumbnail_url`（最後の値）を `'/images/<games または tools>/<名前>/main.png'` に書き換え、再起動して API で確認する
+- `R__contents.sql` のその行の `thumbnail_url`（最後から2番目の値。最後はスコアの上限）を `'/images/<games または tools>/<名前>/main.png'` に書き換え、再起動して API で確認する
 - 画像の配信確認: `curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/images/<games または tools>/<名前>/main.png`
 
 ## 6. キャッシュ
