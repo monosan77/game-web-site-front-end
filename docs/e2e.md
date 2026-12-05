@@ -23,6 +23,7 @@ npx playwright test e2e/play.spec.ts   # ファイルを指定して実行
 | `e2e/home.spec.ts` | ホームの表示、カード・「もっと見る」からの移動 |
 | `e2e/contents.spec.ts` | 一覧のキーワード検索、切り替えたときに取得中はすぐスケルトンが出ること（一覧の取得を止めて確かめる） |
 | `e2e/play.spec.ts` | 詳細画面 → プレイ画面、ツールを開く、404 |
+| `e2e/rate-limit.spec.ts` | 利用者が送った `X-Client-IP` が back-end に届かないこと、CloudFront の `CloudFront-Viewer-Address` の IP アドレスでログインの回数が数えられること（`src/proxy.ts`） |
 | `e2e/all-contents.spec.ts` | back-end に登録された**すべての**ゲーム・ツールについて、プレイ画面が開けること・本体（registry）があること・操作してもエラー（例外・console.error・失敗したリクエスト）が出ないこと |
 
 ログインが必要な流れ（スコア登録・お気に入り・プロフィール）はまだない。
