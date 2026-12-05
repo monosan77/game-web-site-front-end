@@ -39,7 +39,10 @@ export default function ContactPage() {
           items={[
             "ゲーム・ツールの不具合の報告",
             "ご意見・ご要望（追加してほしいゲーム・ツールなど）",
-            "アカウントの削除（退会）",
+            <>
+              アカウントの削除（退会）。ログインできる場合は、
+              <LegalLink href={ROUTES.profile}>プロフィール</LegalLink>の画面から、ご自身で退会できます
+            </>,
             <>
               ご自身の個人情報の開示・訂正・削除・利用停止の請求（
               <LegalLink href={ROUTES.privacy}>プライバシーポリシー</LegalLink>参照）

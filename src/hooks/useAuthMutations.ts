@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ME_QUERY_KEY } from "@/hooks/useMe";
-import { login, logout, register } from "@/services/auth";
+import { deleteAccount, login, logout, register } from "@/services/auth";
 import type { LoginRequest, RegisterRequest } from "@/types/auth";
 
 // ログイン状態が変わるとお気に入り・ベストスコアなど個人依存のデータも変わるため、全クエリを再取得する
@@ -22,6 +22,18 @@ export function useRegister() {
       await login({ email: request.email, password: request.password });
     },
     onSuccess: () => queryClient.invalidateQueries(),
+  });
+}
+
+// 退会したあとは、ログアウトと同じくログインしていない状態にする
+export function useDeleteAccount() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: deleteAccount,
+    onSuccess: () => {
+      queryClient.setQueryData(ME_QUERY_KEY, null);
+      return queryClient.invalidateQueries();
+    },
   });
 }
 
