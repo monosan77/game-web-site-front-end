@@ -23,6 +23,7 @@ front-end実装内部のドキュメントは以下を参照する。
 - [docs/architecture.md](./docs/architecture.md) — レイヤー構成・ディレクトリ構造・状態管理方針
 - [docs/screen-transition.md](./docs/screen-transition.md) — 画面遷移
 - [docs/design-document.md](./docs/design-document.md) — 画面・UI設計
+- [docs/analytics.md](./docs/analytics.md) — アクセス解析（GA4）の仕様と設計。計測するイベントを足す・変えるときに読む
 
 ゲーム本体（`/play/[slug]`）の追加・改良は、`.claude/skills/create-game/` のスキルの進め方に従う（案出し → 仕様 → 実装 → DB 登録 → サムネイル → 調整）。
 

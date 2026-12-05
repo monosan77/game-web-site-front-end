@@ -209,12 +209,10 @@ app/contents/[slug]
 - E2E（`e2e/seo.spec.ts`）で、正規 URL・構造化データ・noindex・サイトマップを確かめている
 
 ### アクセス解析（Google アナリティクス 4）
-- 本番のドメイン（`constants/site.ts` の `SITE_URL`）で開いたときだけ計測する。手元の開発・CI の E2E では読み込まない（`lib/analytics.ts` の `isAnalyticsEnabled`）
-- 読み込みは `components/providers/Analytics.tsx`（ルートレイアウト）。ページビューは GA4 が自動で数え、画面の切り替えも「拡張計測機能」のブラウザ履歴の変化で数える
-- イベントは `lib/analytics.ts` の `trackEvent` で送る。送れるイベントと項目は同じファイルの `AnalyticsEvents` に型で決めてある（GA4 の推奨イベントがあるものは、その名前と項目名に合わせる）
-- `trackEvent` は、送る前に必ず gtag の準備（`config`）を行う。`@next/third-parties` の部品は、ページの表示のあとで準備するため、ページを開いた直後のイベントを取りこぼした（E2E の `e2e/analytics.spec.ts` で確かめている）
-- 表示速度（Core Web Vitals）は `web_vitals` イベントで送る（`metric_name` に LCP・CLS・INP など）
-- 計測する情報を増やしたら、プライバシーポリシーも確かめる
+仕様（送るイベントと項目）・設計（シーケンス図）・イベントを足すときの手順は [analytics.md](./analytics.md) にまとめている。要点:
+- 本番のドメインで開いたときだけ計測する。イベントは `lib/analytics.ts` の `trackEvent` で送り、送れるイベントは `AnalyticsEvents` に型で決めてある
+- `window.gtag` を直接呼ばない（`trackEvent` が送る前に gtag を準備するため。直接呼ぶと、ページを開いた直後のイベントが捨てられる）
+- イベントを足したら、analytics.md の仕様とプライバシーポリシーも更新する
 
 ### 規約・ポリシー（`/privacy`・`/terms`・`/contact`）
 - ルートグループ `app/(legal)/` に置き、共通の見た目は `(legal)/_components/LegalDocument.tsx` を使う
