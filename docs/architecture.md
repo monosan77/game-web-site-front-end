@@ -205,7 +205,7 @@ app/contents/[slug]
 - 詳細画面には構造化データ（ゲームは `VideoGame`、ツールは `WebApplication`、あわせて `BreadcrumbList`）を `components/common/JsonLd` で出す（`contents/[slug]/_utils/structuredData.ts`）
 - 共有用の画像は、詳細・プレイ画面はゲーム・ツールのサムネイル、それ以外は `app/opengraph-image.tsx`（ロゴ入りの画像）
 - サイトマップ（`app/sitemap.ts`）は API からゲーム・ツールを取得して作る。contents に登録すれば自動で載る
-- 一般公開するまでは `constants/site.ts` の `SITE_INDEXABLE` が `false` で、`robots.txt` ですべて拒否し、全ページを noindex にしている。公開するときに `true` にする
+- `constants/site.ts` の `SITE_INDEXABLE` で、検索エンジンへの登録を切り替える。2026-12-06 の一般公開で `true` にした（`false` にすると、`robots.txt` ですべて拒否し、全ページを noindex にする）
 - E2E（`e2e/seo.spec.ts`）で、正規 URL・構造化データ・noindex・サイトマップを確かめている
 
 ### アクセス解析（Google アナリティクス 4）

@@ -31,6 +31,20 @@ test("プレイ画面・検索結果・ログインした人だけのページ�
   }
 });
 
+test("検索から来てもらうページ（トップ・一覧・詳細）は検索結果に載せ、robots.txt でクロールを許可する", async ({
+  page,
+  request,
+}) => {
+  for (const path of ["/", "/contents", "/contents/snake"]) {
+    await page.goto(path);
+    await expect(page.locator('meta[name="robots"][content*="noindex"]'), path).toHaveCount(0);
+  }
+
+  const robots = await (await request.get("/robots.txt")).text();
+  expect(robots).toMatch(/Allow: \/$/m);
+  expect(robots).toContain(`Sitemap: ${SITE_URL}/sitemap.xml`);
+});
+
 test("登録されているすべてのゲーム・ツールの詳細画面が、サイトマップに載っている", async ({ request }) => {
   const contents = await request.get("/api/v1/contents?size=100");
   expect(contents.ok()).toBeTruthy();
