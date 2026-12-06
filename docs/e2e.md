@@ -26,14 +26,17 @@ npx playwright test e2e/play.spec.ts   # ファイルを指定して実行
 | `e2e/account.spec.ts` | ログアウトと退会で、ホームに移ってログインしていない状態になること。退会したアカウントではログインできないこと |
 | `e2e/logged-in.spec.ts` | ゲームオーバーでスコアが登録されて順位が出てマイランキングに載ること（スネークを上に進めて壁にぶつける）、お気に入りの追加と解除、プロフィールの編集 |
 | `e2e/rate-limit.spec.ts` | 利用者が送った `X-Client-IP` が back-end に届かないこと、CloudFront の `CloudFront-Viewer-Address` の IP アドレスでログインの回数が数えられること（`src/proxy.ts`） |
-| `e2e/all-contents.spec.ts` | back-end に登録された**すべての**ゲーム・ツールについて、プレイ画面が開けること・本体（registry）があること・操作してもエラー（例外・console.error・失敗したリクエスト）が出ないこと |
+| `e2e/all-contents.spec.ts` | **すべての**ゲーム・ツール（公開しているものと、本体のある下書き）について、プレイ画面が開けること・本体（registry）があること・操作してもエラー（例外・console.error・失敗したリクエスト）が出ないこと |
 
 ログインが必要なテストは、`e2e/helpers/auth.ts` の `registerAndLogin(page.request, …)` で新しいユーザーを登録・ログインしてから画面を開く（`page.request` はブラウザと Cookie を共有する）。開発用の DB にはテストのたびにユーザーが増えるため、ランキングの上位に載ることには頼らず、自分の順位（マイランキング）などで確かめる。
 
 ## 新しいゲーム・ツールを足すとき
 
-`all-contents.spec.ts` は back-end の API から一覧を取ってテストするため、contents に登録すれば自動で対象になる。
-front-end と back-end を同じ名前のブランチで作ると、front-end の PR の CI は back-end のそのブランチを立ち上げて確かめる（`.github/workflows/check.yml`）。マージは front-end → back-end の順（`.claude/skills/create-game/SKILL.md`）。
+`all-contents.spec.ts` は、back-end の一覧（公開しているもの）と、`_games` / `_tools` の registry の slug（本体のあるもの）を合わせてテストする。下書きは一覧に出ないため、registry の slug から詳細を取りに行って足す。テストを書き足す必要はない。
+- 本体があるのに contents に登録されていない → 失敗する
+- 公開しているのに本体がない → 「準備中」で失敗する
+
+front-end と back-end を同じ名前のブランチで作ると、front-end の PR の CI は back-end のそのブランチを立ち上げて確かめる（`.github/workflows/check.yml`）。新しいゲーム・ツールは、back-end（下書きで登録）→ front-end → back-end（公開）の順にマージする（`.claude/skills/create-game/SKILL.md`）。
 
 ゲームごとに「操作に反応したか」までは見ていない（操作方法がゲームごとに違うため）。
 

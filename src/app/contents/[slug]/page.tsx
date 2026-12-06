@@ -53,6 +53,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       `${content.title}は、登録なし・無料でブラウザから${content.type === "GAME" ? "遊べるゲーム" : "使えるツール"}です。`,
     path: ROUTES.detail(content.slug),
     image: content.thumbnailUrl ?? undefined,
+    // 下書きは検索エンジンに載せない（一覧・サイトマップにも出ない）
+    noindex: content.publishedAt === null,
   });
 }
 

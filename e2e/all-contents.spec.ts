@@ -1,14 +1,19 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { GAME_SLUGS } from "@/app/play/[slug]/_games/registry";
+import { TOOL_SLUGS } from "@/app/play/[slug]/_tools/registry";
 
-// back-end に登録されている「すべての」ゲーム・ツールについて、プレイ画面が開けて、操作してもエラーが出ないことを確かめる。
-// 新しいゲーム・ツールは、contents に登録するだけでこのテストの対象になる（テストを書き足す必要はない）。
+// 「すべての」ゲーム・ツールについて、プレイ画面が開けて、操作してもエラーが出ないことを確かめる。
+// 対象は、公開しているもの（一覧に出るもの）と、本体（_games / _tools の registry）のあるもの。
+// 下書きは一覧に出ないため、本体のある slug は詳細を取りに行って足す。新しいゲーム・ツールのためにテストを書き足す必要はない。
+// - 公開しているのに本体がない → 「準備中」になって失敗する（公開する前に front-end をマージする）
+// - 本体があるのに contents に登録されていない → 失敗する（back-end に下書きで登録してから front-end をマージする）
 
 type ContentType = "GAME" | "TOOL";
 type Content = { slug: string; type: ContentType; title: string };
 
 const PAGE_SIZE = 100;
 
-async function fetchContents(request: APIRequestContext, type: ContentType): Promise<Content[]> {
+async function fetchPublishedContents(request: APIRequestContext, type: ContentType): Promise<Content[]> {
   const contents: Content[] = [];
   for (let page = 1; ; page++) {
     const res = await request.get(`/api/v1/contents?type=${type}&size=${PAGE_SIZE}&page=${page}`);
@@ -19,6 +24,20 @@ async function fetchContents(request: APIRequestContext, type: ContentType): Pro
       return contents;
     }
   }
+}
+
+// 公開しているものに、本体だけある（下書きの）ものを足す
+async function fetchContents(request: APIRequestContext, type: ContentType): Promise<Content[]> {
+  const contents = await fetchPublishedContents(request, type);
+  const bodySlugs = type === "GAME" ? GAME_SLUGS : TOOL_SLUGS;
+  for (const slug of bodySlugs.filter((slug) => !contents.some((content) => content.slug === slug))) {
+    const res = await request.get(`/api/v1/contents/${encodeURIComponent(slug)}`);
+    expect(res.ok(), `本体（registry）の ${slug} が contents に登録されていない（${res.status()}）`).toBeTruthy();
+    const content = (await res.json()) as Content;
+    expect(content.type, `${slug} の本体と contents の種類が違う`).toBe(type);
+    contents.push(content);
+  }
+  return contents;
 }
 
 // 未ログインのときに返るのが正しいエラー（ログイン状態の確認）

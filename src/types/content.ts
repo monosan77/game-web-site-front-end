@@ -20,6 +20,8 @@ export type ContentSummary = {
   favoriteCount: number;
   recommended: boolean;
   createdAt: string;
+  // 公開した日時（新着・NEW バッジに使う）。一覧では必ず入る。プロフィールのお気に入りなどでは、下書きなら null
+  publishedAt: string | null;
 };
 
 export type Tag = {
@@ -43,6 +45,8 @@ export type ContentDetail = {
   playCount: number;
   favoriteCount: number;
   createdAt: string;
+  // 公開した日時。null なら下書き（一覧・検索に出さず、URL を直接開いたときだけ見られる）
+  publishedAt: string | null;
   // 以下はログイン時のみ実値（未ログイン時は false / null）
   isFavorite: boolean;
   myBestScore: number | null;

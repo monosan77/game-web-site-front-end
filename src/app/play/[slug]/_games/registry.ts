@@ -151,3 +151,6 @@ const GAMES: Record<string, GameDefinition> = {
 export function findGame(slug: string): GameDefinition | undefined {
   return GAMES[slug];
 }
+
+// 本体のあるゲームの slug（E2E で、下書きも含めてすべてのゲームを開くのに使う）
+export const GAME_SLUGS = Object.keys(GAMES);

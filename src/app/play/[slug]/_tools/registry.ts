@@ -54,3 +54,6 @@ const TOOLS: Record<string, ToolDefinition> = {
 export function findTool(slug: string): ToolDefinition | undefined {
   return TOOLS[slug];
 }
+
+// 本体のあるツールの slug（E2E で、下書きも含めてすべてのツールを開くのに使う）
+export const TOOL_SLUGS = Object.keys(TOOLS);
