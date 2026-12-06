@@ -16,6 +16,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 要件定義・API設計・認証設計・データモデルなど、back-endと共有する設計ドキュメントは `../doc-repo/` にある。作業前に `../doc-repo/AGENTS.md` を読むこと。
 
+クラウド（Claude アプリの Code タブ・claude.ai/code）のセッションでは、doc-repo はリポジトリ名のフォルダ（`../game-web-site-doc-repo/` など、作業ディレクトリの親を `ls` して確かめる）にある。`../doc-repo/` と書いてあるところは読み替える。
+
+ブランチ・PR の進め方と、クラウドで作業するときの違い（lefthook を止めていること、画面の確認は本番の下書きで行うことなど）は `../doc-repo/05-workflow/workflow.md` にある。作業を始める前に読むこと。
+
 API・認証・データモデルに影響する変更を行う場合は、コードを変更する前に `../doc-repo/` 側の該当ドキュメントを更新してから着手する（back-endとの契約のため）。
 
 front-end実装内部のドキュメントは以下を参照する。
@@ -36,7 +40,7 @@ front-end実装内部のドキュメントは以下を参照する。
 - `npm run format` — Prettierで整形（`npm run format:check` は確認のみ）
 - `npm run typecheck` — 型チェック（`next typegen` でルートの型を生成してから `tsc --noEmit`）
 - `npm run e2e` — Playwright の E2E テスト（back-end と開発サーバーは自動で起動する。詳細は [docs/e2e.md](./docs/e2e.md)）。画面の動きに関わる変更をしたら実行する
-- `git push` の前に lefthook が lint・型チェック・フォーマットチェック・ビルド・E2E を実行する（[docs/git-hooks.md](./docs/git-hooks.md)）
+- `git push` の前に lefthook が lint・型チェック・フォーマットチェック・ビルド・E2E を実行する（[docs/git-hooks.md](./docs/git-hooks.md)）。クラウドのセッションでは `LEFTHOOK=0` で止めているので、push の前に `npm run lint`・`npm run typecheck`・`npm run format:check` を自分で実行する
 - PR では `lint`・`typecheck`・`format:check`（`check` ジョブ）と、back-end を立ち上げてのビルド・E2E（`e2e` ジョブ）が CI（`.github/workflows/check.yml`）で動く。main への push ではこれが通ってからデプロイする
 - 脆弱性のチェックは `.github/workflows/security.yml`（PR・毎週月曜・手動）。`npm audit --audit-level=high` と、本番のイメージの Trivy のスキャン。デプロイの条件には入れていない（新しい脆弱性はコードを変えなくても見つかるため）
 

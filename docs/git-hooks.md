@@ -16,6 +16,7 @@
 - **フォーマットで落ちた**: `npm run format` で整形してコミットし直す
 - **ビルドで落ちた（ECONNREFUSED 127.0.0.1:8080）**: back-end が起動していない。`make -C ../back-end logs` で原因を見る
 - **一時的にチェックを飛ばして push したい**: `git push --no-verify`（CI では同じチェックが動く）
+- **クラウド（Claude アプリの Code タブ）では止めている**: クラウド環境の環境変数に `LEFTHOOK=0` を入れている（lefthook はこの値で何もしなくなる）。back-end の起動・ビルド・E2E がクラウドでは動かないか、とても時間がかかるため。push の前に lint・型チェック・フォーマットだけを手で実行し、残りは PR の CI に任せる
 - **手で実行したい**: `npx lefthook run pre-push --force`（`--force` がないと、push するコミットがないときに「no matching push files」ですべて飛ばされる）
 
 ## 補足
