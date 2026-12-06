@@ -8,9 +8,9 @@ export const SITE_URL = "https://playhub-jp.com";
 export const SITE_DESCRIPTION =
   "2048・スネーク・マインスイーパーなどのパズルゲームと、ルーレット・割り勘計算などの便利ツールを、登録なし・無料でブラウザからすぐに使えるサイト。";
 
-// 検索エンジンへの登録を許可するか。一般公開するときに true にする（robots.ts と、全ページの noindex が切り替わる）。
-// doc-repo/02-architecture/system-architecture.md「非公開の仕組み」
-export const SITE_INDEXABLE = false;
+// 検索エンジンへの登録を許可するか（robots.ts と、全ページの noindex が切り替わる）。
+// 2026-12-06 の一般公開で true にした。doc-repo/02-architecture/system-architecture.md「非公開の仕組み」
+export const SITE_INDEXABLE = true;
 
 // Google アナリティクス 4 の測定 ID（ページに書き込まれ誰でも見られる値で、秘密ではない）。
 // 本番のドメイン（SITE_URL）で開いたときだけ計測する（lib/analytics.ts）
