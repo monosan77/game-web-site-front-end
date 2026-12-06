@@ -229,6 +229,7 @@ app/contents/[slug]
 - 時間で進むゲームは `registry.ts` で `pausable: true` にする。外枠が一時停止ボタン・スペースキー・タブ切り替え時の自動停止を受け持ち、ゲーム本体は `paused` の間は時間を進めず操作も受け付けない。スペースをゲームの操作に使う場合は、`pauseKeys` で一時停止のキーと案内のキー名を変える（例: ブロックドロップは P / Esc）
 - スマホで画面に出す操作ボタンは `_games/HoldButton.tsx` を使う。押した瞬間（`onPress`）と離した瞬間（`onRelease`）を伝え、押しっぱなしの連続移動などはゲーム側で扱う
 - 方向入力（矢印キー / WASD / スワイプ）は `_games/useDirectionControls.ts`、指・マウスの位置での操作（パドルなど）とタップは `_games/usePointerControls.ts`、マス目のゲームでのマスのタップ・マスからのスワイプ・長押し・右クリックは `_games/useGridPointer.ts`、物を持って運んで置く操作（ドラッグ＆ドロップ。指で操作するときは指より上に表示する）は `_games/useDragDrop.ts`、マス目をなぞる操作（線をつなぐ。速く動かして飛ばしたマスも1マスずつ順に伝える）は `_games/useGridTrace.ts` を共通で使う
+- トランプを使うゲームは、カードの番号・マーク・数字・切り混ぜを `_games/playingCards.ts`、カード1枚の見た目（表・裏。大きさは親で決め、文字はカードの幅に合わせて変わる）を `_games/PlayingCard.tsx` で共通にする（ソリティアから使用）
 - Canvas のゲームの演出（破片・得点の浮き上がり・広がる輪・画面の揺れ）は `_games/canvasEffects.ts` を使う。ルールとは分け、ゲームループで時間を進めて描画の最後に描く（スターシューターから使用。ブロック崩し・ブロックドロップ・エンドレスジャンプは、それぞれの draw.ts に同じような演出を持っている）
 - ゲームを追加するときは `_games/<ゲーム名>/` に本体を作り、`_games/registry.ts` にコンテンツの slug で登録する（DB の `contents` にも同じ slug の行が必要）。登録のない slug は「準備中」を表示する
 - ツール（`type: TOOL`）は同じ `/play/[slug]` で、スコアのない外枠 `_components/ToolPlayView`（ヘッダーだけ）に載せる。`page.tsx` がコンテンツの type で外枠を出し分ける。ツールを追加するときは `_tools/<ツール名>/` に本体を作り、`_tools/registry.ts` に slug で登録する。設定や動いている状態をこのブラウザに覚えておくときは `_tools/useStoredState.ts`、アラーム音は `_tools/useAlarmSound.ts`（鳴らす時刻を Web Audio に予約する）、項目を1つずつ入力する欄（ルーレットの項目・チーム分けのメンバー）は `_tools/ItemListEditor.tsx`、− / ＋ で数を選ぶ部品（人数・チーム数）は `_tools/Stepper.tsx` を使う
@@ -310,6 +311,8 @@ src
 │   │           ├── useGridTrace.ts
 │   │           ├── canvasEffects.ts
 │   │           ├── HoldButton.tsx
+│   │           ├── playingCards.ts
+│   │           ├── PlayingCard.tsx
 │   │           ├── game2048
 │   │           ├── snake
 │   │           ├── breakout
@@ -319,7 +322,8 @@ src
 │   │           ├── endlessJump
 │   │           ├── blockPuzzle
 │   │           ├── oneStroke
-│   │           └── starShooter
+│   │           ├── starShooter
+│   │           └── solitaire
 │   │
 │   └── history
 │

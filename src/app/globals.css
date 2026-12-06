@@ -71,6 +71,17 @@
   --animate-board-bump: board-bump 260ms ease-out;
   --animate-clear-score: clear-score 900ms ease-out forwards;
   --animate-combo-glow: combo-glow 900ms ease-in-out infinite;
+  --animate-card-flip: card-flip 220ms ease-out;
+
+  /* トランプのカードが表になる（横に縮んだところから開く） */
+  @keyframes card-flip {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
 
   /* ブロックパズルで消えたマスから飛び散る破片。--dx / --dy / --rot は破片ごとに決める */
   @keyframes block-shard {

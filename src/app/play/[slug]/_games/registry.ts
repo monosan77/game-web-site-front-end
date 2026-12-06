@@ -146,6 +146,21 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "画面のどこかをなぞって移動（指が動いた分だけ動く・弾は自動で撃つ）",
     },
   },
+  solitaire: {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/solitaire/SolitaireGame").then((mod) => mod.SolitaireGame),
+      {
+        ssr: false,
+      },
+    ),
+    pausable: true,
+    size: "wide",
+    sound: true,
+    controls: {
+      pointer: "ドラッグで動かす ・ クリックで置ける場所へ自動で動かす ・ 山札をクリックでめくる ・ スペースで一時停止",
+      touch: "ドラッグで動かす ・ タップで置ける場所へ自動で動かす ・ 山札をタップでめくる",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
