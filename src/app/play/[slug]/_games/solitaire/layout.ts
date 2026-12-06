@@ -40,8 +40,8 @@ const Z_FOUNDATION = 60;
 const Z_TABLEAU = 200;
 
 export function computeLayout(width: number): Layout {
-  const pad = width * 0.025;
-  const gap = width * 0.015;
+  const pad = width * 0.015;
+  const gap = width * 0.01;
   const cardW = (width - pad * 2 - gap * (COLUMNS - 1)) / COLUMNS;
   const cardH = cardW * CARD_ASPECT;
   return { width, height: width * BOARD_ASPECT, pad, gap, cardW, cardH, tableauY: pad + cardH + gap * 2.5 };

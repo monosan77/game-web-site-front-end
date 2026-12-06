@@ -145,10 +145,11 @@ export function SolitaireGame(props: GameProps) {
   const stockEmpty = board.stock.length === 0;
 
   return (
-    // 盤面は縦長なので、全体が画面の高さに収まるよう、幅を「(画面の高さ − ヘッダー・スコア・操作説明など) ÷ 縦横比」までにする
+    // PC: 盤面は縦長なので、全体が画面の高さに収まるよう、幅を「(画面の高さ − ヘッダー・スコア・操作説明など) ÷ 縦横比」までにする。
+    // スマホ・タブレット: 高さで幅を絞るとカードが小さくなって操作しづらいので、画面の幅いっぱいに使う（下の説明文はスクロールで見る）
     <div
-      className="mx-auto flex w-full flex-col gap-2"
-      style={{ maxWidth: `max(300px, calc((100dvh - 21rem) / ${BOARD_ASPECT}))` }}
+      className="mx-auto flex w-full max-w-(--board-max-width) flex-col gap-2 pointer-coarse:max-w-none"
+      style={{ "--board-max-width": `max(300px, calc((100dvh - 21rem) / ${BOARD_ASPECT}))` } as CSSProperties}
     >
       <div className="flex w-full items-center justify-between gap-2 text-sm font-bold tabular-nums">
         <div className="flex items-center gap-3">
@@ -195,12 +196,13 @@ export function SolitaireGame(props: GameProps) {
         />
       </div>
 
+      {/* isolate: カードの z-index（最大 1000 以上）を盤面の中だけで効かせる。ないとリザルトのダイアログより前に出る */}
       <div
         ref={boardRef}
         role="application"
         aria-label={`ソリティアの盤面（第 ${stage} 配り、組札 ${board.foundations.reduce((a, b) => a + b, 0)} / 52 枚）`}
         className={cn(
-          "relative w-full touch-none overflow-hidden rounded-2xl bg-slate-300 select-none [-webkit-touch-callout:none]",
+          "relative isolate w-full touch-none overflow-hidden rounded-2xl bg-slate-300 select-none [-webkit-touch-callout:none]",
           over && "pointer-events-none animate-shake motion-reduce:animate-none",
         )}
         style={{ aspectRatio: `1 / ${BOARD_ASPECT}` }}
