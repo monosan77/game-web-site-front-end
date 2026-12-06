@@ -16,7 +16,7 @@
 | | 手元（WSL のターミナル） | クラウド（Claude アプリの Code タブ） |
 |---|---|---|
 | リポジトリ | `~/repos/game-web-site/{front-end,back-end,doc-repo}` | 作業ディレクトリの親に、GitHub のリポジトリ名のフォルダ（`game-web-site-front-end` など）。`ls ..` で確かめる |
-| back-end | Docker Compose で動いている（`make -C <back-end> ps`）。ソースはマウントされているので、再起動するだけで反映される | 毎回止まった状態から始まる。必要になったら `make -C <back-end> up` で起動する（初回は Gradle のビルドで数分かかる） |
+| back-end | Docker Compose で動いている（`make -C <back-end> ps`）。ソースはマウントされているので、再起動するだけで反映される | 毎回止まった状態から始まる。必要になったら、Docker が動いているかを確かめて（`docker info`。止まっていれば dockerd を起動する）、`make -C <back-end> up-host` をバックグラウンドで実行する（`make up` はクラウドでは使えない。doc-repo の 05-workflow/workflow.md） |
 | front-end の dev サーバー | ユーザーが自分のターミナルで動かしている。こちらからは起動・停止しない | 必要なら自分で起動する（`npm run dev` をバックグラウンドで）。終わったら止める |
 | ブラウザでの確認 | ユーザーが `http://localhost:3000` で遊ぶ | できない。画面の確認は、PR の CI の E2E と、本番の下書きでユーザーがする（SKILL.md「ブランチとマージの順番」） |
 | push の前のチェック | lefthook が lint・型チェック・整形・ビルド・E2E を実行する | lefthook は止めている（`LEFTHOOK=0`）。下の「2. lint と型チェック」を自分で実行する |
@@ -78,10 +78,10 @@ sed -e 's|import type { Direction } from "@/app/play/\[slug\]/_games/types";|typ
 - テーブルの形を変えるときだけ、新しいバージョンのマイグレーションを作る。**番号は今ある最後の番号の次**（2026-12-06 時点で V61 まで使用済み。2026-10-31 にコンテンツ用の V12〜V59 を R__contents.sql にまとめて消したため、V12〜V59 は欠番。開発用 DB は適用済みなので、それより小さい番号は使えない。消したファイルの記録は `application-local.yml` の `ignore-migration-patterns: "*:missing"` で無視している）
 - 開発用シード（`db/seed/local/R__seed_local_contents.sql`）は、今はサンプルを片付ける SQL だけになっている（サンプルのゲーム・ツール・ダミーユーザーは入れない）。ファイルを消すと、適用済みの記録と合わずに起動が失敗するので消さない
 
-再起動と確認（手元では back-end は動いているので restart、クラウドでは止まっているので up）:
+再起動と確認（手元では back-end は動いているので restart。クラウドでは、動いている `make up-host` を止めてから、もう一度バックグラウンドで起動する）:
 
 ```bash
-make -C <back-end> restart   # クラウドでは make -C <back-end> up
+make -C <back-end> restart   # クラウドでは make -C <back-end> up-host（バックグラウンドで）
 for i in $(seq 1 60); do r=$(curl -s --max-time 3 http://localhost:8080/api/v1/contents/<slug> | grep -o '"slug":"<slug>"[^,]*,"type":"[^"]*","title":"[^"]*"'); if [ -n "$r" ]; then echo "$r"; break; fi; sleep 5; done
 curl -s -o /dev/null -w "play page: %{http_code}\n" --max-time 60 http://localhost:3000/play/<slug>   # front-end の dev サーバーが動いているとき
 ```
