@@ -22,7 +22,7 @@ export function ContentCard({ content }: { content: ContentSummary }) {
 
   return (
     <div className="group relative flex w-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition duration-200 ease-out hover:scale-102 hover:shadow-md focus-within:scale-102 focus-within:shadow-md motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:focus-within:scale-100">
-      {isNewContent(content.createdAt) && (
+      {isNewContent(content.publishedAt) && (
         <Text
           variant="micro"
           tone="inherit"
