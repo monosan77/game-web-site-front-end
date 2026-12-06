@@ -18,7 +18,8 @@
 | リポジトリ | `~/repos/game-web-site/{front-end,back-end,doc-repo}` | 作業ディレクトリの親に、GitHub のリポジトリ名のフォルダ（`game-web-site-front-end` など）。`ls ..` で確かめる |
 | back-end | Docker Compose で動いている（`make -C <back-end> ps`）。ソースはマウントされているので、再起動するだけで反映される | 毎回止まった状態から始まる。必要になったら、Docker が動いているかを確かめて（`docker info`。止まっていれば dockerd を起動する）、`make -C <back-end> up-host` をバックグラウンドで実行する（`make up` はクラウドでは使えない。doc-repo の 05-workflow/workflow.md） |
 | front-end の dev サーバー | ユーザーが自分のターミナルで動かしている。こちらからは起動・停止しない | 必要なら自分で起動する（`npm run dev` をバックグラウンドで）。終わったら止める |
-| ブラウザでの確認 | ユーザーが `http://localhost:3000` で遊ぶ | できない。画面の確認は、PR の CI の E2E と、本番の下書きでユーザーがする（SKILL.md「ブランチとマージの順番」） |
+| ブラウザでの確認 | ユーザーが `http://localhost:3000` で遊ぶ（画像・GIF は頼まれたときだけ撮る） | ユーザーは遊べない（クラウドで起動した画面は、スマホから開けない）。マージの前に、端末サイズごとの画像・GIF を撮って見てもらう（`preview.md`）。手触りは本番の下書きで確かめてもらう（SKILL.md「ブランチとマージの順番」） |
+| PR | `gh` がない。push して `https://github.com/monosan77/<リポジトリ>/pull/new/<ブランチ>` を渡し、作ってもらう | `gh api` で自分で作る（SKILL.md「PR の作り方と、確認をお願いするときの URL」） |
 | push の前のチェック | lefthook が lint・型チェック・整形・ビルド・E2E を実行する | lefthook は止めている（`LEFTHOOK=0`）。下の「2. lint と型チェック」を自分で実行する |
 
 以下、`<front-end>` `<back-end>` はそれぞれのリポジトリのフォルダを指す。
@@ -65,10 +66,10 @@ sed -e 's|import type { Direction } from "@/app/play/\[slug\]/_games/types";|typ
       -- <タイトル>
       ('<puzzle / action / tool>', '<slug>', '<GAME / TOOL>', '<タイトル>', '<説明文（1〜2文）>',
        '<遊び方・使い方（改行を含むプレーンテキスト。ゲームは最後に「【操作】PC: … / スマホ: …」）>',
-       NULL, <スコアの上限（ゲーム）/ NULL（ツール）>, false),  -- max_score: <上限の根拠>
+       '/images/<games または tools>/<名前>/main.png', <スコアの上限（ゲーム）/ NULL（ツール）>, false),  -- max_score: <上限の根拠>
   ```
 
-  最後の3つは、サムネイルの URL（用意できるまで `NULL`）と、スコアの上限（`max_score`）と、公開するかどうか（新しく足すときは `false`＝下書き。本番で確かめてから `true` にする）。上限の決め方と公開の流れは SKILL.md「5. DB に登録する」
+  最後の3つは、サムネイルの URL（Playwright で撮って front-end の PR に入れる画像のパス。`preview.md`「4. サムネイル」）と、スコアの上限（`max_score`）と、公開するかどうか（新しく足すときは `false`＝下書き。本番で確かめてから `true` にする）。上限の決め方と公開の流れは SKILL.md「5. DB に登録する」
 
   タグを付けるときは「タグの付け方」の `VALUES` に `('<slug>', '<タグの slug>'),` を足す。新しいタグは「タグ」の `VALUES` に足す
 - **直す**（説明・遊び方・サムネイル）: その行を書き換える。中身が変わった行だけ `updated_at` が更新される
@@ -90,7 +91,7 @@ curl -s -o /dev/null -w "play page: %{http_code}\n" --max-time 60 http://localho
 
 ## 5. サムネイル
 
-- ユーザーが `public/images/games/<名前>/main.png`（ツールは `public/images/tools/<名前>/main.png`）に置く。フォルダ名は slug のこともあれば camelCase（`blockDrop`・`charCounter`）のこともあるので、置かれたパスをそのまま使う。パスを言われなかったら `find public/images -newer <前回の画像> -type f` で探す
+- 新しいゲーム・ツールは、Playwright で撮った候補の1つ目を置く（`preview.md`「4. サムネイル」）。ユーザーが自分で撮るときは、ユーザーが `public/images/games/<名前>/main.png`（ツールは `public/images/tools/<名前>/main.png`）に置く。フォルダ名は slug のこともあれば camelCase（`blockDrop`・`charCounter`）のこともあるので、置かれたパスをそのまま使う。パスを言われなかったら `find public/images -newer <前回の画像> -type f` で探す
 - Read ツールで画像を見て、内容（写っている計算や値が正しいか）とサイズ（`file` コマンド）を確認する。カードは 3:2 で `object-cover` なので、比率が違うと端が切れることを、どこが切れるかと一緒に伝える
 - `R__contents.sql` のその行の `thumbnail_url`（最後から3番目の値。そのあとはスコアの上限と、公開するかどうか）を `'/images/<games または tools>/<名前>/main.png'` に書き換え、再起動して API で確認する
 - 画像の配信確認: `curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/images/<games または tools>/<名前>/main.png`
