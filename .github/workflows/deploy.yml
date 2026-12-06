@@ -28,7 +28,7 @@ env:
   ECS_SERVICE: playhub-frontend
   TASK_FAMILY: playhub-frontend
   # rewrites の転送先と、ビルド時に ISR のページを生成するときの呼び出し先
-  API_BASE_URL: https://api.playhub-jp.com/api/v1
+  API_BASE_URL: https://api.pikopla.com/api/v1
 
 jobs:
   check:

@@ -1,6 +1,6 @@
 # アクセス解析（Google アナリティクス 4）
 
-PlayHub の利用状況を Google アナリティクス 4（GA4）で計測する仕組みの、仕様と設計をまとめる。
+ピコプラの利用状況を Google アナリティクス 4（GA4）で計測する仕組みの、仕様と設計をまとめる。
 
 - **仕様**（何を・いつ・どんな値で送るか）は「2. 仕様」
 - **設計**（どのファイルが何をして、なぜこの作りなのか）は「3. 設計」
@@ -18,7 +18,7 @@ PlayHub の利用状況を Google アナリティクス 4（GA4）で計測す�
 
 方針:
 
-- **本番のドメイン（`playhub-jp.com`）で開いたときだけ計測する。** 手元の開発・CI の E2E・ほかのドメインからのアクセスでデータを汚さない
+- **本番のドメイン（`pikopla.com`）で開いたときだけ計測する。** 手元の開発・CI の E2E・ほかのドメインからのアクセスでデータを汚さない
 - **個人を特定できる情報は送らない。** メールアドレス・ニックネーム・ユーザー ID などは送らない（GA4 の規約でも禁止されている）。ログインしているかどうか（`logged_in`）程度にとどめる
 - **イベントの名前と項目は型で決める**（`lib/analytics.ts` の `AnalyticsEvents`）。決めていないイベントは送れない
 - GA4 に推奨イベント（`search`・`login`・`sign_up` など）があるものは、その名前と項目名に合わせる。GA4 の標準のレポートでそのまま使えるため
@@ -29,11 +29,11 @@ PlayHub の利用状況を Google アナリティクス 4（GA4）で計測す�
 
 | 開いた場所 | 計測するか |
 |---|---|
-| `https://playhub-jp.com`（本番） | する |
+| `https://pikopla.com`（本番） | する |
 | `http://localhost:3000` など（開発・E2E・CI） | しない（GA4 のスクリプトも読み込まない） |
 | それ以外のドメイン | しない |
 
-判定は `window.location.hostname` が `constants/site.ts` の `SITE_URL` のホスト名と同じかどうか。`www.playhub-jp.com` などを使い始めたら、判定も見直す。
+判定は `window.location.hostname` が `constants/site.ts` の `SITE_URL` のホスト名と同じかどうか。`www.pikopla.com` などを使い始めたら、判定も見直す。
 
 一般公開する前（Basic 認証の間）も本番のドメインなので計測される。この間のデータは、運営者自身のアクセス。
 
@@ -148,7 +148,7 @@ sequenceDiagram
     N-->>B: HTML（GA4 のスクリプトは含まない）
     Note over B: ハイドレーション（画面が動き出す）
     P->>L: trackEvent("play_content", …)（useRecordPlay の effect）
-    L->>L: isAnalyticsEnabled()（ドメインが playhub-jp.com か）
+    L->>L: isAnalyticsEnabled()（ドメインが pikopla.com か）
     alt 本番のドメインでない
         L-->>P: 何もしない
     else 本番のドメイン
@@ -210,9 +210,9 @@ Next.js の `useReportWebVitals` で受け取り、`web_vitals` イベントと�
 
 仕組み:
 
-- ブラウザに `playhub-jp.com` をテスト用のサーバー（`localhost:3000`）だと思わせて開く（Chromium の `--host-resolver-rules`）。`127.0.0.1` と書くと、サーバーが IPv6 の `::1` だけで待ち受けている環境（GitHub の CI）でつながらない（実際に CI で失敗した）
+- ブラウザに `pikopla.com` をテスト用のサーバー（`localhost:3000`）だと思わせて開く（Chromium の `--host-resolver-rules`）。`127.0.0.1` と書くと、サーバーが IPv6 の `::1` だけで待ち受けている環境（GitHub の CI）でつながらない（実際に CI で失敗した）
 - GA4 への送信（`/g/collect`）は、実際には送らず **204 で成功したことにして** 中身だけを見る。失敗させる（abort）と gtag.js が送り直すため、同じイベントが2回に見える
-- 開発サーバーは、`localhost` 以外のドメインからの開発用ファイルの読み込みを止めるため、`next.config.ts` の `allowedDevOrigins` で `playhub-jp.com` を許可している（開発サーバーでだけ効く）
+- 開発サーバーは、`localhost` 以外のドメインからの開発用ファイルの読み込みを止めるため、`next.config.ts` の `allowedDevOrigins` で `pikopla.com` を許可している（開発サーバーでだけ効く）
 
 ## 5. イベントを追加・変更するとき
 
@@ -236,11 +236,11 @@ Next.js の `useReportWebVitals` で受け取り、`web_vitals` イベントと�
 
 ### 手元で
 
-手元（`localhost`）では計測しないため、E2E と同じく `playhub-jp.com` を手元のサーバーに向けて開く。
+手元（`localhost`）では計測しないため、E2E と同じく `pikopla.com` を手元のサーバーに向けて開く。
 
 ```js
 // Playwright の例: 本番ビルドを 3100 番で動かしているとき
-const browser = await chromium.launch({ args: ["--host-resolver-rules=MAP playhub-jp.com localhost:3100"] });
+const browser = await chromium.launch({ args: ["--host-resolver-rules=MAP pikopla.com localhost:3100"] });
 ```
 
 GA4 に実際に送らないよう、`/g/collect` は `route.fulfill({ status: 204 })` で止める。

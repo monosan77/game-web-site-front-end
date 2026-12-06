@@ -1,4 +1,4 @@
-# PlayHub — Design Document
+# ピコプラ — Design Document
 
 > Version 2.1 — 2026-08-09
 >

@@ -31,7 +31,7 @@ export const LIST_TEXT: Record<ContentType | "ALL", { title: string; noun: strin
 
 // 検索結果に出る説明文（meta description）
 export const LIST_DESCRIPTION: Record<ContentType | "ALL", string> = {
-  ALL: "PlayHub で遊べる無料のブラウザゲームと便利ツールの一覧。登録なしで、PC・スマホからすぐに使えます。",
+  ALL: "ピコプラで遊べる無料のブラウザゲームと便利ツールの一覧。登録なしで、PC・スマホからすぐに使えます。",
   GAME: "2048・スネーク・マインスイーパーなど、無料で遊べるブラウザゲームの一覧。登録なしで、PC・スマホからすぐに遊べます。ランキングにも参加できます。",
   TOOL: "ルーレット・割り勘計算・文字数カウンターなど、無料で使える便利ツールの一覧。登録なしで、PC・スマホからすぐに使えます。",
 };

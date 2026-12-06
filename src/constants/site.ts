@@ -1,9 +1,9 @@
 // サイト全体の情報（SEO・共有用の画像・サイトマップで使う）
 
-export const SITE_NAME = "PlayHub";
+export const SITE_NAME = "ピコプラ";
 
 // 本番の URL。正規 URL（canonical）・サイトマップ・共有用の画像の絶対 URL に使う
-export const SITE_URL = "https://playhub-jp.com";
+export const SITE_URL = "https://pikopla.com";
 
 export const SITE_DESCRIPTION =
   "2048・スネーク・マインスイーパーなどのパズルゲームと、ルーレット・割り勘計算などの便利ツールを、登録なし・無料でブラウザからすぐに使えるサイト。";
@@ -21,7 +21,7 @@ export const GA_MEASUREMENT_ID = "G-ZHWZPFG4NQ";
 export const CONTACT_FORM_URL = "https://forms.gle/Uo9GxTXQP9ZA3wTb6";
 
 // 規約・ポリシーの制定日・改定日（内容を変えたら更新する）
-export const LEGAL_UPDATED_AT = "2026年12月5日";
+export const LEGAL_UPDATED_AT = "2026年12月6日";
 
 // 共有用の画像の既定（src/app/opengraph-image.tsx で作る）
 export const DEFAULT_OG_IMAGE = "/opengraph-image";

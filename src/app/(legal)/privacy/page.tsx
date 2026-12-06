@@ -6,7 +6,7 @@ import { LegalDocument, LegalLink, LegalList, LegalSection } from "@/app/(legal)
 
 export const metadata: Metadata = pageMetadata({
   title: "プライバシーポリシー",
-  description: "PlayHub で取得する情報と、その利用目的・管理方法・お問い合わせ窓口について。",
+  description: "ピコプラで取得する情報と、その利用目的・管理方法・お問い合わせ窓口について。",
   path: ROUTES.privacy,
 });
 

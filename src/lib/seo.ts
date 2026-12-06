@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { DEFAULT_OG_IMAGE, SITE_NAME } from "@/constants/site";
 
 type PageMetadataOptions = {
-  // ページのタイトル（ルートレイアウトの title.template で「| PlayHub」が付く）
+  // ページのタイトル（ルートレイアウトの title.template で「| ピコプラ」が付く）
   title: string;
-  // 「| PlayHub」を付けず、title をそのまま使う（ホーム）
+  // 「| ピコプラ」を付けず、title をそのまま使う（ホーム）
   absoluteTitle?: boolean;
   description: string;
   // 正規 URL のパス（クエリを含めてよい）。SITE_URL（metadataBase）からの相対

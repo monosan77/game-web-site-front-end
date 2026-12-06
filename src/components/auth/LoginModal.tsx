@@ -18,14 +18,14 @@ const MODE_TEXTS: Record<
 > = {
   login: {
     title: "おかえりなさい",
-    description: "PlayHubにログインして、スコアを記録しよう。",
+    description: "ピコプラにログインして、スコアを記録しよう。",
     googleLabel: "Googleでログイン",
     switchPrompt: "アカウントをお持ちでない方は",
     switchLabel: "新規登録",
   },
   register: {
     title: "はじめまして",
-    description: "PlayHubに登録して、ランキングに参加しよう。",
+    description: "ピコプラに登録して、ランキングに参加しよう。",
     googleLabel: "Googleで登録",
     switchPrompt: "すでにアカウントをお持ちの方は",
     switchLabel: "ログイン",
