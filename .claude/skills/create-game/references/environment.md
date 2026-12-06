@@ -18,7 +18,8 @@
 | リポジトリ | `~/repos/game-web-site/{front-end,back-end,doc-repo}` | 作業ディレクトリの親に、GitHub のリポジトリ名のフォルダ（`game-web-site-front-end` など）。`ls ..` で確かめる |
 | back-end | Docker Compose で動いている（`make -C <back-end> ps`）。ソースはマウントされているので、再起動するだけで反映される | 毎回止まった状態から始まる。必要になったら、Docker が動いているかを確かめて（`docker info`。止まっていれば dockerd を起動する）、`make -C <back-end> up-host` をバックグラウンドで実行する（`make up` はクラウドでは使えない。doc-repo の 05-workflow/workflow.md） |
 | front-end の dev サーバー | ユーザーが自分のターミナルで動かしている。こちらからは起動・停止しない | 必要なら自分で起動する（`npm run dev` をバックグラウンドで）。終わったら止める |
-| ブラウザでの確認 | ユーザーが `http://localhost:3000` で遊ぶ | できない。画面の確認は、PR の CI の E2E と、本番の下書きでユーザーがする（SKILL.md「ブランチとマージの順番」） |
+| ブラウザでの確認 | ユーザーが `http://localhost:3000` で遊ぶ（画像・GIF は頼まれたときだけ撮る） | ユーザーは遊べない（クラウドで起動した画面は、スマホから開けない）。マージの前に、端末サイズごとの画像・GIF を撮って見てもらう（`preview.md`）。手触りは本番の下書きで確かめてもらう（SKILL.md「ブランチとマージの順番」） |
+| PR | `gh` がない。push して `https://github.com/monosan77/<リポジトリ>/pull/new/<ブランチ>` を渡し、作ってもらう | `gh api` で自分で作る（SKILL.md「PR の作り方と、確認をお願いするときの URL」） |
 | push の前のチェック | lefthook が lint・型チェック・整形・ビルド・E2E を実行する | lefthook は止めている（`LEFTHOOK=0`）。下の「2. lint と型チェック」を自分で実行する |
 
 以下、`<front-end>` `<back-end>` はそれぞれのリポジトリのフォルダを指す。
