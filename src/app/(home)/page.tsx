@@ -14,7 +14,7 @@ import { NEW_GAMES_SIZE, NEW_TOOLS_SIZE, RECOMMENDED_GAMES_SIZE } from "@/app/(h
 
 const HOME_TITLE = `${SITE_NAME}｜無料で遊べるブラウザゲーム・便利ツール`;
 
-// ホームは「| PlayHub」を付けない
+// ホームは「| ピコプラ」を付けない
 export const metadata: Metadata = pageMetadata({
   title: HOME_TITLE,
   absoluteTitle: true,

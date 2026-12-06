@@ -4,10 +4,10 @@ import { GA_MEASUREMENT_ID } from "../src/constants/site";
 // アクセス解析（Google アナリティクス 4）が、本番のドメインでだけ動き、イベントを取りこぼさないことを確かめる。
 // GA4 には実際には送らず、送信を成功したことにして中身だけを見る
 
-// playhub-jp.com を、テストで動かしているサーバー（playwright.config.ts の baseURL と同じ localhost:3000）に向ける。
+// pikopla.com を、テストで動かしているサーバー（playwright.config.ts の baseURL と同じ localhost:3000）に向ける。
 // 127.0.0.1 と書くと、サーバーが IPv6 の ::1 だけで待ち受けている環境（GitHub の CI）でつながらないため、localhost にする。
 // ブラウザの起動のしかたの指定は describe の中に書けないため、ファイル全体に効かせる（localhost のテストには影響しない）
-test.use({ launchOptions: { args: ["--host-resolver-rules=MAP playhub-jp.com localhost:3000"] } });
+test.use({ launchOptions: { args: ["--host-resolver-rules=MAP pikopla.com localhost:3000"] } });
 
 test("手元のドメインでは、Google アナリティクスを読み込まない", async ({ page }) => {
   const requests: string[] = [];
@@ -43,7 +43,7 @@ test.describe("本番のドメインで開いたとき", () => {
       return route.fulfill({ status: 204 });
     });
 
-    await page.goto("http://playhub-jp.com/play/2048");
+    await page.goto("http://pikopla.com/play/2048");
 
     await expect.poll(() => events.map((e) => e.name)).toEqual(expect.arrayContaining(["page_view", "play_content"]));
     expect(events.every((e) => e.tid === GA_MEASUREMENT_ID)).toBe(true);

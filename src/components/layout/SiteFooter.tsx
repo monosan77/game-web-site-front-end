@@ -65,7 +65,7 @@ export function SiteFooter() {
 
         <div className="mt-10 flex flex-col items-center gap-2 border-t border-border pt-6 sm:flex-row sm:justify-between">
           <Text as="p" variant="label" tone="muted" className="font-normal">
-            © 2026 PlayHub. All rights reserved.
+            © 2026 ピコプラ. All rights reserved.
           </Text>
           <Text as="p" variant="label" tone="muted" className="font-normal">
             随時コンテンツ更新中 🎮

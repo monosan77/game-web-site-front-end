@@ -13,7 +13,7 @@ export function LogoMark() {
       >
         <Gamepad2 size={18} className="text-white" />
       </span>
-      <span className="text-lg font-bold tracking-[-0.45px] text-foreground">PlayHub</span>
+      <span className="text-lg font-bold tracking-[-0.45px] text-foreground">ピコプラ</span>
     </span>
   );
 }

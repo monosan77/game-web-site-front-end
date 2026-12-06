@@ -1,9 +1,9 @@
-# PlayHub（front-end）
+# ピコプラ（front-end）
 
-ブラウザだけで遊べるミニゲームと、日常で使える便利ツールを集めたサイト **PlayHub** の front-end です。
+ブラウザだけで遊べるミニゲームと、日常で使える便利ツールを集めたサイト **ピコプラ** の front-end です。
 ゲームはスコアを登録してランキングで競えます。インストールや登録なしで、PC でもスマホでもすぐに使えます。
 
-- サイト: https://playhub-jp.com （一般公開の準備中です）
+- サイト: https://pikopla.com （2026年12月に PlayHub から改名）
 - back-end（Spring Boot）: [monosan77/game-web-site-back-end](https://github.com/monosan77/game-web-site-back-end)
 
 | 一覧（PC） | トップ（スマホ） | 詳細（スマホ） | プレイ中（スマホ） |

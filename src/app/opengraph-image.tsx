@@ -1,8 +1,8 @@
 import { ImageResponse } from "next/og";
 
 // SNS などで共有したときの画像（サイト共通）。詳細画面はゲーム・ツールのサムネイルを使う（lib/seo.ts）。
-// next/og が同梱するフォントは英字のみのため、文字は英字にする
-export const alt = "PlayHub";
+// next/og が同梱するフォントは英字のみのため、文字は英字にする（サイト名「ピコプラ」は Pikopla と書く）
+export const alt = "ピコプラ";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -56,7 +56,7 @@ export default function OpengraphImage() {
       >
         <Gamepad size={120} />
       </div>
-      <div style={{ display: "flex", fontSize: 120, fontWeight: 700, letterSpacing: -3 }}>PlayHub</div>
+      <div style={{ display: "flex", fontSize: 120, fontWeight: 700, letterSpacing: -3 }}>Pikopla</div>
       <div style={{ display: "flex", fontSize: 40, opacity: 0.9 }}>Free browser games &amp; tools</div>
     </div>,
     size,

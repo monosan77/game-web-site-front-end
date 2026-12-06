@@ -11,7 +11,7 @@ async function jsonLdTypes(page: Page): Promise<string[]> {
 test("詳細画面に、正規 URL・共有用の画像・構造化データ（ゲーム・パンくず）がある", async ({ page }) => {
   await page.goto("/contents/snake");
 
-  await expect(page).toHaveTitle(/^スネーク.*\| PlayHub$/);
+  await expect(page).toHaveTitle(/^スネーク.*\| ピコプラ$/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${SITE_URL}/contents/snake`);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/images\/games\/.+\.png$/);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /.+/);

@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 // スマホの「ホーム画面に追加」で使う情報。アイコンは scripts/generate-icons.mjs で作る
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "PlayHub",
-    short_name: "PlayHub",
+    name: "ピコプラ",
+    short_name: "ピコプラ",
     description: "ブラウザだけで遊べるパズルゲームと便利なツールを収録したプラットフォーム",
     start_url: "/",
     display: "standalone",

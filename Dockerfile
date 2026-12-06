@@ -2,7 +2,7 @@
 # トップページなど ISR のページはビルド時にも生成されるため、ビルド時に back-end を呼び出せる必要がある。
 #
 #   docker build \
-#     --build-arg API_BASE_URL=https://api.playhub-jp.com/api/v1 \
+#     --build-arg API_BASE_URL=https://api.pikopla.com/api/v1 \
 #     --secret id=x_origin_verify,env=X_ORIGIN_VERIFY \
 #     -t <ECR>:<tag> .
 

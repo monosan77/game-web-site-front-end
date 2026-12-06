@@ -8,7 +8,7 @@ import { LegalDocument, LegalLink, LegalList, LegalSection } from "@/app/(legal)
 
 export const metadata: Metadata = pageMetadata({
   title: "お問い合わせ",
-  description: "PlayHub へのご意見・不具合の報告・アカウントの削除・個人情報についてのお問い合わせ窓口です。",
+  description: "ピコプラへのご意見・不具合の報告・アカウントの削除・個人情報についてのお問い合わせ窓口です。",
   path: ROUTES.contact,
 });
 
@@ -16,7 +16,7 @@ export default function ContactPage() {
   return (
     <LegalDocument title="お問い合わせ">
       <LegalSection title="お問い合わせの方法">
-        <p>PlayHub へのお問い合わせは、下のフォームからお送りください。</p>
+        <p>ピコプラへのお問い合わせは、下のフォームからお送りください。</p>
         {CONTACT_FORM_URL ? (
           <div>
             <a

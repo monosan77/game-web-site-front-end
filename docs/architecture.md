@@ -200,7 +200,7 @@ app/contents/[slug]
 
 ### SEO（検索エンジン向けの情報）
 - ページのメタデータは `lib/seo.ts` の `pageMetadata` で作る（タイトル・説明・正規 URL・共有用の画像・noindex）。`openGraph` や `twitter` は子のページで書くと親の値がまるごと置き換わるため、画像も含めて毎回すべて指定する
-- タイトルはルートレイアウトの `title.template` で「〇〇 | PlayHub」になる（ページでは「| PlayHub」を書かない）
+- タイトルはルートレイアウトの `title.template` で「〇〇 | ピコプラ」になる（ページでは「| ピコプラ」を書かない）
 - 検索から来てもらう入口は、ホーム・一覧（種類ごと）・詳細。プレイ画面・キーワード検索の結果・ログインした人だけのページは noindex にする
 - 詳細画面には構造化データ（ゲームは `VideoGame`、ツールは `WebApplication`、あわせて `BreadcrumbList`）を `components/common/JsonLd` で出す（`contents/[slug]/_utils/structuredData.ts`）
 - 共有用の画像は、詳細・プレイ画面はゲーム・ツールのサムネイル、それ以外は `app/opengraph-image.tsx`（ロゴ入りの画像）
