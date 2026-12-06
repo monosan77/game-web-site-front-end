@@ -146,9 +146,10 @@ export function SolitaireGame(props: GameProps) {
 
   return (
     // PC: 盤面は縦長なので、全体が画面の高さに収まるよう、幅を「(画面の高さ − ヘッダー・スコア・操作説明など) ÷ 縦横比」までにする。
-    // スマホ・タブレット: 高さで幅を絞るとカードが小さくなって操作しづらいので、画面の幅いっぱいに使う（下の説明文はスクロールで見る）
+    // スマホ（指で操作する・幅 640px 未満）: 高さで幅を絞るとカードが小さくなって操作しづらいので、画面の幅いっぱいに使う（下の説明文はスクロールで見る）。
+    // タブレットは幅いっぱいにすると縦に長くなりすぎるので、PC と同じく高さで絞る
     <div
-      className="mx-auto flex w-full max-w-(--board-max-width) flex-col gap-2 pointer-coarse:max-w-none"
+      className="mx-auto flex w-full max-w-(--board-max-width) flex-col gap-2 pointer-coarse:max-sm:max-w-none"
       style={{ "--board-max-width": `max(300px, calc((100dvh - 21rem) / ${BOARD_ASPECT}))` } as CSSProperties}
     >
       <div className="flex w-full items-center justify-between gap-2 text-sm font-bold tabular-nums">
