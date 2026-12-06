@@ -49,20 +49,27 @@ jobs:
       - name: Log in to ECR
         run: aws ecr get-login-password | docker login --username AWS --password-stdin "${ECR_REPOSITORY%%/*}"
 
-      # 秘密ヘッダーの値は BuildKit の secret で渡し、イメージには残さない
+      # 秘密ヘッダーの値は BuildKit の secret で渡し、イメージには残さない。
+      # 同じコミットをもう一度デプロイするとき（Run workflow で手動で動かしたときなど）は、イメージがすでにある。
+      # ECR はタグを上書きできない設定なので、ビルドと push を飛ばして、そのイメージを使う
       - name: Build and push image
         id: image
         run: |
-          X_ORIGIN_VERIFY=$(aws ssm get-parameter --name /playhub/prod/X_ORIGIN_VERIFY \
-            --with-decryption --query Parameter.Value --output text)
-          echo "::add-mask::$X_ORIGIN_VERIFY"
-          export X_ORIGIN_VERIFY
           IMAGE="$ECR_REPOSITORY:${GITHUB_SHA::7}"
-          docker build --provenance=false \
-            --build-arg API_BASE_URL="$API_BASE_URL" \
-            --secret id=x_origin_verify,env=X_ORIGIN_VERIFY \
-            -t "$IMAGE" .
-          docker push "$IMAGE"
+          if aws ecr batch-get-image --repository-name "${ECR_REPOSITORY#*/}" --image-ids imageTag="${GITHUB_SHA::7}" \
+              --query 'images[0].imageId.imageTag' --output text | grep -q "${GITHUB_SHA::7}"; then
+            echo "イメージ $IMAGE はすでにあるので、ビルドを飛ばす"
+          else
+            X_ORIGIN_VERIFY=$(aws ssm get-parameter --name /playhub/prod/X_ORIGIN_VERIFY \
+              --with-decryption --query Parameter.Value --output text)
+            echo "::add-mask::$X_ORIGIN_VERIFY"
+            export X_ORIGIN_VERIFY
+            docker build --provenance=false \
+              --build-arg API_BASE_URL="$API_BASE_URL" \
+              --secret id=x_origin_verify,env=X_ORIGIN_VERIFY \
+              -t "$IMAGE" .
+            docker push "$IMAGE"
+          fi
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
 
       # 最新のタスク定義のイメージだけを差し替えて新しいリビジョンを登録する
