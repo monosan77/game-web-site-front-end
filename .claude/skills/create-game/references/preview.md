@@ -11,8 +11,9 @@
 1. 端末サイズ
 2. 撮るタイミング
 3. 撮り方
-4. 渡し方
-5. 公開したら消す
+4. サムネイル
+5. 渡し方
+6. 公開したら消す
 
 ## 1. 端末サイズ
 
@@ -100,6 +101,16 @@ export async function movie(page, { size }) {
   await page.goto(`/play/${slug}`);
   // …始めて少し遊ぶ…
 }
+
+// サムネイルの候補（--thumbnails のときだけ、PC の画面で呼ばれる。下の「4. サムネイル」）。
+// candidate(見出し) で、その時点のプレイ画面を 3:2 で切り抜く。いちばん良いものを最初に撮る（最大3つ）
+export async function thumbnails(page, { candidate }) {
+  await page.goto(`/play/${slug}`);
+  // …見栄えのする場面まで遊ぶ…
+  await candidate("盤面が埋まってきたところ");
+  // …別の場面…
+  await candidate("コンボが出たところ");
+}
 ```
 
 - スワイプやドラッグは `page.mouse`（`move` → `down` → `move(…, { steps: 5 })` → `up`）で行う。タッチの端末でも、ゲームの pointer イベントに届く
@@ -108,14 +119,30 @@ export async function movie(page, { size }) {
 
 ### 撮る
 
+サムネイルの候補を先に撮り、1つ目を `main.png` として置いてから、ほかの画面を撮る（詳細ページの画像に、サムネイルが入った見え方が写るように）。
+
 ```bash
 cd <front-end>
-node .claude/skills/create-game/scripts/capture-preview.mjs <スクラッチパッド>/preview/<slug>.mjs <スクラッチパッド>/preview/<slug>
+O=<スクラッチパッド>/preview/<slug>
+node .claude/skills/create-game/scripts/capture-preview.mjs <スクラッチパッド>/preview/<slug>.mjs "$O" --thumbnails
+mkdir -p public/images/<games または tools>/<名前> && cp "$O/thumbnail-1.png" public/images/<games または tools>/<名前>/main.png
+# front-end を起動し直す（scripts/start-standalone.sh は起動のたびに public をコピーするので、ビルドし直さなくてよい）
+node .claude/skills/create-game/scripts/capture-preview.mjs <スクラッチパッド>/preview/<slug>.mjs "$O"
 ```
 
 出力フォルダに、PNG（`01-detail-phone.png` など）・GIF（`movie-phone.gif`・`movie-pc.gif`）と、それを並べた `README.md` ができる。最後に、ブラウザで起きたエラーがあれば表示される（あれば直す）。5サイズと GIF 2つで、1分前後かかる。
 
-## 4. 渡し方
+## 4. サムネイル
+
+サムネイルも Playwright で撮り、下書きの PR に最初から入れる。ユーザーが撮ってアップロードする手間と、サムネイルのためだけの PR をなくすため。
+
+- 形は、今あるサムネイルに合わせる。PC の画面（1366×768、1.5倍）で、ゲームはスコア・本体・操作の案内を、ツールは本体の中身を、まわりを少し含めて 3:2 で切り抜く（`candidate(見出し, Locator)` で切り抜く要素を変えられる）。一覧のカードと詳細の上の画像は横長で `object-cover` なので、上下が少し切れる
+- **見栄えのする場面を作って撮る。** 始めたばかりの空の盤面ではなく、盤面が埋まってきた・大きな数字や色の違うものが並んでいる・演出が出ている、など何のゲームか一目で分かる場面。ツールは、入力した例と結果が出ている画面（例の値は、実際に使いそうなもの）
+- 候補は2〜3つ、違う場面で撮る。いちばん良いと思うものを1つ目にし、`public/images/<games または tools>/<名前>/main.png` に置いて front-end の PR に入れる。back-end の PR の `thumbnail_url` にも、最初からこのパスを書いておく
+- 撮ったら画像を自分で見る（切れ方・写っている値・スコアの数字が不自然でないか）
+- 候補は README の先頭に「サムネイルの候補」として並ぶ。ユーザーが別の番号を選んだら、その画像を `main.png` にして同じ PR に push する（マージの前なので、ファイル名は変えなくてよい）。ユーザーが自分で撮った画像にしたいと言ったら、SKILL.md「6. サムネイルを設定する」のアップロードの手順にする
+
+## 5. 渡し方
 
 `previews` ブランチの `<slug>/` に置いて push する。作業ブランチを切り替えずに済むよう、別のフォルダ（worktree）で扱う。
 
@@ -137,6 +164,6 @@ git worktree remove "$P"
 - 撮り直したら、同じフォルダを置き換えて push する（前の画像は履歴に残るだけで、ページには最新だけが出る）
 - front-end は公開リポジトリなので、画像も誰でも見られる。コードは PR の時点で公開されているので、実質は変わらない
 
-## 5. 公開したら消す
+## 6. 公開したら消す
 
-公開の PR（`R__contents.sql` を `true` にする）を作るときに、`previews` ブランチの `<slug>/` を消して push する（上の手順で、`rm -rf "$P/<slug>"` のあと `git -C "$P" add -A` → commit → push）。
+公開の PR（`R__contents.sql` を `true` にする）を作るときに、`previews` ブランチの `<slug>/` を消して push する（「5. 渡し方」の手順で、`rm -rf "$P/<slug>"` のあと `git -C "$P" add -A` → commit → push）。

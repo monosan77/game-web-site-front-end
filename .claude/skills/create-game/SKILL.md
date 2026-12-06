@@ -104,15 +104,15 @@ PlayHub は「ゲーム・便利ツールのプラットフォーム」で、ゲ
 流れと、間違えやすいところ:
 
 1. **back-end を先に push して PR を作る**。front-end の CI は、動いた時点で back-end に同じ名前のブランチがなければ main を使い、「contents に登録されていない」で失敗する。front-end を先に push してしまったら、back-end を push したあとで front-end の PR の CI を Re-run する。back-end の PR の CI の E2E は front-end の main を相手に動くが、下書きは一覧に出ず、本体もまだないので対象にならず、通る
-2. **画面を撮り、自分で見て直す**（クラウドでは必ず。`references/preview.md`）。端末サイズごとの画像と GIF を `previews` ブランチに push する
+2. **画面とサムネイルを撮り、自分で見て直す**（クラウドでは必ず。`references/preview.md`）。サムネイルの候補の1つ目を front-end の PR に入れ、端末サイズごとの画像・GIF・サムネイルの候補を `previews` ブランチに push する
 3. **front-end を push して PR を作る**
 4. **下書きができたことを報告する（フェーズ7）**。ここまでを済ませてから、1回の返答にまとめる。途中（画像だけ・PR の片方だけ）で区切って返さない
-   - 画像の URL（`previews`）と、画像で気づいたこと
+   - 画像の URL（`previews`）と、画像で気づいたこと。サムネイルの候補がいくつあり、どれを PR に入れたか（ほかにしたいときは番号で伝えてもらう）
    - back-end・front-end の PR の URL。**マージは back-end → front-end の順**で、それぞれ CI が通ってからにしてもらう（back-end は下書きなので、本番に出ても誰にも見えない）
    - マージしたあとに確かめる本番の URL
    - 画像を見て見た目を直したくなったら、マージの前に直して撮り直し、同じ PR に push する（push の前に、PR がマージ済みでないかを確かめる。doc-repo の 05-workflow/workflow.md）
 5. **本番で確かめてもらう**: front-end がデプロイされたら、`https://playhub-jp.com/contents/<slug>`（詳細。「下書き」と出る）と `/play/<slug>`（プレイ）をスマホでも開いてもらう。直したいところがあれば、同じ流れ（front-end の修正 PR、説明なら back-end の PR）で直す
-6. **公開する**: back-end で `R__contents.sql` のその行の最後を `true` にする PR を作る（ブランチ名は `publish/<slug>` など）。CI が通ったらユーザーがマージする。デプロイの起動時に公開した日時が入り、試しのスコアとプレイ回数が消える。同じときに `previews` ブランチのそのゲームのフォルダを消す（`references/preview.md`「5. 公開したら消す」）
+6. **公開する**: back-end で `R__contents.sql` のその行の最後を `true` にする PR を作る（ブランチ名は `publish/<slug>` など）。CI が通ったらユーザーがマージする。デプロイの起動時に公開した日時が入り、試しのスコアとプレイ回数が消える。同じときに `previews` ブランチのそのゲームのフォルダを消す（`references/preview.md`「6. 公開したら消す」）
    - 一覧・ホームの新着・サイトマップ・詳細の「下書き」の表示は、ISR のキャッシュのため、遅くとも1時間で切り替わる
 
 #### PR の作り方と、確認をお願いするときの URL
@@ -136,9 +136,11 @@ PlayHub は「ゲーム・便利ツールのプラットフォーム」で、ゲ
 
 ### 6. サムネイルを設定する
 
-サムネイルはユーザーが用意する。プレイ画面のスクリーンショットを、ゲームは `public/images/games/<名前>/main.png`、ツールは `public/images/tools/<名前>/main.png` に置いてもらう（フォルダ名は slug だったり camelCase だったりするので、置かれた場所をそのまま使う。場所を言われなかったら探す）。
+**サムネイルは Playwright で撮り、下書きの PR に最初から入れる**（`references/preview.md`「4. サムネイル」）。候補を2〜3つ撮って、下書きができた報告で見てもらい、別の候補を選ばれたら差し替える。back-end の `thumbnail_url` も最初から書いておく。下書きの back-end を先にマージしてから front-end をマージするまでの間はサムネイルが出ないが、下書きは誰にも見えないので構わない。
 
-クラウド（スマホ）で作っているときは、本番の下書きのプレイ画面をスマホでスクリーンショットしてもらい、GitHub（スマホのブラウザ）で front-end の作業ブランチの `public/images/<games または tools>/<名前>/` に「Add file → Upload files」で `main.png` としてアップロードしてもらう。アップロードされたら `git pull` で取り込んでから確かめる。`previews` で撮ったプレイ中の画像（スマホ）をそのまま使ってよいかを先に聞くと、アップロードの手間を省ける。front-end の本体をマージしたあとなら、サムネイル用の新しいブランチ（front-end の画像と back-end の `thumbnail_url`）を作り、公開の PR より前にマージしてもらう。
+ユーザーが自分で撮った画像にしたいと言ったときは、次の手順にする。プレイ画面のスクリーンショットを、ゲームは `public/images/games/<名前>/main.png`、ツールは `public/images/tools/<名前>/main.png` に置いてもらう（フォルダ名は slug だったり camelCase だったりするので、置かれた場所をそのまま使う。場所を言われなかったら探す）。
+
+クラウド（スマホ）で作っているときは、本番の下書きのプレイ画面をスマホでスクリーンショットしてもらい、GitHub（スマホのブラウザ）で front-end の作業ブランチの `public/images/<games または tools>/<名前>/` に「Add file → Upload files」で `main.png` としてアップロードしてもらう。アップロードされたら `git pull` で取り込んでから確かめる。front-end の本体をマージしたあとなら、サムネイル用の新しいブランチ（front-end の画像と back-end の `thumbnail_url`）を作り、公開の PR より前にマージしてもらう。
 
 - 置かれたら画像を見て確認し（写っている値が正しいかも見る）、`R__contents.sql` のその行の `thumbnail_url` を置かれたパスに書き換える
 - 公開後に画像を差し替えるときは、ファイル名を変える（`main-v2.png` など）。ブラウザや CDN に古い画像が残るのを防ぐため
