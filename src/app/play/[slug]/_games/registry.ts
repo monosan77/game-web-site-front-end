@@ -174,6 +174,21 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "置きたいマスをタップ（点のあるマスに置ける）",
     },
   },
+  "air-hockey": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/airHockey/AirHockeyGame").then((mod) => mod.AirHockeyGame),
+      {
+        ssr: false,
+      },
+    ),
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "マウスでマレットを動かす（矢印キー / WASD でも動かせる） ・ スペースで一時停止",
+      touch: "指でなぞってマレットを動かす（マレットは指の少し上に出る）",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
