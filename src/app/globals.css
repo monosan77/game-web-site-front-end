@@ -72,6 +72,28 @@
   --animate-clear-score: clear-score 900ms ease-out forwards;
   --animate-combo-glow: combo-glow 900ms ease-in-out infinite;
   --animate-card-flip: card-flip 220ms ease-out;
+  /* リバーシの石が返る。遅れ（animation-delay）の間は元の色のまま見せるため both */
+  --animate-stone-flip: stone-flip 260ms ease-in-out both;
+
+  /* リバーシの石が返る。--stone-from の色で横に縮み、--stone-to の色で開く */
+  @keyframes stone-flip {
+    0% {
+      transform: scaleX(1);
+      background: var(--stone-from);
+    }
+    49.9% {
+      transform: scaleX(0);
+      background: var(--stone-from);
+    }
+    50% {
+      transform: scaleX(0);
+      background: var(--stone-to);
+    }
+    100% {
+      transform: scaleX(1);
+      background: var(--stone-to);
+    }
+  }
 
   /* トランプのカードが表になる（横に縮んだところから開く） */
   @keyframes card-flip {
