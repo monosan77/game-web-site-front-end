@@ -161,6 +161,19 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "ドラッグで動かす ・ タップで置ける場所へ自動で動かす ・ 山札をタップでめくる",
     },
   },
+  reversi: {
+    component: dynamic(() => import("@/app/play/[slug]/_games/reversi/ReversiGame").then((mod) => mod.ReversiGame), {
+      ssr: false,
+    }),
+    // 順番に打つゲームで、時間の制限がない
+    pausable: false,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "置きたいマスをクリック（点のあるマスに置ける）",
+      touch: "置きたいマスをタップ（点のあるマスに置ける）",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
