@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* 高さの低い画面（小さいスマホ・横向きのスマホ）。プレイ画面で、盤面以外の表示を詰めて盤面を広げるのに使う */
+@custom-variant short (@media (max-height: 699.98px));
 
 @theme inline {
   --color-background: var(--background);

@@ -121,7 +121,7 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
       {GameComponent ? (
         <div
           className={cn(
-            "mx-auto flex w-full flex-1 flex-col items-center gap-5 px-4 py-6 sm:py-10",
+            "mx-auto flex w-full flex-1 flex-col items-center gap-5 px-4 py-6 sm:py-10 short:gap-3 short:py-3",
             BOARD_SIZES[game.size],
           )}
         >

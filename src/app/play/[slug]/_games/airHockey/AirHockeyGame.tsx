@@ -20,8 +20,10 @@ export function AirHockeyGame(props: GameProps) {
 
   return (
     // 縦長の台が画面の高さに収まるよう、幅を「画面の高さ − ヘッダーなど」の 2/3 までにする。
-    // 自分のゴールが画面の外に出ると守れないので、スマホでも高さに合わせて絞る
-    <div className="mx-auto flex w-full max-w-[max(240px,calc((100dvh_-_16rem)*0.667))] flex-col gap-2">
+    // 自分のゴールが画面の外に出ると守れないので、スマホでも高さに合わせて絞る（台の下の説明は画面の外に出てもよい）。
+    // 引く高さは、台より上の表示（外枠のヘッダー・スコア・対戦の行）と余白。スマホは外枠の余白が小さく、
+    // 高さの低い画面では外枠の表示が詰まる（short）ぶん、引く高さを小さくする
+    <div className="mx-auto flex w-full max-w-[max(240px,calc((100dvh_-_16rem)*0.667))] flex-col gap-2 max-sm:max-w-[max(240px,calc((100dvh_-_14rem)*0.667))] short:max-w-[max(240px,calc((100dvh_-_10.5rem)*0.667))] short:max-sm:max-w-[max(240px,calc((100dvh_-_10.5rem)*0.667))]">
       <div className="flex items-center justify-between gap-2 text-sm font-bold">
         <div className="flex min-w-0 items-baseline gap-2">
           <span className="shrink-0 text-primary">対戦 {hud.match}</span>
