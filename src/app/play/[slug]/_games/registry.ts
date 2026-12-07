@@ -222,6 +222,20 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "指でなぞって位置を決め、指を離すと落ちる",
     },
   },
+  pinball: {
+    component: dynamic(() => import("@/app/play/[slug]/_games/pinball/PinballGame").then((mod) => mod.PinballGame), {
+      ssr: false,
+    }),
+    pausable: true,
+    // スペースは打ち出しに使う
+    pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "← / Z で左、→ / ／ で右のフリッパー ・ スペース / ↓ を押して離すと打ち出す ・ P で一時停止",
+      touch: "画面の左半分で左、右半分で右のフリッパー ・ 押して離すと打ち出す",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
