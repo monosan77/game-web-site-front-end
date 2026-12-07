@@ -19,10 +19,11 @@ import {
   GAME_OVER_DELAY_MS,
   STEP,
 } from "@/app/play/[slug]/_games/pinball/constants";
-import { drawFrame } from "@/app/play/[slug]/_games/pinball/draw";
+import { drawFrame, ITEM_LABELS } from "@/app/play/[slug]/_games/pinball/draw";
 import {
   createInitialState,
   releaseCharge,
+  scoreMultiplier,
   setFlipper,
   startCharge,
   step,
@@ -34,12 +35,20 @@ import {
 import {
   playBumper,
   playDrain,
+  playEject,
   playFlip,
+  playHole,
+  playItemGet,
+  playItemHit,
+  playItemSpawn,
+  playJackpot,
   playLane,
   playLaunch,
+  playMultiball,
   playMultiplier,
   playSave,
   playSling,
+  playSpinner,
   playTarget,
 } from "@/app/play/[slug]/_games/pinball/sounds";
 
@@ -50,7 +59,23 @@ const LEFT_KEYS = new Set(["ArrowLeft", "z", "Z"]);
 const RIGHT_KEYS = new Set(["ArrowRight", "/", "?"]);
 const LAUNCH_KEYS = new Set([" ", "ArrowDown"]);
 
+// アイテムを取ったときに出す文字
+function itemMessage(event: Extract<PinballEvent, { type: "item" }>) {
+  switch (event.kind) {
+    case "bonus":
+      return `ボーナス +${event.points}`;
+    case "save":
+      return "ボールセーブ！";
+    case "double":
+      return "得点2倍！";
+    case "multi":
+      return "マルチボール！";
+  }
+}
+
 function playEvents(effects: CanvasEffects, events: PinballEvent[]) {
+  // スピナーは1フレームに何回も回ることがあるので、音は1回だけ鳴らす
+  if (events.some((event) => event.type === "spinner")) playSpinner();
   for (const event of events) {
     switch (event.type) {
       case "flip":
@@ -85,6 +110,62 @@ function playEvents(effects: CanvasEffects, events: PinballEvent[]) {
         break;
       case "launch":
         playLaunch(event.power);
+        break;
+      case "hole":
+        addRing(effects, event.x, event.y, { color: COLORS.hole, radius: 30, width: 3, life: 0.4 });
+        addPopup(effects, event.x - 20, event.y - 24, `+${event.points}`, { color: COLORS.hole, size: 12 });
+        playHole();
+        break;
+      case "jackpot":
+        burst(effects, event.x, event.y, { color: COLORS.hole, count: 24, speed: 220, size: 3 });
+        addPopup(effects, 135, 150, `JACKPOT +${event.points}`, { color: COLORS.hole, size: 18, life: 1.3 });
+        shake(effects, 4, 0.3);
+        playJackpot();
+        break;
+      case "eject":
+        playEject();
+        break;
+      case "multiball":
+        addPopup(effects, 135, 130, "マルチボール！", { color: COLORS.items.multi, size: 22, life: 1.5 });
+        shake(effects, 4, 0.35);
+        playMultiball();
+        break;
+      case "multiballEnd":
+      case "doubleEnd":
+      case "spinner":
+        break;
+      case "itemSpawn":
+        addRing(effects, event.x, event.y, { color: COLORS.items[event.kind], radius: 26, width: 2, life: 0.5 });
+        playItemSpawn();
+        break;
+      case "itemHit":
+        burst(effects, event.x, event.y, { color: COLORS.items[event.kind], count: 8, speed: 130, size: 2.5 });
+        addPopup(effects, event.x, event.y - 18, `あと${event.hitsLeft}`, {
+          color: COLORS.items[event.kind],
+          size: 11,
+        });
+        shake(effects, 2, 0.12);
+        playItemHit();
+        break;
+      case "item":
+        burst(effects, event.x, event.y, { color: COLORS.items[event.kind], count: 20, speed: 200, size: 3 });
+        addRing(effects, event.x, event.y, { color: COLORS.items[event.kind], radius: 36, width: 3, life: 0.4 });
+        // マルチボールは、そちらのイベントで大きく出す
+        if (event.kind !== "multi") {
+          addPopup(effects, event.x, event.y - 22, itemMessage(event), {
+            color: COLORS.items[event.kind],
+            size: 14,
+            life: 1.2,
+          });
+        }
+        playItemGet();
+        break;
+      case "itemExpire":
+        burst(effects, event.x, event.y, { color: "rgba(148, 163, 184, 0.8)", count: 6, speed: 60, size: 2 });
+        addPopup(effects, event.x, event.y - 16, `${ITEM_LABELS[event.kind].name} 消えた`, {
+          color: "rgba(148, 163, 184, 0.9)",
+          size: 9,
+        });
         break;
       case "save":
         addPopup(effects, 135, 380, "BALL SAVE!", { color: COLORS.save, size: 16, life: 1.2 });
@@ -122,8 +203,8 @@ function useCanvasWidth(canvasRef: RefObject<HTMLCanvasElement | null>) {
 
 const hudOf = (state: PinballState): PinballHud => ({
   phase: state.phase,
-  balls: state.balls,
-  multiplier: state.multiplier,
+  balls: state.ballsLeft,
+  multiplier: scoreMultiplier(state),
 });
 
 export function usePinball(
