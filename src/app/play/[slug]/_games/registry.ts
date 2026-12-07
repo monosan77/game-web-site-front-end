@@ -205,6 +205,23 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "マスをタップして、下の数字ボタンで入れる",
     },
   },
+  "marutto-merge": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/maruttoMerge/MaruttoMergeGame").then((mod) => mod.MaruttoMergeGame),
+      {
+        ssr: false,
+      },
+    ),
+    pausable: true,
+    // スペースは落とすのに使う
+    pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "マウスで位置を決めてクリックで落とす（← → で動かしてスペースでも落とせる） ・ P で一時停止",
+      touch: "指でなぞって位置を決め、指を離すと落ちる",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
