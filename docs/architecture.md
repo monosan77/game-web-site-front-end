@@ -232,6 +232,7 @@ app/contents/[slug]
 - トランプを使うゲームは、カードの番号・マーク・数字・切り混ぜを `_games/playingCards.ts`、カード1枚の見た目（表・裏。大きさは親で決め、文字はカードの幅に合わせて変わる）を `_games/PlayingCard.tsx` で共通にする（ソリティアから使用）
 - CPU と順番に打つゲームは、CPU の手番を `_games/useCpuTurn.ts`（手番ごとの番号が変わると、少し「考えて」から `think()` の手を `onMove` に渡す。考える時間には計算時間も含める。リスタートで考え中の手を捨てる）、手番の表示（両者の名前・印・石の数などの値と、手番の側の強調・「考え中…」）を `_games/TurnIndicator.tsx` で共通にする（リバーシから使用）。CPU の手番の間に操作を受け付けないのはゲーム側で行う
 - Canvas のゲームの演出（破片・得点の浮き上がり・広がる輪・画面の揺れ）は `_games/canvasEffects.ts` を使う。ルールとは分け、ゲームループで時間を進めて描画の最後に描く（スターシューターから使用。ブロック崩し・ブロックドロップ・エンドレスジャンプは、それぞれの draw.ts に同じような演出を持っている）
+- 円の玉が転がって積み重なる物理演算は `_games/circlePhysics.ts`（重力・円どうしの当たり・壁と床・見た目の回転）。時間はいつも 1/120 秒ずつ進め（`accumulateSteps` で画面の更新と切り離す）、画面の速さ（60Hz・120Hz）でスコアが変わらないようにする（まるっとマージで追加）
 - ゲームを追加するときは `_games/<ゲーム名>/` に本体を作り、`_games/registry.ts` にコンテンツの slug で登録する（DB の `contents` にも同じ slug の行が必要）。登録のない slug は「準備中」を表示する
 - ツール（`type: TOOL`）は同じ `/play/[slug]` で、スコアのない外枠 `_components/ToolPlayView`（ヘッダーだけ）に載せる。`page.tsx` がコンテンツの type で外枠を出し分ける。ツールを追加するときは `_tools/<ツール名>/` に本体を作り、`_tools/registry.ts` に slug で登録する。設定や動いている状態をこのブラウザに覚えておくときは `_tools/useStoredState.ts`、アラーム音は `_tools/useAlarmSound.ts`（鳴らす時刻を Web Audio に予約する）、項目を1つずつ入力する欄（ルーレットの項目・チーム分けのメンバー）は `_tools/ItemListEditor.tsx`、− / ＋ で数を選ぶ部品（人数・チーム数）は `_tools/Stepper.tsx` を使う
 - 効果音は `_sound/audio.ts`（共通の AudioContext。操作のときに `primeAudio()` を呼んでから鳴らす。iPhone のマナーモード中でも鳴るよう `audioSession` を設定する）を使い、`_sound/soundSetting.ts` のオン・オフ設定に従う。効果音のあるゲーム・ツールは registry で `sound: true` にすると、ヘッダーに音のオン・オフボタンが出る（タイマーのアラームは役目上、設定に関係なく鳴らす）
@@ -317,6 +318,7 @@ src
 │   │           ├── PlayingCard.tsx
 │   │           ├── useCpuTurn.ts
 │   │           ├── TurnIndicator.tsx
+│   │           ├── circlePhysics.ts
 │   │           ├── game2048
 │   │           ├── snake
 │   │           ├── breakout
@@ -330,7 +332,8 @@ src
 │   │           ├── solitaire
 │   │           ├── reversi
 │   │           ├── airHockey
-│   │           └── numberPlace
+│   │           ├── numberPlace
+│   │           └── maruttoMerge
 │   │
 │   └── history
 │
