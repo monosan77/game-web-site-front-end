@@ -189,6 +189,22 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "指でなぞってマレットを動かす（マレットは指の少し上に出る）",
     },
   },
+  "number-place": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/numberPlace/NumberPlaceGame").then((mod) => mod.NumberPlaceGame),
+      {
+        ssr: false,
+      },
+    ),
+    // クリアタイムを競うので、止めている間は盤面を隠す
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "マスをクリックして数字キーで入れる ・ 矢印キーで移動 ・ Del で消す ・ M でメモ ・ スペースで一時停止",
+      touch: "マスをタップして、下の数字ボタンで入れる",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
