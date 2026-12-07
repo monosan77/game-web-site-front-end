@@ -236,6 +236,7 @@ app/contents/[slug]
 - ツール（`type: TOOL`）は同じ `/play/[slug]` で、スコアのない外枠 `_components/ToolPlayView`（ヘッダーだけ）に載せる。`page.tsx` がコンテンツの type で外枠を出し分ける。ツールを追加するときは `_tools/<ツール名>/` に本体を作り、`_tools/registry.ts` に slug で登録する。設定や動いている状態をこのブラウザに覚えておくときは `_tools/useStoredState.ts`、アラーム音は `_tools/useAlarmSound.ts`（鳴らす時刻を Web Audio に予約する）、項目を1つずつ入力する欄（ルーレットの項目・チーム分けのメンバー）は `_tools/ItemListEditor.tsx`、− / ＋ で数を選ぶ部品（人数・チーム数）は `_tools/Stepper.tsx` を使う
 - 効果音は `_sound/audio.ts`（共通の AudioContext。操作のときに `primeAudio()` を呼んでから鳴らす。iPhone のマナーモード中でも鳴るよう `audioSession` を設定する）を使い、`_sound/soundSetting.ts` のオン・オフ設定に従う。効果音のあるゲーム・ツールは registry で `sound: true` にすると、ヘッダーに音のオン・オフボタンが出る（タイマーのアラームは役目上、設定に関係なく鳴らす）
 - プレイ回数（`playCount`）は、プレイ画面を開いたときに `_hooks/useRecordPlay` が `POST /contents/{slug}/plays` で1回数える（ゲーム・ツール共通、ログイン不要。リスタートでは数えない）
+- 高さの低い画面（700px 未満。小さいスマホ・横向きのスマホ）では、`short:` バリアント（`globals.css` の `@custom-variant short`）で外枠のスコア表示を1行にし、余白を詰めて盤面を広げる。縦長の盤面でゴールなどを画面に収めたいゲームは、`short:` のときに「画面の高さから引く分」を小さくする（例: エアホッケー）
 - ゲーム本体は盤面の初期配置などが乱数で決まりサーバーと一致しないため、`next/dynamic` の `ssr: false` でクライアントでだけ描画する
 - ゲームのロジックは React 非依存の純粋関数（例: `game2048/logic.ts`）に分け、描画・入力はコンポーネントとフックに置く
 
@@ -327,7 +328,8 @@ src
 │   │           ├── oneStroke
 │   │           ├── starShooter
 │   │           ├── solitaire
-│   │           └── reversi
+│   │           ├── reversi
+│   │           └── airHockey
 │   │
 │   └── history
 │

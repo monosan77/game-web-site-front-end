@@ -9,11 +9,14 @@ type ScoreBoardProps = {
 
 function ScoreCard({ label, value, children }: { label: string; value: number; children?: React.ReactNode }) {
   return (
-    <div className="relative flex min-w-28 flex-col items-center rounded-2xl border border-border bg-card px-5 py-2 shadow-sm">
+    // 高さの低い画面では、盤面を広げるため1行（ラベルと値を横に並べる）にする
+    <div className="relative flex min-w-28 flex-col items-center rounded-2xl border border-border bg-card px-5 py-2 shadow-sm short:min-w-0 short:flex-row short:items-baseline short:gap-2 short:rounded-xl short:px-3 short:py-1">
       <Text variant="label" tone="muted">
         {label}
       </Text>
-      <span className="text-2xl font-extrabold tabular-nums text-foreground">{value.toLocaleString()}</span>
+      <span className="text-2xl font-extrabold tabular-nums text-foreground short:text-lg">
+        {value.toLocaleString()}
+      </span>
       {children}
     </div>
   );

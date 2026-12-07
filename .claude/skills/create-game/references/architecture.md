@@ -194,6 +194,7 @@ import は `@/` から始める（相対パスは使わない）。
 - keyframes は `globals.css` の「プレイ画面のアニメーション」の `@theme` ブロックに追加し、`animate-*` クラスで使う。既存: `tile-appear` / `tile-pop` / `score-gain` / `shake` / `stage-banner`
 - アニメーションには `motion-reduce:` の代替（無効化）を付ける
 - 「PC は〇〇、スマホは〇〇」の出し分けは `pointer-fine:` で行う
+- 高さの低い画面（700px 未満）は `short:`。外枠のスコア表示が1行になり、余白も詰まる。盤面の幅を「画面の高さ − 上の表示」で決めるゲームは、`short:` のときの引く高さを小さくする。**決めたら Playwright で canvas などの位置を測り、盤面の下端が画面に収まるか、余りすぎていないかを確かめる**（エアホッケーでは、スマホ小 360×640 で台の幅が 244 → 303px になった）
 - UI 部品は `@/components/ui` の `Button` / `Text` / `Dialog` を使う。アイコンは `lucide-react`
 
 ## 7. ハマりどころ
