@@ -267,6 +267,21 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "指でなぞって狙い、離すと撃つ（発射台より下で離すとやめる） ・ 左下の玉をタップで入れ替え",
     },
   },
+  "road-crossing": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/roadCrossing/RoadCrossingGame").then((mod) => mod.RoadCrossingGame),
+      {
+        ssr: false,
+      },
+    ),
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "↑ / W で前へ ・ ← → ↓（A D S）で左右・後ろへ ・ クリックでも前へ ・ スペースで一時停止",
+      touch: "タップで前へ ・ スワイプで左右・後ろへ",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
