@@ -249,6 +249,24 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "台のどこかを押したまま引っぱり、離すと逆の向きに打つ（長く引くほど強い）",
     },
   },
+  "bubble-shooter": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/bubbleShooter/BubbleShooterGame").then((mod) => mod.BubbleShooterGame),
+      {
+        ssr: false,
+      },
+    ),
+    pausable: true,
+    // スペースは撃つのに使う
+    pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer:
+        "マウスで狙ってクリックで撃つ（← → で向きを変えてスペースでも撃てる） ・ 左下の玉をクリック / ↓ で入れ替え ・ P で一時停止",
+      touch: "指でなぞって狙い、離すと撃つ（発射台より下で離すとやめる） ・ 左下の玉をタップで入れ替え",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
