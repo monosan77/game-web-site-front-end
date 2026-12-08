@@ -321,9 +321,8 @@ export const HOLES: Hole[] = [
     cup: { x: 150, y: 85 },
     outline: rect(50, 40, 250, 410),
     bumpers: [
-      { x: 150, y: 235, r: 16 },
-      { x: 105, y: 180, r: 14 },
-      { x: 195, y: 180, r: 14 },
+      { x: 150, y: 240, r: 16 },
+      { x: 105, y: 165, r: 14 },
     ],
     tip: "バンパーに当たると、強くはじかれる",
   },
@@ -404,7 +403,7 @@ export const HOLES: Hole[] = [
   // 30. しめくくり: 氷・バンパー・ワープ・回るバー
   {
     area: "ice",
-    par: 4,
+    par: 3,
     tee: { x: 220, y: 385 },
     cup: { x: 215, y: 85 },
     outline: rect(40, 40, 260, 410),

@@ -391,6 +391,14 @@ function drawAim(ctx: CanvasRenderingContext2D, state: HoleState, aim: Aim) {
   const ey = y + aim.dy * length;
   const color = aim.power > 0.85 ? "#f97316" : aim.power > 0.5 ? COLORS.aim : COLORS.aimWeak;
   ctx.save();
+  // 明るい床（氷）の上でも見えるよう、矢印の下に薄い影の線を引く
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.35)";
+  ctx.lineWidth = 4 + aim.power * 2;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x + aim.dx * (BALL_RADIUS + 3), y + aim.dy * (BALL_RADIUS + 3));
+  ctx.lineTo(ex, ey);
+  ctx.stroke();
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   ctx.lineWidth = 2 + aim.power * 2;
