@@ -1,4 +1,4 @@
-// 円だけの小さな物理演算（React 非依存）。重力・円どうしの当たり・壁と床・転がり（見た目の回転）を扱う。
+// 円の小さな物理演算（React 非依存）。重力・円どうしの当たり・壁と床・転がり（見た目の回転）と、円と線（板）の当たりを扱う。
 // 箱の中で玉が積み重なり、押し合うゲームの土台。座標はゲームの論理座標（px）、y は下向き。
 //
 // どの端末でも同じ動きになるよう、時間はいつも同じ幅（stepCircles の dt。ふつうは CIRCLE_STEP）で進める。
@@ -162,4 +162,103 @@ export function accumulateSteps(
   const steps = Math.floor(accumulator.time / step);
   accumulator.time -= steps * step;
   return steps;
+}
+
+// --- 円と線（壁・板）の当たり（ピンボールで追加） ---
+
+export type Segment = { x1: number; y1: number; x2: number; y2: number };
+
+// 円の中心にいちばん近い、線の上の点
+export function closestPointOnSegment(segment: Segment, x: number, y: number): { x: number; y: number } {
+  const dx = segment.x2 - segment.x1;
+  const dy = segment.y2 - segment.y1;
+  const lengthSq = dx * dx + dy * dy;
+  const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((x - segment.x1) * dx + (y - segment.y1) * dy) / lengthSq));
+  return { x: segment.x1 + dx * t, y: segment.y1 + dy * t };
+}
+
+export type SegmentHit = {
+  // 当たった点と、線から円へ向かう向き（長さ 1）
+  x: number;
+  y: number;
+  nx: number;
+  ny: number;
+  // ぶつかったときに近づいていた速さ（跳ね返す前。0 以上）
+  impact: number;
+};
+
+type SegmentOptions = {
+  // 線の太さの半分（板の厚み）
+  thickness?: number;
+  restitution: number;
+  // 面に沿った動きを弱める割合（0〜1）
+  friction?: number;
+  // 線そのものが動いているときの、点 (x, y) での線の速さ（フリッパーなど）
+  surfaceVelocity?: (x: number, y: number) => { vx: number; vy: number };
+};
+
+// 円が線に重なっていたら押し出して跳ね返し、当たったことを返す（重なっていなければ null）
+export function collideCircleSegment(circle: Circle, segment: Segment, options: SegmentOptions): SegmentHit | null {
+  const thickness = options.thickness ?? 0;
+  const point = closestPointOnSegment(segment, circle.x, circle.y);
+  let dx = circle.x - point.x;
+  let dy = circle.y - point.y;
+  const reach = circle.r + thickness;
+  const distanceSq = dx * dx + dy * dy;
+  if (distanceSq >= reach * reach) return null;
+  let distance = Math.sqrt(distanceSq);
+  if (distance < 0.0001) {
+    // 中心がちょうど線の上: 線に垂直な向きへ出す
+    dx = -(segment.y2 - segment.y1);
+    dy = segment.x2 - segment.x1;
+    distance = Math.hypot(dx, dy) || 1;
+  }
+  const nx = dx / distance;
+  const ny = dy / distance;
+  circle.x = point.x + nx * reach;
+  circle.y = point.y + ny * reach;
+
+  const surface = options.surfaceVelocity?.(point.x, point.y) ?? { vx: 0, vy: 0 };
+  let rvx = circle.vx - surface.vx;
+  let rvy = circle.vy - surface.vy;
+  const vn = rvx * nx + rvy * ny;
+  if (vn < 0) {
+    rvx -= (1 + options.restitution) * vn * nx;
+    rvy -= (1 + options.restitution) * vn * ny;
+    const friction = options.friction ?? 0;
+    if (friction > 0) {
+      const vt = rvx * -ny + rvy * nx;
+      rvx -= vt * friction * -ny;
+      rvy -= vt * friction * nx;
+    }
+    circle.vx = rvx + surface.vx;
+    circle.vy = rvy + surface.vy;
+  }
+  return { x: point.x, y: point.y, nx, ny, impact: Math.max(0, -vn) };
+}
+
+// 動かない円（バンパーなど）との当たり。重なっていたら押し出して跳ね返す
+export function collideCircleCircle(
+  circle: Circle,
+  cx: number,
+  cy: number,
+  r: number,
+  restitution: number,
+): SegmentHit | null {
+  const dx = circle.x - cx;
+  const dy = circle.y - cy;
+  const reach = circle.r + r;
+  const distanceSq = dx * dx + dy * dy;
+  if (distanceSq >= reach * reach) return null;
+  const distance = Math.sqrt(distanceSq) || 0.0001;
+  const nx = dx / distance;
+  const ny = dy / distance;
+  circle.x = cx + nx * reach;
+  circle.y = cy + ny * reach;
+  const vn = circle.vx * nx + circle.vy * ny;
+  if (vn < 0) {
+    circle.vx -= (1 + restitution) * vn * nx;
+    circle.vy -= (1 + restitution) * vn * ny;
+  }
+  return { x: cx + nx * r, y: cy + ny * r, nx, ny, impact: Math.max(0, -vn) };
 }
