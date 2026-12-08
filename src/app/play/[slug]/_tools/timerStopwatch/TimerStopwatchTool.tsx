@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { BellRing, Hourglass, Timer } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { useStoredState } from "@/app/play/[slug]/_tools/useStoredState";
+import { useStoredState } from "@/app/play/[slug]/_hooks/useStoredState";
 import { STORAGE_KEYS } from "@/app/play/[slug]/_tools/timerStopwatch/constants";
 import {
   formatStopwatch,

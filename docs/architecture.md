@@ -225,7 +225,8 @@ app/contents/[slug]
 
 ### プレイ画面とゲーム本体
 - プレイ画面（`/play/[slug]`）はヘッダー・フッターを出さない全画面とする。Provider・ログインモーダルは共通で使うためレイアウトは分けず、ルートレイアウトの `components/layout/HideOnFullscreen` が `constants/routes.ts` の `FULLSCREEN_PATH_PREFIXES` に一致するパスでヘッダー・フッターを出さない
-- 外枠（`_components/GamePlayView`）がスコア表示・リスタート・一時停止・リザルト・スコア登録を受け持ち、ゲーム本体は `_games/types.ts` の `GameProps`（`onScoreChange` / `onGameOver` / `paused`）だけで外枠とやり取りする
+- 外枠（`_components/GamePlayView`）がスコア表示・リスタート・一時停止・リザルト・スコア登録を受け持ち、ゲーム本体は `_games/types.ts` の `GameProps`（`onScoreChange` / `onGameOver` / `paused` / `onRankedChange`）だけで外枠とやり取りする
+- ランキングに入らないモードがあるゲームは、そのモードを選んだら `onRankedChange(false)` を呼ぶ。外枠はスコア欄を隠し、ゲームはその間 `onScoreChange`・`onGameOver` を呼ばない。リスタートで `true` に戻る（ミニゴルフのステージから使用）。ゲームの進み具合などをこのブラウザに覚えておくときは、ツールと同じ `_hooks/useStoredState.ts` を使う
 - 時間で進むゲームは `registry.ts` で `pausable: true` にする。外枠が一時停止ボタン・スペースキー・タブ切り替え時の自動停止を受け持ち、ゲーム本体は `paused` の間は時間を進めず操作も受け付けない。スペースをゲームの操作に使う場合は、`pauseKeys` で一時停止のキーと案内のキー名を変える（例: ブロックドロップは P / Esc）
 - スマホで画面に出す操作ボタンは `_games/HoldButton.tsx` を使う。押した瞬間（`onPress`）と離した瞬間（`onRelease`）を伝え、押しっぱなしの連続移動などはゲーム側で扱う
 - 方向入力（矢印キー / WASD / スワイプ）は `_games/useDirectionControls.ts`、指・マウスの位置での操作（パドルなど）とタップは `_games/usePointerControls.ts`、マス目のゲームでのマスのタップ・マスからのスワイプ・長押し・右クリックは `_games/useGridPointer.ts`、物を持って運んで置く操作（ドラッグ＆ドロップ。指で操作するときは指より上に表示する）は `_games/useDragDrop.ts`、マス目をなぞる操作（線をつなぐ。速く動かして飛ばしたマスも1マスずつ順に伝える）は `_games/useGridTrace.ts` を共通で使う
@@ -234,7 +235,7 @@ app/contents/[slug]
 - Canvas のゲームの演出（破片・得点の浮き上がり・広がる輪・画面の揺れ）は `_games/canvasEffects.ts` を使う。ルールとは分け、ゲームループで時間を進めて描画の最後に描く（スターシューターから使用。ブロック崩し・ブロックドロップ・エンドレスジャンプは、それぞれの draw.ts に同じような演出を持っている）
 - 円の玉が転がって積み重なる物理演算は `_games/circlePhysics.ts`（重力・円どうしの当たり・壁と床・見た目の回転）。時間はいつも 1/120 秒ずつ進め（`accumulateSteps` で画面の更新と切り離す）、画面の速さ（60Hz・120Hz）でスコアが変わらないようにする（まるっとマージで追加）。円と線（壁・板）・動かない円の当たり（`collideCircleSegment`・`collideCircleCircle`）も持つ（ピンボールで追加）
 - ゲームを追加するときは `_games/<ゲーム名>/` に本体を作り、`_games/registry.ts` にコンテンツの slug で登録する（DB の `contents` にも同じ slug の行が必要）。登録のない slug は「準備中」を表示する
-- ツール（`type: TOOL`）は同じ `/play/[slug]` で、スコアのない外枠 `_components/ToolPlayView`（ヘッダーだけ）に載せる。`page.tsx` がコンテンツの type で外枠を出し分ける。ツールを追加するときは `_tools/<ツール名>/` に本体を作り、`_tools/registry.ts` に slug で登録する。設定や動いている状態をこのブラウザに覚えておくときは `_tools/useStoredState.ts`、アラーム音は `_tools/useAlarmSound.ts`（鳴らす時刻を Web Audio に予約する）、項目を1つずつ入力する欄（ルーレットの項目・チーム分けのメンバー）は `_tools/ItemListEditor.tsx`、− / ＋ で数を選ぶ部品（人数・チーム数）は `_tools/Stepper.tsx` を使う
+- ツール（`type: TOOL`）は同じ `/play/[slug]` で、スコアのない外枠 `_components/ToolPlayView`（ヘッダーだけ）に載せる。`page.tsx` がコンテンツの type で外枠を出し分ける。ツールを追加するときは `_tools/<ツール名>/` に本体を作り、`_tools/registry.ts` に slug で登録する。設定や動いている状態をこのブラウザに覚えておくときは `_hooks/useStoredState.ts`、アラーム音は `_tools/useAlarmSound.ts`（鳴らす時刻を Web Audio に予約する）、項目を1つずつ入力する欄（ルーレットの項目・チーム分けのメンバー）は `_tools/ItemListEditor.tsx`、− / ＋ で数を選ぶ部品（人数・チーム数）は `_tools/Stepper.tsx` を使う
 - 効果音は `_sound/audio.ts`（共通の AudioContext。操作のときに `primeAudio()` を呼んでから鳴らす。iPhone のマナーモード中でも鳴るよう `audioSession` を設定する）を使い、`_sound/soundSetting.ts` のオン・オフ設定に従う。効果音のあるゲーム・ツールは registry で `sound: true` にすると、ヘッダーに音のオン・オフボタンが出る（タイマーのアラームは役目上、設定に関係なく鳴らす）
 - プレイ回数（`playCount`）は、プレイ画面を開いたときに `_hooks/useRecordPlay` が `POST /contents/{slug}/plays` で1回数える（ゲーム・ツール共通、ログイン不要。リスタートでは数えない）
 - 高さの低い画面（700px 未満。小さいスマホ・横向きのスマホ）では、`short:` バリアント（`globals.css` の `@custom-variant short`）で外枠のスコア表示を1行にし、余白を詰めて盤面を広げる。縦長の盤面でゴールなどを画面に収めたいゲームは、`short:` のときに「画面の高さから引く分」を小さくする（例: エアホッケー）
@@ -334,7 +335,8 @@ src
 │   │           ├── airHockey
 │   │           ├── numberPlace
 │   │           ├── maruttoMerge
-│   │           └── pinball
+│   │           ├── pinball
+│   │           └── miniGolf
 │   │
 │   └── history
 │

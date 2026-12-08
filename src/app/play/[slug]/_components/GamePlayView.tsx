@@ -51,6 +51,8 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
   const [gain, setGain] = useState<{ value: number; key: number } | null>(null);
   const [result, setResult] = useState<GameResult | null>(null);
   const [resultOpen, setResultOpen] = useState(false);
+  // ランキングに入るプレイか（ゲームの中でランキングのないモードを選ぶと false）
+  const [ranked, setRanked] = useState(true);
   // 一時停止はゲーム中（終了前）だけ
   // 準備中（registry に登録のない）ゲームは数えない
   useRecordPlay(slug, "GAME", Boolean(game));
@@ -94,6 +96,7 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
     setGain(null);
     setResult(null);
     setResultOpen(false);
+    setRanked(true);
     submitScore.reset();
     pause.reset();
   }
@@ -125,7 +128,7 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
             BOARD_SIZES[game.size],
           )}
         >
-          <ScoreBoard score={score} best={best} gain={gain} />
+          {ranked && <ScoreBoard score={score} best={best} gain={gain} />}
           {/* E2E テストでゲーム本体の場所を見つけるための目印 */}
           <div className="relative w-full" data-testid="game-body">
             <GameComponent
@@ -133,6 +136,7 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
               onScoreChange={handleScoreChange}
               onGameOver={handleGameOver}
               paused={pause.paused}
+              onRankedChange={setRanked}
             />
             {pause.paused && <PauseOverlay onResume={pause.toggle} keyLabel={pauseKeys.label} />}
           </div>

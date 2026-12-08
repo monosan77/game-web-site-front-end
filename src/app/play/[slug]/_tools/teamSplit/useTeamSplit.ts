@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { primeAudio } from "@/app/play/[slug]/_sound/audio";
-import { useStoredState } from "@/app/play/[slug]/_tools/useStoredState";
+import { useStoredState } from "@/app/play/[slug]/_hooks/useStoredState";
 import {
   MAX_MEMBERS,
   MIN_MEMBERS,

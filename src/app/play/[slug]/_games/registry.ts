@@ -236,6 +236,19 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "画面の左半分で左、右半分で右のフリッパー ・ 押して離すと打ち出す",
     },
   },
+  "mini-golf": {
+    component: dynamic(() => import("@/app/play/[slug]/_games/miniGolf/MiniGolfGame").then((mod) => mod.MiniGolfGame), {
+      ssr: false,
+    }),
+    // 打って待つゲームなので、一時停止はしない
+    pausable: false,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "台のどこかを押したまま引っぱり、離すと逆の向きに打つ（長く引くほど強い）",
+      touch: "台のどこかを押したまま引っぱり、離すと逆の向きに打つ（長く引くほど強い）",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
