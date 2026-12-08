@@ -225,11 +225,16 @@ export function collideCircleSegment(circle: Circle, segment: Segment, options: 
   if (vn < 0) {
     rvx -= (1 + options.restitution) * vn * nx;
     rvy -= (1 + options.restitution) * vn * ny;
+    // 摩擦は、ぶつかった強さ（押し返した速さ）に比例させる。乗って転がっているだけの玉は
+    // 毎回わずかしか押し返さないので、ほとんど遅くならない（毎回一定の割合で減らすと、
+    // 1秒に何百回も減らすことになり、板の上で玉がほぼ止まった）
     const friction = options.friction ?? 0;
     if (friction > 0) {
       const vt = rvx * -ny + rvy * nx;
-      rvx -= vt * friction * -ny;
-      rvy -= vt * friction * nx;
+      const maxChange = friction * (1 + options.restitution) * -vn;
+      const change = Math.sign(vt) * Math.min(Math.abs(vt), maxChange);
+      rvx -= change * -ny;
+      rvy -= change * nx;
     }
     circle.vx = rvx + surface.vx;
     circle.vy = rvy + surface.vy;
