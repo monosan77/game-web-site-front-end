@@ -22,7 +22,15 @@ import {
   type HolePhase,
   type HoleState,
 } from "@/app/play/[slug]/_games/miniGolf/logic";
-import { playCup, playLip, playPutt, playWall } from "@/app/play/[slug]/_games/miniGolf/sounds";
+import {
+  playBumper,
+  playCup,
+  playLip,
+  playPutt,
+  playSplash,
+  playWall,
+  playWarp,
+} from "@/app/play/[slug]/_games/miniGolf/sounds";
 
 const MAX_FRAME_DELTA = 0.1;
 
@@ -81,6 +89,25 @@ function playEvents(effects: CanvasEffects, state: HoleState, events: HoleEvent[
         playCup(good);
         break;
       }
+      case "water":
+        burst(effects, event.x, event.y, { color: "#7dd3fc", count: 14, speed: 120, size: 2.5 });
+        addRing(effects, event.x, event.y, { color: "#e0f2fe", radius: 22, width: 2, life: 0.5 });
+        addPopup(effects, state.ball.x, Math.max(28, state.ball.y - 22), "池ポチャ +1", {
+          color: "#ffffff",
+          size: 14,
+          life: 1.2,
+        });
+        playSplash();
+        break;
+      case "bumper":
+        addRing(effects, event.x, event.y, { color: "#fbcfe8", radius: event.r + 10, width: 3, life: 0.25 });
+        playBumper();
+        break;
+      case "warp":
+        addRing(effects, event.from.x, event.from.y, { color: "#d8b4fe", radius: 20, width: 2, life: 0.35 });
+        addRing(effects, event.to.x, event.to.y, { color: "#d8b4fe", radius: 20, width: 2, life: 0.35 });
+        playWarp();
+        break;
       case "stop":
         break;
     }

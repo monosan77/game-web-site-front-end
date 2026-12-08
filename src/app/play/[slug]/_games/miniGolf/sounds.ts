@@ -62,3 +62,31 @@ export function playOut() {
     playTone(ctx, { frequency, at: now + i * 0.14, duration: 0.2, volume: 0.08, type: "triangle" });
   });
 }
+
+// 水に落ちた音（下がっていく泡の音）
+export function playSplash() {
+  const ctx = context();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  [660, 520, 400, 300].forEach((frequency, i) => {
+    playTone(ctx, { frequency, at: now + i * 0.05, duration: 0.06, volume: 0.05, type: "sine" });
+  });
+}
+
+export function playBumper() {
+  const ctx = context();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  playTone(ctx, { frequency: 740, at: now, duration: 0.05, volume: 0.06, type: "square" });
+  playTone(ctx, { frequency: 1110, at: now + 0.04, duration: 0.06, volume: 0.05, type: "square" });
+}
+
+// ワープ（上がっていく音）
+export function playWarp() {
+  const ctx = context();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  [440, 587.33, 783.99, 1046.5].forEach((frequency, i) => {
+    playTone(ctx, { frequency, at: now + i * 0.04, duration: 0.05, volume: 0.04, type: "triangle" });
+  });
+}
