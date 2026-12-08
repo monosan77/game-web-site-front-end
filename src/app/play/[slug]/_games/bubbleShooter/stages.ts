@@ -1,5 +1,5 @@
 // バブルシューターの面。用意した面を順に遊び、そのあとはランダムな面が続く。
-// 1文字が1マス（R 赤・Y 黄・G 緑・B 青・P 紫・O 橙・. なし）。偶数の段（0 始まり）は 10 文字、奇数の段は半個ずらして 9 文字。
+// 1文字が1マス（R 赤・Y 黄・G 緑・B 青・P 紫・O 橙・. なし）。偶数の段（0 始まり）は 12 文字、奇数の段は半個ずらして 11 文字。
 // どの玉も天井までつながっている必要がある（つながっていない玉は始めから落ちてしまう）
 import { COLS, MISS_LIMIT } from "@/app/play/[slug]/_games/bubbleShooter/constants";
 
@@ -10,54 +10,91 @@ export type StageDefinition = { name: string; rows: string[] };
 export const STAGES: StageDefinition[] = [
   {
     name: "はじめの一歩",
-    rows: ["RRYYBBGGRR", "RYYBBGGRR", "GGBBYYRRGG", "GBBYYRRGG", "YYRRGGBBYY"],
+    rows: ["RRRYYYBBBGGG", "RRYYYBBBGGG", "GGGBBBYYYRRR", "GGBBBYYYRRR", "YYYRRRGGGBBB", "YYRRRGGGBBB"],
   },
   {
     name: "うけざら",
-    rows: ["BBBBRRBBBB", "BBBRYRBBB", "GGGYYYYGGG", "GGRRRRRGG", "YY.BBBB.YY", "Y..GGG..Y"],
+    rows: ["BBBBBRRBBBBB", "BBBBRYRBBBB", "GGGGYYYYGGGG", "GGGRRRRRGGG", "YYY.BBBB.YYY", "YY..GGGG.YY", "Y...RRRR...Y"],
   },
   {
     name: "むらさき登場",
-    rows: ["PPRRYYGGPP", "PRRGYYGGP", "BBGGPPBBRR", "BYYPPBBRR", "YY.BBRR.PP", "Y..BRR..P"],
+    rows: ["PPRRRYYYGGPP", "PRRGYYYGGPP", "BBGGGPPBBRRR", "BYYPPPBBRRR", "YYY.BBRR.PPP", "YY..BRR..PP", "G...YYYY...G"],
   },
   {
     name: "ぶらさがり",
-    rows: ["....RR....", "...RBR...", "..GGGGGG..", ".YGGPGGY.", "BYYGPPGYYB", "BBYPRPYBB", "PBBRRRRBBP", "PP.YYY.PP"],
+    rows: [
+      ".....RR.....",
+      "....RBR....",
+      "...GGGGGG...",
+      "..YGGPGGY..",
+      ".BYYGPPGYYB.",
+      "BBYYPRPYYBB",
+      "PPBBRRRRBBPP",
+      "PPBYYRYYBPP",
+      "GG.YYBBYY.GG",
+      "G..PP.PP..G",
+    ],
   },
   {
     name: "しまもよう",
-    rows: ["RRGGBBYYPP", "RGGBBYYPP", "PPYYRRGGBB", "PYYRRGGBB", "BBRRPPYYGG", "BRRPPYYGG", "GGPPBBRRYY", "GPPBBRRYY"],
+    rows: [
+      "RRGGBBYYPPRR",
+      "RGGBBYYPPRR",
+      "PPYYRRGGBBPP",
+      "PYYRRGGBBPP",
+      "BBRRPPYYGGBB",
+      "BRRPPYYGGBB",
+      "GGPPBBRRYYGG",
+      "GPPBBRRYYGG",
+      "YYBBGGPPRRYY",
+      "YBBGGPPRRYY",
+    ],
   },
   {
     name: "オレンジのダイヤ",
-    rows: ["OOOOYYOOOO", "OOOYRYOOO", "GGGYRRYGGG", "GGYRBRYGG", "PPYRBBRYPP", "PPYRBRYPP", "BBBYRRYBBB", "BBBYYYBBB"],
+    rows: [
+      "OOOOOYYOOOOO",
+      "OOOOYRYOOOO",
+      "GGGGYRRYGGGG",
+      "GGGYRBRYGGG",
+      "PPPYRBBRYPPP",
+      "PPYRBOBRYPP",
+      "BBBYRBBRYBBB",
+      "BBBYRBRYBBB",
+      "RRRRYRRYRRRR",
+      "RRRRYYYRRRR",
+    ],
   },
   {
     name: "ふたつの柱",
     rows: [
-      "BBB....BBB",
-      "BRR...RRB",
-      "YRRO..ORRY",
-      "YGGOOOOGG",
-      "PPGGOOGGPP",
-      "PBBGOGBBP",
-      "RRBBYYBBRR",
-      "RR.BYB.RR",
-      "...BBBB...",
+      "BBBB....BBBB",
+      "BRRR...RRRB",
+      "YRRRO..ORRRY",
+      "YGGGOOOOGGY",
+      "PPGGOOOOGGPP",
+      "PBBGOOOGBBP",
+      "RRBBGYYGBBRR",
+      "RRBBYYYBBRR",
+      "OORR.YY.RROO",
+      "OO..BYB..OO",
+      "....BBBB....",
     ],
   },
   {
     name: "いろとりどり",
     rows: [
-      "RRYYGGBBPP",
-      "OORRYYGGB",
-      "BBPPOORRYY",
-      "GBBPPOORR",
-      "YYGGBBPPOO",
-      "RYYGGBBPP",
-      "OORRYYGGBB",
-      "PPOORRYYG",
-      "..BBPPOO..",
+      "RRYYGGBBPPOO",
+      "OORRYYGGBBP",
+      "PPOORRYYGGBB",
+      "BPPOORRYYGG",
+      "GGBBPPOORRYY",
+      "YGGBBPPOORR",
+      "RRYYGGBBPPOO",
+      "OORRYYGGBBP",
+      "PPOORRYYGGBB",
+      "BPPOORRYYGG",
+      "...BBPPOO...",
     ],
   },
 ];
@@ -79,9 +116,9 @@ export function missLimitOf(stage: number): number {
   return Math.max(3, MISS_LIMIT - Math.floor((stage - STAGES.length - 1) / 5));
 }
 
-// ランダムな面の段数。4面ごとに1段ずつ増やす（10段まで）
+// ランダムな面の段数。4面ごとに1段ずつ増やす（12段まで）
 export function randomRowsOf(stage: number): number {
-  return Math.min(10, 7 + Math.floor((stage - STAGES.length - 1) / 4));
+  return Math.min(12, 8 + Math.floor((stage - STAGES.length - 1) / 4));
 }
 
 export function rowLength(row: number): number {

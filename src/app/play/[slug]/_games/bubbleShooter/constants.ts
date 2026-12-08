@@ -1,8 +1,8 @@
 // バブルシューターの調整できる値。座標は論理座標（横 FIELD_WIDTH × 縦 FIELD_HEIGHT、y は下向き）
 
-// 玉の半径。1段に COLS 個（奇数の段は半個ずらして COLS - 1 個）並ぶ
-export const RADIUS = 16;
-export const COLS = 10;
+// 玉の半径。1段に COLS 個（奇数の段は半個ずらして COLS - 1 個）並ぶ。盤面の幅（320）を COLS 個で割り切る大きさにする
+export const RADIUS = 40 / 3;
+export const COLS = 12;
 // 段の間隔（六角形に詰めたときの高さ）
 export const ROW_HEIGHT = RADIUS * Math.sqrt(3);
 
@@ -10,9 +10,9 @@ export const FIELD_WIDTH = RADIUS * 2 * COLS;
 export const FIELD_HEIGHT = 440;
 
 // 盤面のマスの段数（天井が下がる分も含めた、玉を置ける段の上限）
-export const GRID_ROWS = 16;
+export const GRID_ROWS = 18;
 // 天井から数えてこの段（0 始まり）に玉がかかったら終わり。下の線はこの段の上の端に引く
-export const DEAD_ROW = 12;
+export const DEAD_ROW = 14;
 
 // 撃つ位置（発射台の中心）と、次の玉を置く位置
 export const SHOOTER_X = FIELD_WIDTH / 2;
@@ -27,7 +27,7 @@ export const MIN_ANGLE = (10 * Math.PI) / 180;
 // 玉の速さ（px/s）
 export const SHOT_SPEED = 1100;
 // 当たりの判定に使う距離。玉の直径より少し小さくし、すき間を通り抜けやすくする
-export const HIT_DISTANCE = RADIUS * 2 - 5;
+export const HIT_DISTANCE = RADIUS * 2 - 4;
 // ロジックを進める時間の幅（秒）。1回に動く距離が玉の半径より十分小さくなるようにする
 export const STEP = 1 / 240;
 
@@ -44,7 +44,7 @@ export const POP_POINTS = 10;
 export const DROP_POINTS = 20;
 // クリアのボーナス: 最大から、撃った回数 × PER_SHOT を引く（下限あり）
 export const CLEAR_BONUS_MAX = 3000;
-export const CLEAR_BONUS_PER_SHOT = 50;
+export const CLEAR_BONUS_PER_SHOT = 40;
 export const CLEAR_BONUS_MIN = 500;
 
 // クリアしてから次の面が始まるまで（秒）
