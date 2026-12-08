@@ -38,6 +38,13 @@ const WIDTH_CLASS =
 
 const AREAS = [...new Set(HOLES.map((hole) => hole.area))] as AreaId[];
 
+// ホールの一覧のボタンの色（エリアごと）
+const AREA_BUTTON_CLASS: Record<AreaId, string> = {
+  grass: "border-emerald-300 bg-emerald-50 text-emerald-800 hover:border-emerald-500",
+  desert: "border-amber-300 bg-amber-50 text-amber-800 hover:border-amber-500",
+  ice: "border-sky-300 bg-sky-50 text-sky-800 hover:border-sky-500",
+};
+
 function StarRow({ count, className }: { count: number; className?: string }) {
   return (
     <span aria-label={`★${count}`} className={cn("inline-flex gap-0.5", className)}>
@@ -156,9 +163,7 @@ function HoleSelect({
                     aria-label={unlocked(index) ? `ホール ${index + 1}` : `ホール ${index + 1}（まだ開いていません）`}
                     className={cn(
                       "flex aspect-square w-full flex-col items-center justify-center gap-0.5 rounded-xl border-2 text-lg font-extrabold transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                      unlocked(index)
-                        ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:border-emerald-500"
-                        : "border-border bg-muted text-muted-foreground",
+                      unlocked(index) ? AREA_BUTTON_CLASS[area] : "border-border bg-muted text-muted-foreground",
                     )}
                   >
                     {unlocked(index) ? index + 1 : <Lock className="size-4" />}
@@ -215,7 +220,8 @@ function HoleBoard({
         </span>
       </div>
       <div
-        className="relative w-full touch-none overflow-hidden rounded-2xl bg-emerald-900 p-1.5 select-none"
+        className="relative w-full touch-none overflow-hidden rounded-2xl p-1.5 select-none"
+        style={{ backgroundColor: AREA_THEMES[hole.area].background }}
         {...pointerHandlers}
       >
         <canvas
@@ -236,6 +242,7 @@ function ClearPanel({
   par,
   stars,
   hasNext,
+  allCleared,
   onNext,
   onRetry,
   onList,
@@ -244,6 +251,8 @@ function ClearPanel({
   par: number;
   stars: number;
   hasNext: boolean;
+  // すべてのホールをクリアした（最後のホールを入れたとき）
+  allCleared: boolean;
   onNext: () => void;
   onRetry: () => void;
   onList: () => void;
@@ -256,6 +265,7 @@ function ClearPanel({
         <span className="text-sm text-muted-foreground">
           {strokes} 打（PAR {par}）
         </span>
+        {allCleared && <span className="text-sm font-bold text-emerald-700">全ホールクリア！ おめでとう</span>}
         <div className="mt-1 flex w-full flex-col gap-2">
           {hasNext && <Button onClick={onNext}>次のホールへ</Button>}
           <Button variant="outline" onClick={onRetry}>
@@ -320,6 +330,7 @@ function StagePlay({
             par={hole.par}
             stars={cleared.stars}
             hasNext={index + 1 < HOLES.length}
+            allCleared={index + 1 === HOLES.length}
             onNext={() => onSelect(index + 1)}
             onRetry={retry}
             onList={onList}

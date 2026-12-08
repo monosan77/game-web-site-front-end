@@ -28,6 +28,26 @@ export const WALL_RESTITUTION = 0.72;
 // 坂の加速（px/s²）。坂ごとの向きにかける
 export const SLOPE_ACCEL = 260;
 
+// 床ごとの減速（一定の減速 px/s² と、速さに比例する減速 1/s）。砂はすぐ止まり、氷はすべる
+export const SAND_DECEL = 520;
+export const SAND_DRAG = 2;
+export const ICE_DECEL = 30;
+export const ICE_DRAG = 0.18;
+
+// 水に入ったときに足す打数
+export const WATER_PENALTY = 1;
+
+// バンパー: 跳ね返り方と、はじき出す速さの下限（px/s）
+export const BUMPER_RESTITUTION = 0.9;
+export const BUMPER_KICK = 200;
+
+// 回るバーの太さの半分と、中心の軸の半径
+export const SPINNER_HALF_WIDTH = 3;
+export const SPINNER_HUB_RADIUS = 6;
+
+// ワープの入口の半径（玉の中心がこの中に入ったら移る）
+export const WARP_RADIUS = 9;
+
 // 打ってから止まるまでの上限（秒）。坂でずっと揺れ続けるのを防ぐ
 export const MAX_ROLL_SECONDS = 20;
 
@@ -54,6 +74,24 @@ export const AREA_THEMES = {
     wallShadow: "rgba(0, 0, 0, 0.25)",
     block: "#a8a29e",
   },
+  desert: {
+    name: "砂漠",
+    background: "#7c2d12",
+    field: "#65a30d",
+    fieldStripe: "#5b9a0b",
+    wall: "#fef3c7",
+    wallShadow: "rgba(0, 0, 0, 0.3)",
+    block: "#c2410c",
+  },
+  ice: {
+    name: "氷",
+    background: "#1e3a8a",
+    field: "#3b82c4",
+    fieldStripe: "#3577b6",
+    wall: "#f8fafc",
+    wallShadow: "rgba(0, 0, 0, 0.3)",
+    block: "#64748b",
+  },
 } as const;
 export type AreaId = keyof typeof AREA_THEMES;
 
@@ -65,4 +103,19 @@ export const COLORS = {
   aimWeak: "#bbf7d0",
   slope: "rgba(255, 255, 255, 0.35)",
   slopeArea: "rgba(20, 83, 45, 0.22)",
+  sand: "#f5deb3",
+  sandDot: "#d6b77e",
+  water: "#0ea5e9",
+  waterEdge: "#0369a1",
+  waterWave: "rgba(255, 255, 255, 0.55)",
+  ice: "#9fd6ee",
+  iceShine: "rgba(255, 255, 255, 0.7)",
+  mover: "#f59e0b",
+  moverStripe: "#b45309",
+  spinner: "#f43f5e",
+  spinnerHub: "#fecdd3",
+  bumper: "#ec4899",
+  bumperRing: "#fdf2f8",
+  // ワープの入口と出口の色（組ごと）
+  warps: ["#c084fc", "#facc15"],
 };

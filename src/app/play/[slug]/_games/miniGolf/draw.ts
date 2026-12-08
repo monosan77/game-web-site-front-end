@@ -10,9 +10,12 @@ import {
   MAX_SHOT_SPEED,
   ROLL_DECEL,
   ROLL_DRAG,
+  SPINNER_HALF_WIDTH,
+  SPINNER_HUB_RADIUS,
+  WARP_RADIUS,
 } from "@/app/play/[slug]/_games/miniGolf/constants";
-import type { Hole, Point, Slope } from "@/app/play/[slug]/_games/miniGolf/holes";
-import type { HoleState } from "@/app/play/[slug]/_games/miniGolf/logic";
+import type { Hole, Point, Slope, Zone } from "@/app/play/[slug]/_games/miniGolf/holes";
+import { moverOffset, spinnerArms, type HoleState } from "@/app/play/[slug]/_games/miniGolf/logic";
 
 const FONT = "Inter, system-ui, sans-serif";
 
@@ -76,6 +79,207 @@ function drawSlope(ctx: CanvasRenderingContext2D, slope: Slope, time: number) {
     }
   }
   ctx.restore();
+}
+
+function pathZone(ctx: CanvasRenderingContext2D, zone: Zone) {
+  if (zone.round) ctx.ellipse(zone.x + zone.w / 2, zone.y + zone.h / 2, zone.w / 2, zone.h / 2, 0, 0, Math.PI * 2);
+  else ctx.rect(zone.x, zone.y, zone.w, zone.h);
+}
+
+// 氷: 明るい水色に、斜めの光の筋
+function drawIce(ctx: CanvasRenderingContext2D, zones: Zone[]) {
+  for (const zone of zones) {
+    ctx.save();
+    ctx.beginPath();
+    pathZone(ctx, zone);
+    ctx.clip();
+    ctx.fillStyle = COLORS.ice;
+    ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+    ctx.strokeStyle = COLORS.iceShine;
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    for (let k = -zone.h; k < zone.w; k += 46) {
+      ctx.beginPath();
+      ctx.moveTo(zone.x + k + 10, zone.y + zone.h * 0.15 + 30);
+      ctx.lineTo(zone.x + k + 30, zone.y + zone.h * 0.15 + 10);
+      ctx.moveTo(zone.x + k + 18, zone.y + zone.h * 0.15 + 34);
+      ctx.lineTo(zone.x + k + 28, zone.y + zone.h * 0.15 + 24);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+// 砂: 薄い黄土色に、点々
+function drawSand(ctx: CanvasRenderingContext2D, zones: Zone[]) {
+  for (const zone of zones) {
+    ctx.save();
+    ctx.beginPath();
+    pathZone(ctx, zone);
+    ctx.clip();
+    ctx.fillStyle = COLORS.sand;
+    ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+    ctx.fillStyle = COLORS.sandDot;
+    for (let y = zone.y + 4; y < zone.y + zone.h; y += 9) {
+      for (let x = zone.x + ((y * 7) % 11); x < zone.x + zone.w; x += 13) {
+        ctx.fillRect(x, y, 1.5, 1.5);
+      }
+    }
+    ctx.restore();
+  }
+}
+
+// 水: 青に、ゆれる波
+function drawWater(ctx: CanvasRenderingContext2D, zones: Zone[], time: number) {
+  for (const zone of zones) {
+    ctx.save();
+    ctx.beginPath();
+    pathZone(ctx, zone);
+    ctx.fillStyle = COLORS.water;
+    ctx.fill();
+    ctx.strokeStyle = COLORS.waterEdge;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.clip();
+    ctx.strokeStyle = COLORS.waterWave;
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = "round";
+    for (let y = zone.y + 10; y < zone.y + zone.h - 4; y += 14) {
+      for (let x = zone.x + 6 + ((y * 5) % 17); x < zone.x + zone.w - 6; x += 30) {
+        const sway = Math.sin(time * 2 + x * 0.1 + y * 0.2) * 3;
+        ctx.beginPath();
+        ctx.moveTo(x + sway, y);
+        ctx.quadraticCurveTo(x + 5 + sway, y - 3, x + 10 + sway, y);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+}
+
+// ワープ: 入口はうずまき、出口は輪
+function drawWarps(ctx: CanvasRenderingContext2D, hole: Hole, time: number) {
+  (hole.warps ?? []).forEach((warp, index) => {
+    const { from, to } = warp;
+    const color = COLORS.warps[index % COLORS.warps.length];
+    ctx.save();
+    ctx.translate(from.x, from.y);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.beginPath();
+    ctx.arc(0, 0, WARP_RADIUS + 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.rotate(time * 3);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    for (let k = 0; k < 3; k++) {
+      ctx.beginPath();
+      ctx.arc(0, 0, WARP_RADIUS - 1, k * 2.09, k * 2.09 + 1.3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, WARP_RADIUS - 5, k * 2.09 + 1, k * 2.09 + 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.6 + Math.sin(time * 4) * 0.3;
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.arc(to.x, to.y, WARP_RADIUS, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+// 動くブロック（しま模様）
+function drawMovers(ctx: CanvasRenderingContext2D, state: HoleState) {
+  for (const mover of state.hole.movers ?? []) {
+    const offset = moverOffset(mover, state.time);
+    const block = mover.block.map((p) => ({ x: p.x + offset.x, y: p.y + offset.y }));
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.3)";
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = COLORS.mover;
+    ctx.beginPath();
+    pathPolygon(ctx, block);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    pathPolygon(ctx, block);
+    ctx.clip();
+    ctx.strokeStyle = COLORS.moverStripe;
+    ctx.lineWidth = 4;
+    const xs = block.map((p) => p.x);
+    const ys = block.map((p) => p.y);
+    const left = Math.min(...xs);
+    const top = Math.min(...ys);
+    const height = Math.max(...ys) - top;
+    for (let x = left - height; x < Math.max(...xs); x += 12) {
+      ctx.beginPath();
+      ctx.moveTo(x, top + height);
+      ctx.lineTo(x + height, top);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = "#fffbeb";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    pathPolygon(ctx, block);
+    ctx.stroke();
+  }
+}
+
+function drawSpinners(ctx: CanvasRenderingContext2D, state: HoleState) {
+  for (const spinner of state.hole.spinners ?? []) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.3)";
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 2;
+    ctx.strokeStyle = COLORS.spinner;
+    ctx.lineWidth = SPINNER_HALF_WIDTH * 2;
+    ctx.beginPath();
+    for (const arm of spinnerArms(spinner, state.time)) {
+      ctx.moveTo(arm.x1, arm.y1);
+      ctx.lineTo(arm.x2, arm.y2);
+    }
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = COLORS.spinnerHub;
+    ctx.strokeStyle = COLORS.spinner;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(spinner.x, spinner.y, SPINNER_HUB_RADIUS, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+function drawBumpers(ctx: CanvasRenderingContext2D, hole: Hole) {
+  for (const bumper of hole.bumpers ?? []) {
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.3)";
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = COLORS.bumper;
+    ctx.beginPath();
+    ctx.arc(bumper.x, bumper.y, bumper.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = COLORS.bumperRing;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(bumper.x, bumper.y, bumper.r - 3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = COLORS.bumperRing;
+    ctx.beginPath();
+    ctx.arc(bumper.x, bumper.y, bumper.r * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function drawWalls(ctx: CanvasRenderingContext2D, hole: Hole) {
@@ -217,6 +421,21 @@ function drawAim(ctx: CanvasRenderingContext2D, state: HoleState, aim: Aim) {
   ctx.fillText(label, x - aim.dx * 22, y - aim.dy * 22 + 4);
 }
 
+// 初めて出てくる仕掛けの説明（打つ前だけ、台の上の端に出す）
+function drawTip(ctx: CanvasRenderingContext2D, state: HoleState, aim: Aim) {
+  const tip = state.hole.tip;
+  if (!tip || aim || state.phase !== "aim" || state.strokes > 0) return;
+  ctx.font = `bold 12px ${FONT}`;
+  ctx.textAlign = "center";
+  const width = ctx.measureText(tip).width + 20;
+  ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+  ctx.beginPath();
+  ctx.roundRect(FIELD_WIDTH / 2 - width / 2, 8, width, 22, 11);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(tip, FIELD_WIDTH / 2, 23);
+}
+
 // 打つ前の案内
 function drawHint(ctx: CanvasRenderingContext2D, state: HoleState, aim: Aim, showHint: boolean) {
   if (!showHint || aim || state.phase !== "aim" || state.strokes > 0) return;
@@ -242,14 +461,29 @@ export function drawFrame(
   ctx.save();
   ctx.scale(width / FIELD_WIDTH, width / FIELD_WIDTH);
   applyShake(ctx, effects);
-  drawField(ctx, state.hole);
-  for (const slope of state.hole.slopes ?? []) drawSlope(ctx, slope, time);
-  drawTee(ctx, state.hole);
-  drawWalls(ctx, state.hole);
+  const { hole } = state;
+  drawField(ctx, hole);
+  // 床の仕掛けは、コースの形で切り抜く
+  ctx.save();
+  ctx.beginPath();
+  pathPolygon(ctx, hole.outline);
+  ctx.clip();
+  drawIce(ctx, hole.ice ?? []);
+  drawSand(ctx, hole.sand ?? []);
+  drawWater(ctx, hole.water ?? [], time);
+  ctx.restore();
+  for (const slope of hole.slopes ?? []) drawSlope(ctx, slope, time);
+  drawTee(ctx, hole);
+  drawWarps(ctx, hole, time);
+  drawWalls(ctx, hole);
+  drawMovers(ctx, state);
+  drawSpinners(ctx, state);
+  drawBumpers(ctx, hole);
   drawCup(ctx, state, time);
   drawBall(ctx, state);
   drawAim(ctx, state, aim);
   drawHint(ctx, state, aim, showHint);
+  drawTip(ctx, state, aim);
   drawCanvasEffects(ctx, effects);
   ctx.restore();
 }
