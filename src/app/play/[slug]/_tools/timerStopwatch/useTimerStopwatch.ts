@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAlarmSound } from "@/app/play/[slug]/_tools/useAlarmSound";
-import { useStoredState } from "@/app/play/[slug]/_tools/useStoredState";
+import { useStoredState } from "@/app/play/[slug]/_hooks/useStoredState";
 import { DEFAULT_TIMER_MS, STORAGE_KEYS, TICK_MS } from "@/app/play/[slug]/_tools/timerStopwatch/constants";
 import {
   createStopwatch,

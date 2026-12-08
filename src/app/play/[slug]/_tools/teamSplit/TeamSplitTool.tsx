@@ -2,7 +2,7 @@
 
 import { Ticket, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useStoredState } from "@/app/play/[slug]/_tools/useStoredState";
+import { useStoredState } from "@/app/play/[slug]/_hooks/useStoredState";
 import { TAB_STORAGE_KEY } from "@/app/play/[slug]/_tools/teamSplit/constants";
 import { DrawPanel } from "@/app/play/[slug]/_tools/teamSplit/DrawPanel";
 import { NameSplitPanel } from "@/app/play/[slug]/_tools/teamSplit/NameSplitPanel";

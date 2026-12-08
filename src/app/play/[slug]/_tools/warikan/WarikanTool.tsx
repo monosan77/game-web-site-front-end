@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, ChevronDown, Copy } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { useStoredState } from "@/app/play/[slug]/_tools/useStoredState";
+import { useStoredState } from "@/app/play/[slug]/_hooks/useStoredState";
 import { Stepper } from "@/app/play/[slug]/_tools/Stepper";
 import {
   DEFAULT_LESS_DIFF,

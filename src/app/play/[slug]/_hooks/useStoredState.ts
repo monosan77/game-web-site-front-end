@@ -9,9 +9,9 @@ function read<T>(key: string, fallback: T): T {
   }
 }
 
-// このブラウザに覚えておく状態（ツールの設定や、動いているタイマーなど）。
+// このブラウザに覚えておく状態（ツールの設定や、動いているタイマー、ゲームの進み具合など）。
 // 保存できない環境（プライベートブラウズなど）では、ふつうの state として動く。
-// SSR しないコンポーネント（_tools/registry.ts）で使うため、初期値で localStorage を直接読む
+// SSR しないコンポーネント（_tools/registry.ts・_games/registry.ts）で使うため、初期値で localStorage を直接読む
 export function useStoredState<T>(key: string, fallback: T) {
   const [value, setValue] = useState<T>(() => read(key, fallback));
 

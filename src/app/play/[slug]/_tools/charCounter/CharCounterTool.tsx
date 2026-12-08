@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ClipboardPaste, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { useStoredState } from "@/app/play/[slug]/_tools/useStoredState";
+import { useStoredState } from "@/app/play/[slug]/_hooks/useStoredState";
 import { countChars, formatManuscript, limitStatus, type LimitMode } from "@/app/play/[slug]/_tools/charCounter/logic";
 
 const LIMIT_STORAGE_KEY = "playhub:char-counter:limit";

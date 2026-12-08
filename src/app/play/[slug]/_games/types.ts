@@ -10,6 +10,9 @@ export type GameProps = {
   onGameOver: (score: number) => void;
   // 一時停止中か（GameDefinition の pausable が true のゲームのみ。停止中は時間を進めず操作も受け付けない）
   paused: boolean;
+  // このプレイがランキングに入るか（初めは true）。ランキングのないモード（ミニゴルフのステージなど）を選んだら false にする。
+  // false の間、外枠はスコア欄を隠す。ゲームは onScoreChange・onGameOver を呼ばない
+  onRankedChange: (ranked: boolean) => void;
 };
 
 export type PauseKeys = { keys: string[]; label: string };

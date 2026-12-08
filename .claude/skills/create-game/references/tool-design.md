@@ -58,13 +58,13 @@ src/app/play/[slug]/
 ├── page.tsx                  ← content.type が TOOL なら ToolPlayView、GAME なら GamePlayView
 ├── _components/ToolPlayView.tsx ← ツールの外枠（PlayHeader だけ。スコア・一時停止なし）。最大幅 560px
 ├── _hooks/useRecordPlay.ts   ← 開いたときに1回だけ POST /contents/{slug}/plays（ゲーム・ツール共通）
+├── _hooks/useStoredState.ts  ← localStorage に覚えておく useState（読み書きの失敗は無視。ゲーム・ツール共通）
 ├── _sound/
 │   ├── audio.ts              ← 共通の AudioContext・primeAudio()（iPhone のマナーモード対策 audioSession もここ）・playTone()
 │   └── soundSetting.ts       ← 効果音のオン・オフ（useSyncExternalStore。localStorage "playhub:sound"）
 └── _tools/
     ├── types.ts              ← ToolDefinition { component; sound? }
     ├── registry.ts           ← slug → ToolDefinition（dynamic + ssr: false）
-    ├── useStoredState.ts     ← localStorage に覚えておく useState（読み書きの失敗は無視）
     ├── useAlarmSound.ts      ← 時刻を指定してアラーム音を予約（タイマー）
     ├── ItemListEditor.tsx    ← 1項目ずつの入力欄（Enter で次へ・空欄で Backspace で削除・複数行の貼り付けを分割・すべて消す）
     ├── Stepper.tsx           ← − / ＋ で数を選ぶ（step・format を指定できる）
