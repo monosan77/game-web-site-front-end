@@ -282,6 +282,19 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "タップで前へ ・ スワイプで左右・後ろへ",
     },
   },
+  gomoku: {
+    component: dynamic(() => import("@/app/play/[slug]/_games/gomoku/GomokuGame").then((mod) => mod.GomokuGame), {
+      ssr: false,
+    }),
+    // 順番に打つゲームで、時間の制限がない
+    pausable: false,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "置きたい交点をクリック",
+      touch: "置きたい交点をタップすると仮に置き、もう一度タップで決定",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
