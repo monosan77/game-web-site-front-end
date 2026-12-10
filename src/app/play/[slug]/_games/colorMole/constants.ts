@@ -1,7 +1,7 @@
 // 色ハンマーもぐらたたきの調整用の値（時間はすべて秒）
 
-// 穴の数（3 × 3）
-export const COLS = 3;
+// 穴の数（4 × 4）
+export const COLS = 4;
 export const HOLES = COLS * COLS;
 // このミスの数でゲーム終了（逃がした・違う色で叩いた・爆弾を叩いた）
 export const MISS_LIMIT = 3;

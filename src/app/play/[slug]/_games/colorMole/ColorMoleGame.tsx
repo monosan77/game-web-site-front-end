@@ -167,7 +167,7 @@ export function ColorMoleGame(props: GameProps) {
         style={{ borderColor: hammer.fill }}
       >
         <div
-          className="grid aspect-square w-full gap-2 text-[clamp(12px,4.5vw,22px)]"
+          className="grid aspect-square w-full gap-2 text-[clamp(10px,3.4vw,17px)]"
           style={{ gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))` }}
         >
           {Array.from({ length: HOLES }, (_, hole) => {
