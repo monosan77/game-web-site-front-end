@@ -295,6 +295,22 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "置きたい交点をタップすると仮に置き、もう一度タップで決定",
     },
   },
+  "color-mole": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/colorMole/ColorMoleGame").then((mod) => mod.ColorMoleGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 時間で進むゲーム。A / S / D は色の切りかえに使うので、一時停止はスペース / P のまま
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "A / S / D（1 / 2 / 3）でハンマーの色を変え、同じ色のもぐらをクリック ・ スペースで一時停止",
+      touch: "下のボタンでハンマーの色を変え、同じ色のもぐらをタップ",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
