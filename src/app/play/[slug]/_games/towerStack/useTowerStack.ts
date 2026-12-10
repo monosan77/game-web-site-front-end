@@ -16,7 +16,7 @@ import {
   FIELD_WIDTH,
   GAME_OVER_DELAY_MS,
 } from "@/app/play/[slug]/_games/towerStack/constants";
-import { blockColor, drawFrame } from "@/app/play/[slug]/_games/towerStack/draw";
+import { drawFrame, materialOf } from "@/app/play/[slug]/_games/towerStack/draw";
 import {
   createInitialState,
   drop,
@@ -39,18 +39,35 @@ function screenY(state: StackState, floor: number): number {
   return FIELD_HEIGHT - (floorY(floor) - state.camera) - BLOCK_HEIGHT / 2;
 }
 
+// 置いたフロアの両端に、小さな土ぼこり
+function dust(effects: CanvasEffects, state: StackState, floor: number, x: number, width: number) {
+  const y = screenY(state, floor) + BLOCK_HEIGHT / 2;
+  for (const edge of [x, x + width]) {
+    burst(effects, edge, y, {
+      color: "rgba(226, 232, 240, 0.9)",
+      count: 5,
+      speed: 60,
+      size: 3,
+      life: 0.4,
+      gravity: -40,
+    });
+  }
+}
+
 function playEvents(effects: CanvasEffects, state: StackState, events: StackEvent[]) {
   for (const event of events) {
     switch (event.type) {
       case "place":
         playPlace(event.floor);
+        dust(effects, state, event.floor, event.x, event.width);
         break;
       case "perfect": {
         const x = event.x + event.width / 2;
         const y = screenY(state, event.floor);
         playPerfect(event.chain);
+        dust(effects, state, event.floor, event.x, event.width);
         addRing(effects, x, y, { color: "#ffffff", radius: event.width * 0.6, width: 3, life: 0.45 });
-        burst(effects, x, y, { color: blockColor(event.floor, 80), count: 10, speed: 140, size: 3 });
+        burst(effects, x, y, { color: materialOf(event.floor).roof, count: 10, speed: 140, size: 3 });
         addPopup(effects, x, y - 22, event.chain > 1 ? `PERFECT ×${event.chain}` : "PERFECT", {
           color: "#fde047",
           size: 15,
@@ -156,19 +173,22 @@ export function useTowerStack(
     if (!canvas || !ctx) return;
     let frameId = 0;
     let lastTime = performance.now();
+    // 雲・鳥などの背景の動きに使う時間（一時停止中は止める）
+    let clock = 0;
     function frame(now: number) {
       const dt = Math.min((now - lastTime) / 1000, MAX_FRAME_DELTA);
       lastTime = now;
       const state = stateRef.current!;
       if (!pausedRef.current) {
         step(state, dt);
+        clock += dt;
         updateCanvasEffects(effectsRef.current!, dt);
       }
       const width = widthRef.current;
       if (width > 0) {
         const ratio = canvas!.width / FIELD_WIDTH;
         ctx!.setTransform(ratio, 0, 0, ratio, 0, 0);
-        drawFrame(ctx!, state, effectsRef.current!, touchRef.current);
+        drawFrame(ctx!, state, effectsRef.current!, touchRef.current, clock);
       }
       frameId = requestAnimationFrame(frame);
     }

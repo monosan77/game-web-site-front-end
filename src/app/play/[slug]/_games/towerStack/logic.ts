@@ -52,6 +52,8 @@ export type StackState = {
   time: number;
   // カメラの高さ（画面の下端の y）
   camera: number;
+  // 最後に置いた時刻（time）と、PERFECT だったか（着地の弾み・光る演出に使う）
+  lastDrop: { time: number; perfect: boolean } | null;
 };
 
 export type StackEvent =
@@ -87,6 +89,7 @@ export function createInitialState(): StackState {
     chain: 0,
     time: 0,
     camera: 0,
+    lastDrop: null,
   };
 }
 
@@ -167,6 +170,7 @@ export function drop(state: StackState): StackEvent[] {
     // 幅が戻るときは、両側に半分ずつ広げる（画面の外に出ないようにする）
     const x = Math.min(FIELD_WIDTH - width, Math.max(0, prev.x - (width - moving.width) / 2));
     state.blocks.push({ x, width });
+    state.lastDrop = { time: state.time, perfect: true };
     const points = FLOOR_POINTS + Math.min(state.chain, MAX_PERFECT_CHAIN) * PERFECT_BONUS;
     state.score += points;
     state.moving = spawnMoving(width, floor + 1);
@@ -187,6 +191,7 @@ export function drop(state: StackState): StackEvent[] {
   if (offset > 0) addPiece(state, right, moving.x + moving.width - right, floor, 1);
   else addPiece(state, moving.x, left - moving.x, floor, -1);
   state.blocks.push({ x: left, width });
+  state.lastDrop = { time: state.time, perfect: false };
   state.score += FLOOR_POINTS;
   state.moving = spawnMoving(width, floor + 1);
   return [{ type: "place", floor, x: left, width, points: FLOOR_POINTS }];
