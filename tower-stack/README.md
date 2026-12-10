@@ -1,6 +1,6 @@
 # タワー積み
 
-撮った日時: 2026/12/10 13:39:29
+撮った日時: 2026/12/10 17:28:40
 
 タップ（PC はクリック・スペース）でブロックを落とす。自動プレイは一定の間隔で押すので、PERFECT は偶然。
 
@@ -14,9 +14,13 @@
 
 <img src="thumbnail-1.png" width="400">
 
-**2. 22段ほど積んだところ（空が夕方に近づく）**
+**2. 22段ほど積んだところ（夕焼け）**
 
 <img src="thumbnail-2.png" width="400">
+
+**3. 62段ほど積んだところ（夜景）**
+
+<img src="thumbnail-3.png" width="400">
 
 ## 動き
 
@@ -64,7 +68,7 @@
 
 スマホ小 360×640 / スマホ 393×852 / タブレット 820×1180 / PC 1366×768
 
-## 高く積んだところ（空の色が変わる）
+## 30段（夕焼け）
 
 <img src="05-high-phone-small.png" width="180" title="スマホ小 360×640">
 <img src="05-high-phone.png" width="200" title="スマホ 393×852">
@@ -73,11 +77,29 @@
 
 スマホ小 360×640 / スマホ 393×852 / タブレット 820×1180 / PC 1366×768
 
+## 60段（夜。窓に明かり）
+
+<img src="06-night-phone-small.png" width="180" title="スマホ小 360×640">
+<img src="06-night-phone.png" width="200" title="スマホ 393×852">
+<img src="06-night-tablet.png" width="300" title="タブレット 820×1180">
+<img src="06-night-pc.png" width="600" title="PC 1366×768">
+
+スマホ小 360×640 / スマホ 393×852 / タブレット 820×1180 / PC 1366×768
+
+## 90段（宇宙）
+
+<img src="07-space-phone-small.png" width="180" title="スマホ小 360×640">
+<img src="07-space-phone.png" width="200" title="スマホ 393×852">
+<img src="07-space-tablet.png" width="300" title="タブレット 820×1180">
+<img src="07-space-pc.png" width="600" title="PC 1366×768">
+
+スマホ小 360×640 / スマホ 393×852 / タブレット 820×1180 / PC 1366×768
+
 ## 結果
 
-<img src="06-result-phone-small.png" width="180" title="スマホ小 360×640">
-<img src="06-result-phone.png" width="200" title="スマホ 393×852">
-<img src="06-result-tablet.png" width="300" title="タブレット 820×1180">
-<img src="06-result-pc.png" width="600" title="PC 1366×768">
+<img src="08-result-phone-small.png" width="180" title="スマホ小 360×640">
+<img src="08-result-phone.png" width="200" title="スマホ 393×852">
+<img src="08-result-tablet.png" width="300" title="タブレット 820×1180">
+<img src="08-result-pc.png" width="600" title="PC 1366×768">
 
 スマホ小 360×640 / スマホ 393×852 / タブレット 820×1180 / PC 1366×768
