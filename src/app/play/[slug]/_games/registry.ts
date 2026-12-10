@@ -311,6 +311,23 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "下のボタンでハンマーの色を変え、同じ色のもぐらをタップ",
     },
   },
+  "tower-stack": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/towerStack/TowerStackGame").then((mod) => mod.TowerStackGame),
+      {
+        ssr: false,
+      },
+    ),
+    pausable: true,
+    // スペースは落とすのに使う
+    pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "クリック・スペース・Enter・↓ でブロックを落とす ・ P / Esc で一時停止",
+      touch: "画面をタップしてブロックを落とす",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
