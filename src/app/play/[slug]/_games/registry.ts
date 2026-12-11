@@ -328,6 +328,23 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "画面をタップしてブロックを落とす",
     },
   },
+  "color-sort": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/colorSort/ColorSortGame").then((mod) => mod.ColorSortGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 残り時間で終わるゲーム
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer:
+        "注ぐビン → 注がれるビンの順にクリック ・ 1〜9 / 0 キーでビンを選ぶ ・ Z で1手もどす ・ スペースで一時停止",
+      touch: "注ぐビン → 注がれるビンの順にタップ",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
