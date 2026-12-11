@@ -345,6 +345,22 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "注ぐビン → 注がれるビンの順にタップ",
     },
   },
+  nikakudori: {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/nikakudori/NikakudoriGame").then((mod) => mod.NikakudoriGame),
+      {
+        ssr: false,
+      },
+    ),
+    // タイムで競うゲーム
+    pausable: true,
+    size: "full",
+    sound: true,
+    controls: {
+      pointer: "同じ絵柄の2枚を順にクリック ・ H でヒント ・ Esc で選択を外す ・ スペースで一時停止",
+      touch: "同じ絵柄の2枚を順にタップ",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
