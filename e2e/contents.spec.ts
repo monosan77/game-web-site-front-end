@@ -3,7 +3,8 @@ import { expect, test } from "@playwright/test";
 test("ゲーム一覧でキーワード検索すると、結果が絞り込まれる", async ({ page }) => {
   await page.goto("/contents?type=GAME");
   await expect(page.getByRole("heading", { level: 1, name: "ゲーム一覧" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "スネークをプレイ" })).toBeVisible();
+  // 1ページ（20件）に出るゲームは、ゲームを公開するたびに入れかわるため、特定のゲームではなく一覧が出たことを確かめる
+  await expect(page.getByRole("link", { name: /をプレイ$/ }).first()).toBeVisible();
 
   await page.getByRole("searchbox", { name: "タイトル・タグで検索" }).fill("2048");
   await page.getByRole("searchbox", { name: "タイトル・タグで検索" }).press("Enter");
@@ -51,6 +52,6 @@ test("一覧の種類や並び順を切り替えると、取得中はすぐに�
   await expect(skeleton).toBeHidden();
   await expect(page).toHaveURL(/\/contents\?type=GAME$/);
   await expect(page.getByText(/\d+ 件のゲーム/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "スネークをプレイ" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /をプレイ$/ }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /を開く$/ })).toHaveCount(0);
 });
