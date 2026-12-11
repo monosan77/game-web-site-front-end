@@ -56,7 +56,7 @@ export type GameProps = {
 export type GameDefinition = {
   component: ComponentType<GameProps>;
   pausable: boolean;          // 時間で進むゲームは true（一時停止ボタン・自動停止が付く）
-  size: "compact" | "wide";   // compact: 最大 480px / wide: 画面の高さに収まる範囲で最大 720px
+  size: "compact" | "wide" | "full"; // compact: 最大 480px / wide: 画面の高さに収まる範囲で最大 720px / full: 最大 1080px（横に長い盤面。高さに収めるのはゲーム側。二角取りで追加）
   controls: { pointer: string; touch: string }; // 盤面の下に出す操作説明
 };
 ```

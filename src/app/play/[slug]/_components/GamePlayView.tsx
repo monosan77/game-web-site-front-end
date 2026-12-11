@@ -24,10 +24,12 @@ type GamePlayViewProps = {
   title: string;
 };
 
-// 盤面の最大幅。wide はヘッダー・スコア・操作説明（約17rem）を除いた画面の高さにも収める
+// 盤面の最大幅。wide はヘッダー・スコア・操作説明（約17rem）を除いた画面の高さにも収める。
+// full は横に長い盤面向けで、高さに収めるのはゲーム側で行う（二角取り）
 const BOARD_SIZES: Record<GameDefinition["size"], string> = {
   compact: "max-w-[480px]",
   wide: "max-w-[min(720px,max(360px,calc(100dvh_-_17rem)))]",
+  full: "max-w-[1080px]",
 };
 
 type GameResult = {

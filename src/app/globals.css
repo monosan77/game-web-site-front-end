@@ -74,6 +74,9 @@
   --animate-clear-score: clear-score 900ms ease-out forwards;
   --animate-combo-glow: combo-glow 900ms ease-in-out infinite;
   --animate-card-flip: card-flip 220ms ease-out;
+  /* 二角取り: つないだ線が消えていく・消えたペアの牌が縮んで消える（線を見せてから縮めるため遅れを付け、待ちの間も元の見た目にする both） */
+  --animate-link-line: flash 420ms ease-out forwards;
+  --animate-pair-clear: gem-clear 240ms ease-in 140ms both;
   /* リバーシの石が返る。遅れ（animation-delay）の間は元の色のまま見せるため both */
   --animate-stone-flip: stone-flip 260ms ease-in-out both;
 
