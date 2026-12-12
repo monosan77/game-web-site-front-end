@@ -793,7 +793,7 @@ export function startAbyss(root, opts = {}) {
       lamp: "void",
       haz: 2,
       chasm: 1,
-      lightK: 0.72,
+      lightK: 0.8,
       tiles: tileSet(
         {
           f: "#1a1522",
@@ -3611,6 +3611,19 @@ export function startAbyss(root, opts = {}) {
     }
     ctx.globalAlpha = 1;
     light(ox, oy, A, i0, i1, j0, j1);
+    // こちらに気づいた敵は、明かりの外でも目が光る（どこから来るかわかるように）。影と潜む手は光らない
+    {
+      const lr = lightR() * 0.75;
+      for (const e of foes) {
+        if (e.dead || !e.aware || e.b.shade || e.b.lurk || e.b.boss) continue;
+        if (Math.hypot(e.x - P.x, e.y - P.y) < lr) continue;
+        const x = Math.round(e.x - ox),
+          y = Math.round(e.y - oy - (e.b.fly || e.b.float ? 12 : 7));
+        ctx.fillStyle = Math.floor(time * 3 + e.x) % 5 === 0 ? "#7a1f1f" : "#ff4d4d";
+        ctx.fillRect(x - 2, y, 1, 1);
+        ctx.fillRect(x + 1, y, 1, 1);
+      }
+    }
     for (const n of nums) drawNum(n.s, n.x - ox, n.y - oy, n.c);
     if (hurtT > 0) {
       ctx.fillStyle = `rgba(255,40,40,${hurtT * (calm ? 0.15 : 0.5)})`;
@@ -3638,11 +3651,12 @@ export function startAbyss(root, opts = {}) {
       ctx.textAlign = "left";
     }
   }
+  // 自分の明かりの半径（画面は 320×200）。1階で約123、50階で84まで狭くなる。深淵は ×0.8、暗い階は ×0.75
   const lightR = () =>
-    Math.max(56, 100 - floor * 1.5) *
-    (fmod && fmod.k === "dark" ? 0.65 : 1) *
+    Math.max(84, 124 - floor * 0.8) *
+    (fmod && fmod.k === "dark" ? 0.75 : 1) *
     (AREAS[area].lightK || 1) *
-    (gloom > 0 ? 0.55 : 1) *
+    (gloom > 0 ? 0.6 : 1) *
     (1 + (ST.light || 0) / 100);
   function light(ox, oy, A, i0, i1, j0, j1) {
     dg.globalCompositeOperation = "source-over";
