@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronRight, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type HeroSlide = {
@@ -45,16 +45,18 @@ function useMediaQuery(query: string): boolean {
 // - それより狭い幅: desktopOnly のスライドを出さず、残り（サイトの紹介）を今までのヒーローと同じ形で出す
 // - 自動で切り替えるのは PC の幅だけ。マウスを乗せている間・キーボードで中を選んでいる間・一時停止中は止める。
 //   動きを減らす設定の人には、自動で切り替えない
-// 最後のスライドから最初へ戻るときも右へ動くように、最初のスライドの写しを最後に置き、
-// 写しへ動き終わったら、動きを付けずに本物の最初のスライドへ戻す
+// ループ: スライドの並びを3つ続けて置き（写し・本物・写し）、真ん中の並びを見せる。
+// 最初のスライドの左には最後のスライドが、最後のスライドの右には最初のスライドが見える。
+// 真ん中の並びの外へ動き終わったら、動きを付けずに真ん中の並びの同じスライドへ戻す
+const COPIES = 3;
 export function HeroCarousel({ slides, arts }: HeroCarouselProps) {
   const rootRef = useRef<HTMLElement>(null);
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
   const count = slides.length;
 
-  // 0..count（count は最初のスライドの写し）
-  const [pos, setPos] = useState(0);
+  // 並び全体（COPIES 回くり返した中）での位置。ふだんは真ん中の並び（count..2*count-1）にある
+  const [pos, setPos] = useState(count);
   const [animate, setAnimate] = useState(true);
   const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -62,6 +64,7 @@ export function HeroCarousel({ slides, arts }: HeroCarouselProps) {
 
   const current = pos % count;
   const next = (current + 1) % count;
+  const prev = (current + count - 1) % count;
 
   // ページ内の移動でホームに来たときは、HeroSection のスクリプトが動かないため、ここで絵を選ぶ（描く前に）
   useLayoutEffect(() => {
@@ -71,22 +74,32 @@ export function HeroCarousel({ slides, arts }: HeroCarouselProps) {
     }
   }, [arts]);
 
+  // 続けて押されても並びの外（何もないところ）へは出ない
+  const lastPos = count * COPIES - 1;
   const goNext = useCallback(() => {
     setAnimate(true);
-    setPos((p) => (p >= count ? 1 : p + 1));
-  }, [count]);
+    setPos((p) => Math.min(p + 1, lastPos));
+  }, [lastPos]);
 
-  const goTo = useCallback((index: number) => {
+  const goPrev = useCallback(() => {
     setAnimate(true);
-    setPos(index);
+    setPos((p) => Math.max(p - 1, 0));
   }, []);
 
-  // 写しへ動き終わったら、本物の最初のスライドへ戻す
+  const goTo = useCallback(
+    (index: number) => {
+      setAnimate(true);
+      setPos(count + index);
+    },
+    [count],
+  );
+
+  // 真ん中の並びの外へ動き終わったら、動きを付けずに真ん中の並びの同じスライドへ戻す
   useEffect(() => {
-    if (pos !== count) return;
+    if (pos >= count && pos < count * 2) return;
     const id = window.setTimeout(() => {
       setAnimate(false);
-      setPos(0);
+      setPos(count + (pos % count));
     }, SLIDE_MS);
     return () => window.clearTimeout(id);
   }, [pos, count]);
@@ -98,7 +111,7 @@ export function HeroCarousel({ slides, arts }: HeroCarouselProps) {
     return () => window.clearTimeout(id);
   }, [autoPlay, pos, goNext]);
 
-  const items = [...slides, slides[0]];
+  const items = Array.from({ length: COPIES }, (_, copy) => slides.map((slide) => ({ slide, copy }))).flat();
 
   return (
     <section
@@ -124,20 +137,21 @@ export function HeroCarousel({ slides, arts }: HeroCarouselProps) {
             "motion-reduce:transition-none",
           )}
         >
-          {items.map((slide, i) => {
-            const isClone = i === count;
+          {items.map(({ slide, copy }, i) => {
+            // 写し（真ん中以外の並び）は、読み上げにも出さない
+            const isCopy = copy !== 1;
             const isCurrent = i === pos;
             return (
               <div
-                key={isClone ? "clone" : slide.name}
+                key={`${copy}-${slide.name}`}
                 aria-roledescription="slide"
-                aria-label={isClone ? undefined : `${(i % count) + 1} / ${count}: ${slide.name}`}
-                aria-hidden={isClone || (isDesktop && !isCurrent) ? true : undefined}
-                // PC の幅では、見えている次のスライドの中のリンクにフォーカスが行かないようにする
-                inert={isDesktop && !isCurrent}
+                aria-label={isCopy ? undefined : `${(i % count) + 1} / ${count}: ${slide.name}`}
+                aria-hidden={isCopy || (isDesktop && !isCurrent) ? true : undefined}
+                // PC の幅では、左右に見えているスライドの中のリンクにフォーカスが行かないようにする
+                inert={isCopy || (isDesktop && !isCurrent)}
                 className={cn(
                   "relative w-full shrink-0 lg:h-full lg:w-(--w) lg:overflow-hidden lg:rounded-3xl",
-                  (slide.desktopOnly || isClone) && "max-lg:hidden",
+                  (slide.desktopOnly || isCopy) && "max-lg:hidden",
                   slide.className,
                 )}
               >
@@ -146,6 +160,18 @@ export function HeroCarousel({ slides, arts }: HeroCarouselProps) {
             );
           })}
         </div>
+
+        {/* 左に見えている前のスライド。広い画面（左の余白が広いとき）だけ押せるようにする */}
+        <button
+          type="button"
+          onClick={goPrev}
+          aria-label={`前へ: ${slides[prev].name}`}
+          className="absolute inset-y-0 left-0 hidden w-[calc(var(--pad)_-_24px)] cursor-pointer items-center justify-center bg-gradient-to-l from-[#0b0d14]/20 to-[#0b0d14]/75 text-white @min-[1440px]:flex"
+        >
+          <span className="flex size-11 items-center justify-center rounded-full border border-white/30 bg-white/10 transition-colors group-hover/hero:bg-white/20">
+            <ChevronLeft size={18} />
+          </span>
+        </button>
 
         {/* 右に見えている次のスライド。押すと次へ移る */}
         <button

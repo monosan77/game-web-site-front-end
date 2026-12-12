@@ -82,7 +82,7 @@ test.describe("ヒーローのスライダー（スマホの幅）", () => {
     await page.goto("/");
 
     await expect(page.getByRole("heading", { level: 1, name: /遊んで、学んで、/ })).toBeVisible();
-    await expect(page.getByPlaceholder("ゲームやツールを検索...")).toBeVisible();
+    await expect(page.getByPlaceholder("ゲームやツールを検索...").filter({ visible: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "深淵の墓標" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "自動の切り替えを一時停止" })).toHaveCount(0);
   });
