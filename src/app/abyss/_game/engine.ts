@@ -310,6 +310,93 @@ export function startAbyss(root, opts = {}) {
       3,
     ),
   );
+  // 氷の聖堂の敵（氷の亡霊・雪の骸骨・氷の結晶）とボス（氷の大司教）
+  const WR = set4(
+    spr(
+      [
+        ".....oooooo.....",
+        "....oWWWWWWo....",
+        "...oWLLWWWWWo...",
+        "...oWLkWWkWWo...",
+        "...oWWkWWkWWo...",
+        "...oWWWWWWWWo...",
+        "..oWWWWbbWWWWo..",
+        "..oWbWWWWWWbWo..",
+        "..oWWWWWWWWWWo..",
+        "...oWbWWWWbWo...",
+        "...oWWoWWoWWo...",
+        "....oo.oo.oo....",
+      ],
+      { o: "#2a4a66", W: "#bfe8ff", L: "#f2fbff", b: "#8fc6e8", k: "#123048" },
+      2,
+    ),
+  );
+  const SKI = set4(
+    spr(
+      [
+        "................",
+        "......oooo......",
+        ".....owwwwo.....",
+        "....owwwwwwo....",
+        "....owbwwbwo....",
+        "....owwwwwwo....",
+        ".....owkkwo.....",
+        "......owwo......",
+        "....ooWwwWoo....",
+        "...owoWkkWowo...",
+        "...owoWwwWowo...",
+        "....o.owwo.o....",
+        ".....owwwwo.....",
+        ".....owoowo.....",
+        ".....owoowo.....",
+        "....owwoowwo....",
+      ],
+      { o: O, w: "#e6f4ff", W: "#9cc4de", k: "#14202c", b: "#5ad0ff" },
+    ),
+  );
+  const CR = set4(
+    spr(
+      [
+        ".......o........",
+        "......oLo.......",
+        "......oLbo......",
+        ".....oLbbo......",
+        "..o..oLbbbo..o..",
+        ".oLo.oLbbbo.oLo.",
+        ".oLbooLbbdooLbo.",
+        "..oLboLbbdoLbo..",
+        "..oLbbLbbdbbdo..",
+        "...oLbbbbbbdo...",
+        "...oooooooooo...",
+        "..oSSSSSSSSSSo..",
+        "..oooooooooooo..",
+      ],
+      { o: "#1c3550", L: "#e6f8ff", b: "#7fc8f0", d: "#3f88b8", S: "#4a5068" },
+      3,
+    ),
+  );
+  const BISHOP = set4(
+    spr(
+      [
+        "......oooo......",
+        ".....oyGGyo.....",
+        "....oGGyyGGo....",
+        "....oWWWWWWo....",
+        "....oWkWWkWo....",
+        "....oWWWWWWo....",
+        "...oRRRWWRRRo...",
+        "..oRRyRRRRyRRo..",
+        "..oRRRRyyRRRRo..",
+        ".oRRRRRyyRRRRRo.",
+        ".oRRRRRyyRRRRRo.",
+        ".orRRRRRRRRRRro.",
+        "orrRRRRRRRRRRrro",
+        "oooooooooooooooo",
+      ],
+      { o: "#16263a", G: "#bfe8ff", y: "#ffd36b", W: "#dfe9f2", k: "#2a5a88", R: "#6fa8d8", r: "#3e6e9e" },
+      2,
+    ),
+  );
   const chestRows = [
     "...oooooooooo...",
     "..oBBBBBBBBBBo..",
@@ -573,9 +660,40 @@ export function startAbyss(root, opts = {}) {
       top: "#120807",
       edge: "#3a1d17",
     },
+    {
+      // 四角い部屋と通路（聖堂）。ところどころが氷の床で、乗ると滑る
+      name: "氷の聖堂",
+      short: "聖堂",
+      cave: 0,
+      pool: ["fskel", "wraith", "crystal", "fskel", "wraith"],
+      dark: "rgba(3,6,14,.95)",
+      glow: "rgba(140,200,255,.2)",
+      lamp: "crystal",
+      haz: 0,
+      ice: 1,
+      tiles: tileSet(
+        {
+          f: "#252b38",
+          fl: "#2c3342",
+          fd: "#1f2430",
+          gr: "#171b25",
+          gl: "#343c4e",
+          w: "#3f4c66",
+          wl: "#5a6c8c",
+          wd: "#2a3348",
+          ws: "#4d5d7a",
+          wb: "#141822",
+          m1: "#8fd3ff",
+          m2: "#d7f1ff",
+        },
+        17,
+      ),
+      top: "#0e121b",
+      edge: "#2a3448",
+    },
   ];
-  // 1エリア10階。今は30階（3エリア）まで。31〜50階（氷の聖堂・深淵）を作ったら AREAS に足して MAX_FLOOR を上げる
-  const MAX_FLOOR = 30;
+  // 1エリア10階。今は40階（4エリア）まで。41〜50階（深淵）を作ったら AREAS に足して MAX_FLOOR を上げる
+  const MAX_FLOOR = 40;
   const areaOf = (n) => Math.min(AREAS.length - 1, Math.floor((n - 1) / 10));
 
   /* ---------- weapons ---------- */
@@ -633,7 +751,7 @@ export function startAbyss(root, opts = {}) {
         m = 1 + rar * 0.15;
       let v = a.int ? (rar >= 3 ? 2 : 1) : Math.round(rf(a.r[0], a.r[1]) * m);
       const o = { k, v };
-      if (k === "slay") o.a = R(3);
+      if (k === "slay") o.a = R(AREAS.length);
       return o;
     });
     let skill = null,
@@ -664,7 +782,7 @@ export function startAbyss(root, opts = {}) {
   let ST = {};
   function calcStats(w) {
     const a = { atkP: 0, spd: 0, crit: 0, hp: 0, move: 0, gold: 0, leech: 0, light: 0, knock: 0 },
-      slay = [0, 0, 0];
+      slay = AREAS.map(() => 0);
     for (const f of w.aff) {
       if (f.k === "slay") slay[f.a] += f.v;
       else a[f.k] += f.v;
@@ -721,7 +839,19 @@ export function startAbyss(root, opts = {}) {
     "つばめ",
   ];
   const MA = ["この先", "右の部屋", "階段の前", "この部屋", "ここ", "奥の通路"],
-    MB = ["強い敵", "骸骨", "コウモリの群れ", "スライム", "行き止まり", "お宝", "回復薬", "罠", "溶岩", "宝箱"],
+    MB = [
+      "強い敵",
+      "骸骨",
+      "コウモリの群れ",
+      "スライム",
+      "行き止まり",
+      "お宝",
+      "回復薬",
+      "罠",
+      "溶岩",
+      "宝箱",
+      "氷の床",
+    ],
     MC = ["注意", "あり", "逃げろ", "がんばれ", "戻れ", "最高", "無理"];
   const fakeMsg = () => `${pick(MA)}　${pick(MB)}　${pick(MC)}`;
 
@@ -734,7 +864,20 @@ export function startAbyss(root, opts = {}) {
     mini: { hp: 2, spd: 42, dmg: 1, r: 4, g: 1, ai: "hop", s: PSL, c: "#b06ad6", a: 1, small: 1 },
     toad: { hp: 6, spd: 26, dmg: 2, r: 5, g: 7, ai: "lunge", s: TD, c: "#7cbf5a", a: 1, lv: 200, wind: 0.5, lt: 0.32 },
     shroom: { hp: 7, spd: 0, dmg: 1, r: 6, g: 8, ai: "shoot", s: SH, c: "#e8736a", a: 1, shot: "spore" },
-    wisp: { hp: 5, spd: 42, dmg: 1, r: 5, g: 8, ai: "shoot", s: WS, c: "#ffb347", a: 2, fly: 1, shot: "fire" },
+    wisp: {
+      hp: 5,
+      spd: 42,
+      dmg: 1,
+      r: 5,
+      g: 8,
+      ai: "shoot",
+      s: WS,
+      c: "#ffb347",
+      a: 2,
+      fly: 1,
+      float: 1,
+      shot: "fire",
+    },
     lizard: {
       hp: 6,
       spd: 50,
@@ -750,6 +893,38 @@ export function startAbyss(root, opts = {}) {
       lt: 0.24,
     },
     golem: { hp: 16, spd: 18, dmg: 3, r: 7, g: 16, ai: "slam", s: GM, c: "#8a6a5c", a: 2, big: 1 },
+    // 氷の亡霊: 漂いながら、当たると体が冷える（しばらく遅くなる）氷の弾を撃つ
+    wraith: {
+      hp: 6,
+      spd: 40,
+      dmg: 1,
+      r: 5,
+      g: 9,
+      ai: "shoot",
+      s: WR,
+      c: "#bfe8ff",
+      a: 3,
+      fly: 1,
+      float: 1,
+      shot: "ice",
+    },
+    // 雪の骸骨: 骸骨より硬く、遠くから速く突進する
+    fskel: {
+      hp: 8,
+      spd: 36,
+      dmg: 2,
+      r: 5,
+      g: 9,
+      ai: "lunge",
+      s: SKI,
+      c: "#e6f4ff",
+      a: 3,
+      lv: 215,
+      wind: 0.4,
+      lt: 0.32,
+    },
+    // 氷の結晶: 動かず、ときどき8方向に氷のかけらを飛ばす
+    crystal: { hp: 9, spd: 0, dmg: 1, r: 6, g: 10, ai: "shoot", s: CR, c: "#7fc8f0", a: 3, shot: "shard" },
   };
 
   /* ---------- world ---------- */
@@ -766,7 +941,9 @@ export function startAbyss(root, opts = {}) {
     eshots = [],
     bolts = [],
     stairs = null,
-    portal = null;
+    portal = null,
+    // 氷の床（map と同じ大きさ。1 が氷）。氷のないエリアでは null
+    ice = null;
   let seen = [],
     decor = [],
     homeNote = "",
@@ -799,9 +976,19 @@ export function startAbyss(root, opts = {}) {
     ky: 0,
     gold: 0,
     pot: 0,
+    // 氷の床で滑るための速さと、氷の弾で冷えている残り時間
+    vx: 0,
+    vy: 0,
+    chill: 0,
     w: STARTER,
     bag: [],
     pend: null,
+  };
+  const iceAt = (x, y) => {
+    if (!ice) return false;
+    const i = Math.floor(x / T),
+      j = Math.floor(y / T);
+    return i >= 0 && j >= 0 && i < MW && j < MH && ice[j][i] === 1 && map[j][i] === 0;
   };
   const tileAt = (x, y) => {
     const i = Math.floor(x / T),
@@ -881,8 +1068,22 @@ export function startAbyss(root, opts = {}) {
       moves: ["slam", "ring", "burst", "summon"],
       minion: ["wisp"],
     },
+    {
+      name: "氷の大司教",
+      s: BISHOP,
+      hp: 560,
+      size: 44,
+      r: 13,
+      dmg: 3,
+      spd: 24,
+      c: "#6fa8d8",
+      shot: "#bfe8ff",
+      ice: 1,
+      moves: ["icicle", "spit", "ring", "summon"],
+      minion: ["wraith"],
+    },
   ];
-  const WIND = { ring: 0.6, summon: 0.8, charge: 0.75, leap: 0.9, spit: 0.5, slam: 0.85, burst: 1 };
+  const WIND = { ring: 0.6, summon: 0.8, charge: 0.75, leap: 0.9, spit: 0.5, slam: 0.85, burst: 1, icicle: 0.95 };
   // 各エリアの5階目に中ボス、10階目にボス
   const MID = [
     {
@@ -926,6 +1127,21 @@ export function startAbyss(root, opts = {}) {
       fire: 1,
       moves: ["charge", "burst", "ring"],
       minion: ["lizard"],
+      mid: 1,
+    },
+    {
+      name: "凍てつく騎士",
+      s: SKI,
+      hp: 240,
+      size: 30,
+      r: 10,
+      dmg: 3,
+      spd: 36,
+      c: "#e6f4ff",
+      shot: "#bfe8ff",
+      ice: 1,
+      moves: ["charge", "icicle", "summon"],
+      minion: ["fskel"],
       mid: 1,
     },
   ];
@@ -1062,6 +1278,33 @@ export function startAbyss(root, opts = {}) {
       if (type === 2 && bfs(si, sj).q.length !== countWalk()) for (const [x, y] of blob) map[y][x] = 0;
     }
   }
+  // 氷の床をかたまりで置く。床の上にだけ重ねるので、通れる所は変わらない。出発点の近くには置かない
+  function iceGen(si, sj) {
+    const g = Array.from({ length: MH }, () => Array(MW).fill(0)),
+      fl = [];
+    for (let j = 2; j < MH - 2; j++)
+      for (let i = 2; i < MW - 2; i++) if (map[j][i] === 0 && Math.abs(i - si) + Math.abs(j - sj) > 5) fl.push([i, j]);
+    if (!fl.length) return g;
+    for (let k = 0; k < 8; k++) {
+      const blob = [pick(fl)],
+        size = 12 + R(22);
+      for (let z = 0; z < size * 4 && blob.length < size; z++) {
+        const [bi, bj] = pick(blob),
+          [a, b] = pick(D4),
+          x = bi + a,
+          y = bj + b;
+        if (
+          map[y] &&
+          map[y][x] === 0 &&
+          !blob.some((q) => q[0] === x && q[1] === y) &&
+          Math.abs(x - si) + Math.abs(y - sj) > 3
+        )
+          blob.push([x, y]);
+      }
+      for (const [x, y] of blob) g[y][x] = 1;
+    }
+    return g;
+  }
   function mkFoe(type, x, y, n) {
     const b = FOE[type];
     return {
@@ -1116,6 +1359,13 @@ export function startAbyss(root, opts = {}) {
         [39, 25],
       ])
         rect(x, y, 3, 2, A.haz);
+    ice = null;
+    if (A.ice) {
+      // 闘技場の上下と左右の端を氷にする（真ん中は滑らない）
+      ice = Array.from({ length: MH }, () => Array(MW).fill(0));
+      for (let j = 8; j < 28; j++)
+        for (let i = 18; i < 43; i++) if (j < 12 || j > 23 || i < 22 || i > 38) ice[j][i] = 1;
+    }
     door = [
       [17, 17],
       [17, 18],
@@ -1123,6 +1373,7 @@ export function startAbyss(root, opts = {}) {
     P.x = 6 * T + 8;
     P.y = 18 * T + 8;
     P.kx = P.ky = 0;
+    P.vx = P.vy = P.chill = 0;
     portal = { kind: "portal", x: 4 * T + 8, y: 16 * T + 8 };
     stairs = null;
     torches = [];
@@ -1258,6 +1509,18 @@ export function startAbyss(root, opts = {}) {
         const wt = WIND[e.mv] / k;
         if (e.mv === "leap") warns.push({ x: P.x, y: P.y, r: 38, t: wt, max: wt, dmg: e.dmg, c: "#7cbf5a" });
         if (e.mv === "slam") warns.push({ x: e.x, y: e.y, r: 52, t: wt, max: wt, dmg: e.dmg, c: "#b08a74" });
+        if (e.mv === "icicle")
+          for (let i = 0; i < (e.p2 ? 6 : 4); i++)
+            warns.push({
+              x: P.x + (i ? R(110) - 55 : 0),
+              y: P.y + (i ? R(80) - 40 : 0),
+              r: 18,
+              t: wt + i * 0.12,
+              max: wt + i * 0.12,
+              dmg: e.dmg,
+              c: "#bfe8ff",
+              ice: 1,
+            });
         if (e.mv === "burst")
           for (let i = 0; i < (e.p2 ? 5 : 3); i++)
             warns.push({
@@ -1294,6 +1557,7 @@ export function startAbyss(root, opts = {}) {
           dmg: Math.max(1, e.dmg - 1),
           c: b.shot,
           fire: b.fire,
+          ice: b.ice,
         });
       if (e.mv === "ring") {
         const n = e.p2 ? 16 : 12,
@@ -1407,6 +1671,8 @@ export function startAbyss(root, opts = {}) {
     P.x = si * T + 8;
     P.y = sj * T + 8;
     P.kx = P.ky = 0;
+    P.vx = P.vy = P.chill = 0;
+    ice = A.ice ? iceGen(si, sj) : null;
     let max = 0,
       far = [si, sj];
     for (const [i, j] of q)
@@ -1942,7 +2208,7 @@ export function startAbyss(root, opts = {}) {
             )
             .join(
               "",
-            )}</div><div class="btns"><span style="align-self:center">無敵：<b>${save.god ? "ON" : "OFF"}</b></span><button data-a="god">${save.god ? "OFF にする" : "ON にする"}</button></div><div class="btns"><span style="align-self:center">この階から潜る：</span><button data-a="dive" data-f="1">地下1階</button><button data-a="dive" data-f="11">地下11階（水路）</button><button data-a="dive" data-f="21">地下21階（炉）</button></div><div class="btns"><button data-a="stock">倉庫を見本の武器19本にする（今の倉庫は消える）</button></div></div>`
+            )}</div><div class="btns"><span style="align-self:center">無敵：<b>${save.god ? "ON" : "OFF"}</b></span><button data-a="god">${save.god ? "OFF にする" : "ON にする"}</button></div><div class="btns"><span style="align-self:center">この階から潜る：</span><button data-a="dive" data-f="1">地下1階</button><button data-a="dive" data-f="11">地下11階（水路）</button><button data-a="dive" data-f="21">地下21階（炉）</button><button data-a="dive" data-f="31">地下31階（聖堂）</button></div><div class="btns"><button data-a="stock">倉庫を見本の武器19本にする（今の倉庫は消える）</button></div></div>`
         : ""
     }
     <div class="share"><div style="color:var(--ghost)">みんなの深淵（作り例）</div>
@@ -2200,9 +2466,13 @@ export function startAbyss(root, opts = {}) {
               ? Math.random() < 0.5
                 ? "#7fe8cf"
                 : "#bfffe8"
-              : Math.random() < 0.5
-                ? "#ffb347"
-                : "#ff7a2a",
+              : A.lamp === "crystal"
+                ? Math.random() < 0.5
+                  ? "#8fd3ff"
+                  : "#e6f8ff"
+                : Math.random() < 0.5
+                  ? "#ffb347"
+                  : "#ff7a2a",
           g: 0,
         });
     if (portal && Math.random() < dt * 10)
@@ -2245,15 +2515,43 @@ export function startAbyss(root, opts = {}) {
         reap();
       }
     }
+    P.chill = Math.max(0, P.chill - dt);
+    if (P.chill > 0 && Math.random() < dt * 12)
+      parts.push({ x: P.x + R(9) - 4, y: P.y - 4 - R(8), vx: 0, vy: 10, l: 0.5, c: "#bfe8ff", g: 0 });
+    const onIce = iceAt(P.x, P.y + 3);
     if (P.dashT > 0) {
       P.dashT -= dt;
       move(P, P.dx * 240 * dt, P.dy * 240 * dt);
       parts.push({ x: P.x + R(5) - 2, y: P.y + 5, vx: 0, vy: -6, l: 0.3, c: "#6b5d7a", g: 0 });
-    } else if (len) {
-      const mv = ST.mv * (save.debug ? 2 : 1);
-      move(P, ix * mv * dt, iy * mv * dt);
-      P.walk += dt;
-    } else P.walk = 0;
+      // 氷の上では、回避のあとも勢いが残る
+      P.vx = P.dx * ST.mv;
+      P.vy = P.dy * ST.mv;
+    } else {
+      const mv = ST.mv * (save.debug ? 2 : 1) * (P.chill > 0 ? 0.6 : 1),
+        tx = len ? ix * mv : 0,
+        ty = len ? iy * mv : 0;
+      if (onIce) {
+        // 氷の上では、押した向きへの速さがゆっくりにしか変わらない（滑る）
+        const a = 1 - Math.pow(0.1, dt);
+        P.vx += (tx - P.vx) * a;
+        P.vy += (ty - P.vy) * a;
+        if (Math.abs(P.vx) + Math.abs(P.vy) > 30 && Math.random() < dt * 14)
+          parts.push({ x: P.x + R(7) - 3, y: P.y + 5, vx: 0, vy: -4, l: 0.35, c: "#d7f1ff", g: 0 });
+      } else {
+        P.vx = tx;
+        P.vy = ty;
+      }
+      if (Math.abs(P.vx) + Math.abs(P.vy) < 3) P.vx = P.vy = 0;
+      if (P.vx || P.vy) {
+        const bx = P.x,
+          by = P.y;
+        move(P, P.vx * dt, P.vy * dt);
+        if (P.x === bx) P.vx = 0;
+        if (P.y === by) P.vy = 0;
+      }
+      if (len) P.walk += dt;
+      else P.walk = 0;
+    }
     if (P.kx || P.ky) {
       move(P, P.kx * dt, P.ky * dt);
       const f = Math.pow(0.0004, dt);
@@ -2286,6 +2584,13 @@ export function startAbyss(root, opts = {}) {
       w.t -= dt;
       if (w.t <= 0) {
         burst(w.x, w.y, w.c, w.fire ? 18 : 12, w.fire ? 110 : 80);
+        if (w.ice && ice) {
+          // つららが落ちた所は氷の床になる
+          const ci = Math.floor(w.x / T),
+            cj = Math.floor(w.y / T);
+          for (let j = cj - 1; j <= cj + 1; j++)
+            for (let i = ci - 1; i <= ci + 1; i++) if (ice[j] && map[j][i] === 0) ice[j][i] = 1;
+        }
         if (Math.hypot(P.x - w.x, P.y - w.y) < w.r && P.inv <= 0 && P.dashT <= 0 && mode === "play") {
           const l = Math.hypot(P.x - w.x, P.y - w.y) || 1;
           hurt(w.dmg, (P.x - w.x) / l, (P.y - w.y) / l);
@@ -2411,6 +2716,27 @@ export function startAbyss(root, opts = {}) {
               });
             }
             sfx(260, 0.15, "triangle", 0.03, -100);
+          } else if (b.shot === "ice") {
+            e.cd = 1.8;
+            eshots.push({ x: e.x, y: e.y - 6, vx: ux * 90, vy: uy * 90, l: 2, dmg: e.dmg, c: "#bfe8ff", ice: 1 });
+            sfx(900, 0.12, "triangle", 0.025, -500);
+          } else if (b.shot === "shard") {
+            e.cd = 2.8;
+            const o = e.t % 2 < 1 ? 0 : Math.PI / 8;
+            for (let i = 0; i < 8; i++) {
+              const a = o + (i / 8) * Math.PI * 2;
+              eshots.push({
+                x: e.x,
+                y: e.y - 6,
+                vx: Math.cos(a) * 50,
+                vy: Math.sin(a) * 50,
+                l: 2.6,
+                dmg: e.dmg,
+                c: "#8fd3ff",
+                ice: 1,
+              });
+            }
+            sfx(1300, 0.15, "triangle", 0.02, -700);
           } else {
             e.cd = 1.9;
             eshots.push({ x: e.x, y: e.y - 6, vx: ux * 95, vy: uy * 95, l: 2, dmg: e.dmg, c: "#ff8a2a", fire: 1 });
@@ -2450,6 +2776,10 @@ export function startAbyss(root, opts = {}) {
         s.l = 0;
         const l = Math.hypot(s.vx, s.vy);
         hurt(s.dmg, s.vx / l, s.vy / l);
+        if (s.ice && mode === "play") {
+          P.chill = 1.6;
+          log("体が冷えて、動きが遅くなった", "#bfe8ff");
+        }
       }
     }
     eshots = eshots.filter((s) => s.l > 0);
@@ -2594,7 +2924,26 @@ export function startAbyss(root, opts = {}) {
       if (j > 0 && map[j - 1][i] !== 1) ctx.fillRect(x, y, T, 2);
       return;
     }
-    if (t === 0) {
+    if (t === 0 && ice && ice[j][i]) {
+      // 氷の床。斜めの光の筋がゆっくり流れる
+      ctx.fillStyle = "#3d6a8c";
+      ctx.fillRect(x, y, T, T);
+      ctx.fillStyle = "#4f80a4";
+      ctx.fillRect(x + 1, y + 1, T - 2, T - 2);
+      const h = hash(i, j);
+      ctx.fillStyle = "#86bde0";
+      ctx.fillRect(x + (h % 9) + 2, y + 3, 4, 1);
+      ctx.fillRect(x + ((h >> 4) % 7) + 3, y + 10, 3, 1);
+      const sh = ((time * 6 + i * 4 + j * 4) | 0) % 40;
+      if (sh < 12) {
+        ctx.fillStyle = "rgba(230,248,255,.35)";
+        ctx.fillRect(x + sh, y + 12 - sh, 2, 2);
+      }
+      if (j > 0 && !(map[j - 1][i] === 0 && ice[j - 1][i])) {
+        ctx.fillStyle = "#a9d8f0";
+        ctx.fillRect(x, y, T, 1);
+      }
+    } else if (t === 0) {
       const h = hash(i, j) % 10;
       ctx.drawImage(A.tiles.floor[h < 6 ? 0 : h < 8 ? 1 : h < 9 ? 2 : 3], x, y);
     } else if (t === 2) {
@@ -2647,6 +2996,19 @@ export function startAbyss(root, opts = {}) {
       ctx.fillStyle = "#bfffe8";
       ctx.fillRect(x - 4, y - 1, 1, 1);
       ctx.fillRect(x + 1, y - 3, 1, 1);
+      return;
+    }
+    if (A.lamp === "crystal") {
+      // 燭台に青い炎のろうそく
+      ctx.fillStyle = "#4a5068";
+      ctx.fillRect(x - 3, y + 3, 7, 2);
+      ctx.fillRect(x, y, 1, 3);
+      ctx.fillStyle = "#dfe9f2";
+      ctx.fillRect(x - 1, y - 2, 3, 3);
+      ctx.fillStyle = "#5ab4ff";
+      ctx.fillRect(x - 1, y - 5 - f, 3, 3 + f);
+      ctx.fillStyle = "#e6f8ff";
+      ctx.fillRect(x, y - 4 - f, 1, 2);
       return;
     }
     const big = A.lamp === "brazier";
@@ -2717,6 +3079,15 @@ export function startAbyss(root, opts = {}) {
       ctx.beginPath();
       ctx.ellipse(x, y, w.r, w.r * 0.6, 0, 0, 6.3);
       ctx.stroke();
+      if (w.ice && p > 0.45) {
+        // 落ちてくるつらら
+        const fy = Math.round(y - (1 - p) * 90);
+        ctx.fillStyle = "#bfe8ff";
+        ctx.fillRect(x - 2, fy - 10, 5, 6);
+        ctx.fillRect(x - 1, fy - 4, 3, 3);
+        ctx.fillStyle = "#e6f8ff";
+        ctx.fillRect(x, fy - 1, 1, 2);
+      }
     }
     for (const g of decor) {
       ctx.globalAlpha = 0.75;
@@ -2802,7 +3173,7 @@ export function startAbyss(root, opts = {}) {
         } else if (b.ai === "fly") {
           shadow(x, y + 4, 4);
           blit(b.s[Math.floor(o.t * 10) % 2], x, y - 7 + Math.sin(o.t * 6) * 2, o.face, wh);
-        } else if (o.type === "wisp") {
+        } else if (b.float) {
           shadow(x, y + 4, 4);
           blit(b.s, x, y - 6 + Math.sin(o.t * 4) * 2, Math.floor(o.t * 7) % 2 ? 1 : -1, wh);
         } else if (b.big) {
@@ -2877,7 +3248,7 @@ export function startAbyss(root, opts = {}) {
         y = Math.round(s.y - oy);
       ctx.fillStyle = s.c;
       ctx.fillRect(x - 2, y - 2, 4, 4);
-      ctx.fillStyle = s.fire ? "#fff3b0" : "#f4ffd0";
+      ctx.fillStyle = s.fire ? "#fff3b0" : s.ice ? "#ffffff" : "#f4ffd0";
       ctx.fillRect(x - 1, y - 1, 2, 2);
     }
     for (const b of bolts) {
@@ -3035,7 +3406,7 @@ export function startAbyss(root, opts = {}) {
     const C = { 0: "#4a4258", 2: "#1d5577", 3: "#c2410c" };
     for (let j = 0; j < MH; j++)
       for (let i = 0; i < MW; i++) {
-        const c = C[map[j][i]];
+        const c = map[j][i] === 0 && ice && ice[j][i] ? "#33556e" : C[map[j][i]];
         if (c && (full || seen[j][i])) {
           ctx.fillStyle = c;
           ctx.fillRect(x0 + i * s, y0 + j * s, s, s);
