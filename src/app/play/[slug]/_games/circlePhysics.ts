@@ -198,7 +198,11 @@ type SegmentOptions = {
 };
 
 // 円が線に重なっていたら押し出して跳ね返し、当たったことを返す（重なっていなければ null）
-export function collideCircleSegment(circle: Circle, segment: Segment, options: SegmentOptions): SegmentHit | null {
+export function collideCircleSegment(
+  circle: Pick<Circle, "x" | "y" | "vx" | "vy" | "r">,
+  segment: Segment,
+  options: SegmentOptions,
+): SegmentHit | null {
   const thickness = options.thickness ?? 0;
   const point = closestPointOnSegment(segment, circle.x, circle.y);
   let dx = circle.x - point.x;
