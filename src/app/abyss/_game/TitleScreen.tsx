@@ -5,7 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { ABYSS_KEYS, ABYSS_TITLE } from "@/app/abyss/_constants/entry";
 import { ROUTES } from "@/constants/routes";
 import { TitleArt } from "./TitleArt";
-import type { AbyssSettings } from "./useAbyssSettings";
+import type { AbyssMapMode, AbyssSettings } from "./useAbyssSettings";
+
+const MAP_MODES: { value: AbyssMapMode; label: string }[] = [
+  { value: "corner", label: "右上に小さく" },
+  { value: "center", label: "中央に薄く" },
+  { value: "off", label: "出さない" },
+];
 
 export type AbyssRecord = { deepest: number; runs: number };
 
@@ -162,6 +168,25 @@ function SettingsPanel({
           on={settings.calm}
           onChange={(calm) => onSettingsChange({ calm })}
         />
+        <div className="row">
+          <div>
+            <div id="abyss-map-label">地図</div>
+            <div className="note">M で大きな地図も開ける</div>
+          </div>
+          <div role="group" aria-labelledby="abyss-map-label" className="btns">
+            {MAP_MODES.map((m) => (
+              <button
+                key={m.value}
+                type="button"
+                className="sw"
+                aria-pressed={settings.mapMode === m.value}
+                onClick={() => onSettingsChange({ mapMode: m.value })}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <Toggle label="全画面で遊ぶ" on={fullscreen} onChange={onFullscreenChange} />
         <Toggle label="確認用モード" note="開発中だけ。本番では出さない" on={debug} onChange={onDebugChange} />
 

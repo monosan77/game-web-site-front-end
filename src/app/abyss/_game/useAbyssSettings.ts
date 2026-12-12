@@ -4,14 +4,18 @@ import { useCallback, useEffect, useState } from "react";
 // 「データを消して最初から」でも消さない
 export const ABYSS_SETTINGS_KEY = "pikopla-abyss-settings-v1";
 
+// 常に出す地図の出し方（右上に小さく・中央に薄く・出さない）。M で開く大きな地図とは別
+export type AbyssMapMode = "corner" | "center" | "off";
+
 export type AbyssSettings = {
   // 効果音の音量（0〜100）
   volume: number;
   // 画面の揺れ・光を抑える（スタート画面の背景の動きも止める）
   calm: boolean;
+  mapMode: AbyssMapMode;
 };
 
-const DEFAULT_SETTINGS: AbyssSettings = { volume: 100, calm: false };
+const DEFAULT_SETTINGS: AbyssSettings = { volume: 100, calm: false, mapMode: "corner" };
 
 // 保存がなければ、画面の揺れ・光を抑えるかは OS の動きを減らす設定に合わせる
 function readSettings(): AbyssSettings {

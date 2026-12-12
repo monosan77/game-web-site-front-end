@@ -4,7 +4,8 @@
 // opts: { volume: 0〜100, calm: 画面の揺れ・光を抑えるか }。初めはキー入力を受け付けない（スタート画面の間）。
 // 戻り値の stop を呼ぶと、描画の繰り返し・キー入力・大きさの監視を止める。ほかはスタート画面の設定から呼ぶ
 export function startAbyss(root, opts = {}) {
-  let inputOn = false,
+  let mapMode = opts.mapMode || "corner",
+    inputOn = false,
     vol = (opts.volume ?? 100) / 100,
     calm = !!opts.calm;
   const offs = [];
@@ -3758,17 +3759,33 @@ export function startAbyss(root, opts = {}) {
   const ro = new ResizeObserver(resize);
   ro.observe(stage);
   let last = performance.now();
-  function drawMap() {
-    const s = Math.max(2, Math.floor(Math.min((VW - 16) / MW, (VH - 16) / MH))),
+  // kind: "full"（M で開く大きな地図）・"corner"（右上に小さく常に出す）・"center"（中央に薄く常に出す）
+  function drawMap(kind = "full") {
+    const s = kind === "corner" ? 1 : Math.max(2, Math.floor(Math.min((VW - 16) / MW, (VH - 16) / MH))),
       W = MW * s,
       H = MH * s,
-      x0 = Math.round((VW - W) / 2),
-      y0 = Math.round((VH - H) / 2);
-    ctx.fillStyle = "rgba(5,3,10,.88)";
-    ctx.fillRect(x0 - 4, y0 - 4, W + 8, H + 8);
+      x0 = kind === "corner" ? VW - W - 6 : Math.round((VW - W) / 2),
+      y0 = kind === "corner" ? 6 : Math.round((VH - H) / 2);
+    if (kind === "center") ctx.globalAlpha = 0.3;
+    else if (kind === "corner") {
+      ctx.fillStyle = "rgba(5,3,10,.6)";
+      ctx.fillRect(x0 - 2, y0 - 2, W + 4, H + 4);
+      ctx.strokeStyle = "rgba(200,190,230,.25)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x0 - 2.5, y0 - 2.5, W + 5, H + 5);
+      ctx.globalAlpha = 0.9;
+    } else {
+      ctx.fillStyle = "rgba(5,3,10,.88)";
+      ctx.fillRect(x0 - 4, y0 - 4, W + 8, H + 8);
+    }
     const full = cheat("fullmap"),
       sn = (o) => full || (seen[Math.floor(o.y / T)] || [])[Math.floor(o.x / T)];
-    const C = { 0: "#4a4258", 2: "#1d5577", 3: "#c2410c" };
+    // 中央に薄く出すときは、ゲームの床に溶けないよう床を明るい色にする
+    const C = {
+      0: kind === "center" ? "#c9c0e0" : kind === "corner" ? "#6a6080" : "#4a4258",
+      2: "#1d5577",
+      3: "#c2410c",
+    };
     for (let j = 0; j < MH; j++)
       for (let i = 0; i < MW; i++) {
         const c =
@@ -3793,14 +3810,19 @@ export function startAbyss(root, opts = {}) {
     if (full) for (const e of foes) dot(e, "#ff5f5f");
     if (stairs && sn(stairs)) dot(stairs, "#ffffff", 2);
     if (sn(portal)) dot(portal, "#8fd3ff", 2);
-    if (Math.floor(time * 4) % 2 === 0) dot(P, "#7be07b", 2);
+    // 常に出す地図では、自分の点を点滅させない（目が疲れないように）
+    if (kind !== "full" || Math.floor(time * 4) % 2 === 0) dot(P, "#7be07b", kind === "corner" ? 2.5 : 2);
+    ctx.globalAlpha = 1;
   }
   function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000) * (cheat("slow") ? 0.5 : 1);
     last = now;
     update(dt);
     draw();
-    if (showMap && mode === "play") drawMap();
+    if (mode === "play") {
+      if (showMap) drawMap("full");
+      else if (mapMode !== "off") drawMap(mapMode);
+    }
     hud();
     if (!stopped) raf = requestAnimationFrame(loop);
   }
@@ -3849,6 +3871,10 @@ export function startAbyss(root, opts = {}) {
     },
     setCalm(b) {
       calm = b;
+    },
+    // 常に出す地図: "corner"・"center"・"off"
+    setMapMode(m) {
+      mapMode = m;
     },
     isDebug: () => !!save.debug,
     setDebug(b) {

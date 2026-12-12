@@ -55,6 +55,7 @@ export function AbyssGame() {
   useEffect(() => {
     ctlRef.current?.setVolume(settings.volume);
     ctlRef.current?.setCalm(settings.calm);
+    ctlRef.current?.setMapMode(settings.mapMode);
   }, [settings, generation]);
 
   // スタート画面を閉じたあとで入力を受け付ける（「続きから」を押した Enter で、拠点からすぐ潜らないように）
