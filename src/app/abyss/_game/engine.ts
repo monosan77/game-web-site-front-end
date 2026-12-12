@@ -3651,9 +3651,9 @@ export function startAbyss(root, opts = {}) {
       ctx.textAlign = "left";
     }
   }
-  // 自分の明かりの半径（画面は 320×200）。1階で約123、50階で84まで狭くなる。深淵は ×0.8、暗い階は ×0.75
+  // 自分の明かりの半径（画面は 320×200）。1階で約139、50階で96まで狭くなる。深淵は ×0.8、暗い階は ×0.75
   const lightR = () =>
-    Math.max(84, 124 - floor * 0.8) *
+    Math.max(96, 140 - floor * 0.9) *
     (fmod && fmod.k === "dark" ? 0.75 : 1) *
     (AREAS[area].lightK || 1) *
     (gloom > 0 ? 0.6 : 1) *
@@ -3663,19 +3663,23 @@ export function startAbyss(root, opts = {}) {
     dg.fillStyle = A.dark;
     dg.fillRect(0, 0, VW, VH);
     dg.globalCompositeOperation = "destination-out";
-    const L = (x, y, r, a) => {
+    // flat: 冒険者の明かり。中心から7割ほどまでは明るさを保ち、縁で暗くなる（はっきり見える範囲を広くする）
+    const L = (x, y, r, a, flat) => {
       x -= ox;
       y -= oy;
       if (x < -r || y < -r || x > VW + r || y > VH + r) return;
       const g = dg.createRadialGradient(x, y, 0, x, y, r);
       g.addColorStop(0, `rgba(0,0,0,${a})`);
-      g.addColorStop(0.5, `rgba(0,0,0,${a * 0.75})`);
+      if (flat) {
+        g.addColorStop(0.7, `rgba(0,0,0,${a * 0.95})`);
+        g.addColorStop(0.88, `rgba(0,0,0,${a * 0.55})`);
+      } else g.addColorStop(0.5, `rgba(0,0,0,${a * 0.75})`);
       g.addColorStop(1, "rgba(0,0,0,0)");
       dg.fillStyle = g;
       dg.fillRect(x - r, y - r, r * 2, r * 2);
     };
     const lr = lightR() + Math.sin(time * 9) * 1.5;
-    L(P.x, P.y - 4, lr, 1);
+    L(P.x, P.y - 4, lr, 1, true);
     for (const t of torches) L(t.x, t.y + 6, 62 + Math.sin(time * 11 + t.p) * 3, 0.95);
     if (portal) L(portal.x, portal.y, 46, 0.9);
     for (const t of tombs) if (!t.taken) L(t.x, t.y - 4, 24, 0.55);
