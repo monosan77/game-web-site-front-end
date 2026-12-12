@@ -397,6 +397,92 @@ export function startAbyss(root, opts = {}) {
       2,
     ),
   );
+  // 深淵の敵（影・目玉・深淵の手）。目玉はボス（深淵の眼）にも大きくして使う
+  const SHADE = set4(
+    spr(
+      [
+        "......oooo......",
+        ".....oSSSSo.....",
+        "....oSSSSSSo....",
+        "....oSpSSpSo....",
+        "....oSSSSSSo....",
+        ".....oSSSSo.....",
+        "....oSSSSSSo....",
+        "...oSSsSSsSSo...",
+        "..oSSsSSSSsSSo..",
+        "..oSsSSSSSSsSo..",
+        "...oSSSSSSSSo...",
+        "...oSSSoSSSSo...",
+        "....oSo.oSSo....",
+        ".....o...oo.....",
+      ],
+      { o: "#05030a", S: "#1a1028", s: "#2e1c48", p: "#d070ff" },
+      1,
+    ),
+  );
+  // 影の騎士（中ボス）。暗い床でも見えるように、影より明るくする
+  const SHADEK = set4(
+    spr(
+      [
+        "......oooo......",
+        ".....oSSSSo.....",
+        "....oSSSSSSo....",
+        "....oSpSSpSo....",
+        "....oSSSSSSo....",
+        ".....oSSSSo.....",
+        "....oSSSSSSo....",
+        "...oSSsSSsSSo...",
+        "..oSSsSSSSsSSo..",
+        "..oSsSSSSSSsSo..",
+        "...oSSSSSSSSo...",
+        "...oSSSoSSSSo...",
+        "....oSo.oSSo....",
+        ".....o...oo.....",
+      ],
+      { o: "#05030a", S: "#3a2458", s: "#6a46a0", p: "#ffd0ff" },
+      1,
+    ),
+  );
+  const EYE = set4(
+    spr(
+      [
+        "....oooooooo....",
+        "...oWWWWWWWWo...",
+        "..oWWrWWWWWWWo..",
+        ".oWWWWiiiiWWWWo.",
+        ".oWWWiikkiiWWro.",
+        ".oWrWiikkiiWWWo.",
+        ".oWWWWiiiiWWWWo.",
+        "..oWWWWWWWrWWo..",
+        "...oWWWWWWWWo...",
+        "....oooooooo....",
+        "......t..t......",
+        ".....t....t.....",
+      ],
+      { o: "#1a0a20", W: "#e8dcd0", r: "#c84040", i: "#8a3ad8", k: "#0a0410", t: "#4a2a5a" },
+      2,
+    ),
+  );
+  const HAND = set4(
+    spr(
+      [
+        "....o.o.o.o.....",
+        "...oHoHoHoHo....",
+        "...oHoHoHoHo....",
+        "...oHHHHHHHo.o..",
+        "...oHHHHHHHooHo.",
+        "...oHHHHHHHHHo..",
+        "....oHHHHHHHo...",
+        ".....oHHHHHo....",
+        ".....oHHHHHo....",
+        "..oooodddddoooo.",
+        ".oddddddddddddo.",
+        "..oooooooooooo..",
+      ],
+      { o: "#05030a", H: "#3a2450", d: "#120a1c" },
+      3,
+    ),
+  );
   const chestRows = [
     "...oooooooooo...",
     "..oBBBBBBBBBBo..",
@@ -691,9 +777,42 @@ export function startAbyss(root, opts = {}) {
       top: "#0e121b",
       edge: "#2a3448",
     },
+    {
+      // 自然の洞窟。底の見えない裂け目（歩いて通れない）があり、自分の明かりがとても狭い
+      name: "深淵",
+      short: "深淵",
+      cave: 1,
+      pool: ["shade", "eye", "hand", "shade", "eye", "bat"],
+      dark: "rgba(2,1,6,.97)",
+      glow: "rgba(180,90,255,.18)",
+      lamp: "void",
+      haz: 2,
+      chasm: 1,
+      lightK: 0.72,
+      tiles: tileSet(
+        {
+          f: "#1a1522",
+          fl: "#201a2a",
+          fd: "#14101b",
+          gr: "#0d0a12",
+          gl: "#262030",
+          w: "#2c2240",
+          wl: "#3c2e56",
+          wd: "#1c1530",
+          ws: "#33284a",
+          wb: "#0a0710",
+          m1: "#6a3aa8",
+          m2: "#b07ae8",
+          rock: 1,
+        },
+        19,
+      ),
+      top: "#08060c",
+      edge: "#1e1630",
+    },
   ];
-  // 1エリア10階。今は40階（4エリア）まで。41〜50階（深淵）を作ったら AREAS に足して MAX_FLOOR を上げる
-  const MAX_FLOOR = 40;
+  // 1エリア10階。今は50階（浅い層の5エリア）まで。深い層（51〜100階）を作ったら MAX_FLOOR を上げる
+  const MAX_FLOOR = 50;
   const areaOf = (n) => Math.min(AREAS.length - 1, Math.floor((n - 1) / 10));
 
   /* ---------- weapons ---------- */
@@ -851,6 +970,8 @@ export function startAbyss(root, opts = {}) {
       "溶岩",
       "宝箱",
       "氷の床",
+      "影",
+      "裂け目",
     ],
     MC = ["注意", "あり", "逃げろ", "がんばれ", "戻れ", "最高", "無理"];
   const fakeMsg = () => `${pick(MA)}　${pick(MB)}　${pick(MC)}`;
@@ -925,6 +1046,39 @@ export function startAbyss(root, opts = {}) {
     },
     // 氷の結晶: 動かず、ときどき8方向に氷のかけらを飛ばす
     crystal: { hp: 9, spd: 0, dmg: 1, r: 6, g: 10, ai: "shoot", s: CR, c: "#7fc8f0", a: 3, shot: "shard" },
+    // 影: 近づかないと見えない。素早く突進する
+    shade: {
+      hp: 8,
+      spd: 46,
+      dmg: 2,
+      r: 5,
+      g: 11,
+      ai: "lunge",
+      s: SHADE,
+      c: "#6a3aa8",
+      a: 4,
+      lv: 240,
+      wind: 0.35,
+      lt: 0.28,
+      shade: 1,
+    },
+    // 目玉: 漂いながら、弾を3つ続けて撃つ
+    eye: {
+      hp: 7,
+      spd: 34,
+      dmg: 2,
+      r: 5,
+      g: 11,
+      ai: "shoot",
+      s: EYE,
+      c: "#d070ff",
+      a: 4,
+      fly: 1,
+      float: 1,
+      shot: "gaze",
+    },
+    // 深淵の手: 床に潜んで目だけが見え、近づくと予告の円のあと周りをつかむ
+    hand: { hp: 12, spd: 0, dmg: 3, r: 6, g: 12, ai: "slam", s: HAND, c: "#6a3aa8", a: 4, lurk: 1 },
   };
 
   /* ---------- world ---------- */
@@ -1082,8 +1236,32 @@ export function startAbyss(root, opts = {}) {
       moves: ["icicle", "spit", "ring", "summon"],
       minion: ["wraith"],
     },
+    {
+      name: "深淵の眼",
+      s: EYE,
+      hp: 760,
+      size: 44,
+      r: 13,
+      dmg: 4,
+      spd: 22,
+      c: "#8a3ad8",
+      shot: "#d070ff",
+      moves: ["spit", "ring", "blink", "dark", "summon"],
+      minion: ["eye", "shade"],
+    },
   ];
-  const WIND = { ring: 0.6, summon: 0.8, charge: 0.75, leap: 0.9, spit: 0.5, slam: 0.85, burst: 1, icicle: 0.95 };
+  const WIND = {
+    ring: 0.6,
+    summon: 0.8,
+    charge: 0.75,
+    leap: 0.9,
+    spit: 0.5,
+    slam: 0.85,
+    burst: 1,
+    icicle: 0.95,
+    blink: 0.8,
+    dark: 0.7,
+  };
   // 各エリアの5階目に中ボス、10階目にボス
   const MID = [
     {
@@ -1144,6 +1322,20 @@ export function startAbyss(root, opts = {}) {
       minion: ["fskel"],
       mid: 1,
     },
+    {
+      name: "影の騎士",
+      s: SHADEK,
+      hp: 330,
+      size: 30,
+      r: 10,
+      dmg: 3,
+      spd: 40,
+      c: "#6a3aa8",
+      shot: "#d070ff",
+      moves: ["charge", "blink", "summon"],
+      minion: ["shade"],
+      mid: 1,
+    },
   ];
   const isBoss = (n) => n % 5 === 0 && n <= MAX_FLOOR;
   const bossDef = (n) => (n % 10 === 0 ? BOSS[areaOf(n)] : MID[areaOf(n)]);
@@ -1154,7 +1346,9 @@ export function startAbyss(root, opts = {}) {
     { k: "chest", t: "この階は宝箱が多い" },
     { k: "gold", t: "この階は金が多い" },
   ];
+  // gloom: 深淵の眼の「闇」で、自分の明かりが狭くなっている残り時間
   let warns = [],
+    gloom = 0,
     bossOn = false,
     boss = null,
     door = null,
@@ -1509,6 +1703,11 @@ export function startAbyss(root, opts = {}) {
         const wt = WIND[e.mv] / k;
         if (e.mv === "leap") warns.push({ x: P.x, y: P.y, r: 38, t: wt, max: wt, dmg: e.dmg, c: "#7cbf5a" });
         if (e.mv === "slam") warns.push({ x: e.x, y: e.y, r: 52, t: wt, max: wt, dmg: e.dmg, c: "#b08a74" });
+        if (e.mv === "blink") {
+          // 消えて、予告の円の所に現れる
+          warns.push({ x: P.x, y: P.y, r: 30, t: wt, max: wt, dmg: e.dmg, c: "#b07ae8" });
+          burst(e.x, e.y - 10, "#2e1c48", 16, 70);
+        }
         if (e.mv === "icicle")
           for (let i = 0; i < (e.p2 ? 6 : 4); i++)
             warns.push({
@@ -1545,6 +1744,10 @@ export function startAbyss(root, opts = {}) {
       }
       if (e.wt > 0) return;
       e.ph = 1;
+      if (e.mv === "blink" && !blocked(e.tx, e.ty, e.r)) {
+        e.x = e.tx;
+        e.y = e.ty;
+      }
       e.wt = e.mv === "charge" ? 0.45 : 0.5;
       e.z = 0;
       const sh = (vx, vy, sp) =>
@@ -1584,6 +1787,10 @@ export function startAbyss(root, opts = {}) {
           burst(m.x, m.y, "#9a7ad1", 10, 60);
         }
         sfx(120, 0.4, "sawtooth", 0.04, 200);
+      } else if (e.mv === "dark") {
+        gloom = e.p2 ? 5 : 4;
+        log("闇が濃くなった", "#b07ae8");
+        sfx(55, 0.8, "sawtooth", 0.05, -20);
       } else if (e.mv === "charge") sfx(200, 0.3, "sawtooth", 0.05, -120);
       else {
         shake = Math.max(shake, 7);
@@ -1639,6 +1846,7 @@ export function startAbyss(root, opts = {}) {
   }
   function genFloor(n) {
     area = areaOf(n);
+    gloom = 0;
     const A = AREAS[area];
     rnd = mulberry((runWeek * 7919 + n * 104729) ^ 0x5eed);
     warns = [];
@@ -1706,7 +1914,7 @@ export function startAbyss(root, opts = {}) {
       for (let i = 1; i < MW - 1; i++)
         if (map[j][i] === 1 && map[j + 1][i] === 0 && d[j + 1][i] >= 0) cand.push([i, j]);
     cand.sort(() => rnd() - 0.5);
-    const want = 3 + Math.floor(q.length / 55);
+    const want = Math.round((3 + Math.floor(q.length / 55)) * (A.lightK || 1));
     for (const [i, j] of cand) {
       if (torches.length >= want) break;
       const x = i * T + 8,
@@ -2208,7 +2416,7 @@ export function startAbyss(root, opts = {}) {
             )
             .join(
               "",
-            )}</div><div class="btns"><span style="align-self:center">無敵：<b>${save.god ? "ON" : "OFF"}</b></span><button data-a="god">${save.god ? "OFF にする" : "ON にする"}</button></div><div class="btns"><span style="align-self:center">この階から潜る：</span><button data-a="dive" data-f="1">地下1階</button><button data-a="dive" data-f="11">地下11階（水路）</button><button data-a="dive" data-f="21">地下21階（炉）</button><button data-a="dive" data-f="31">地下31階（聖堂）</button></div><div class="btns"><button data-a="stock">倉庫を見本の武器19本にする（今の倉庫は消える）</button></div></div>`
+            )}</div><div class="btns"><span style="align-self:center">無敵：<b>${save.god ? "ON" : "OFF"}</b></span><button data-a="god">${save.god ? "OFF にする" : "ON にする"}</button></div><div class="btns"><span style="align-self:center">この階から潜る：</span><button data-a="dive" data-f="1">地下1階</button><button data-a="dive" data-f="11">地下11階（水路）</button><button data-a="dive" data-f="21">地下21階（炉）</button><button data-a="dive" data-f="31">地下31階（聖堂）</button><button data-a="dive" data-f="41">地下41階（深淵）</button></div><div class="btns"><button data-a="stock">倉庫を見本の武器19本にする（今の倉庫は消える）</button></div></div>`
         : ""
     }
     <div class="share"><div style="color:var(--ghost)">みんなの深淵（作り例）</div>
@@ -2470,9 +2678,13 @@ export function startAbyss(root, opts = {}) {
                 ? Math.random() < 0.5
                   ? "#8fd3ff"
                   : "#e6f8ff"
-                : Math.random() < 0.5
-                  ? "#ffb347"
-                  : "#ff7a2a",
+                : A.lamp === "void"
+                  ? Math.random() < 0.5
+                    ? "#b07ae8"
+                    : "#6a3aa8"
+                  : Math.random() < 0.5
+                    ? "#ffb347"
+                    : "#ff7a2a",
           g: 0,
         });
     if (portal && Math.random() < dt * 10)
@@ -2516,6 +2728,7 @@ export function startAbyss(root, opts = {}) {
       }
     }
     P.chill = Math.max(0, P.chill - dt);
+    gloom = Math.max(0, gloom - dt);
     if (P.chill > 0 && Math.random() < dt * 12)
       parts.push({ x: P.x + R(9) - 4, y: P.y - 4 - R(8), vx: 0, vy: 10, l: 0.5, c: "#bfe8ff", g: 0 });
     const onIce = iceAt(P.x, P.y + 3);
@@ -2720,6 +2933,11 @@ export function startAbyss(root, opts = {}) {
             e.cd = 1.8;
             eshots.push({ x: e.x, y: e.y - 6, vx: ux * 90, vy: uy * 90, l: 2, dmg: e.dmg, c: "#bfe8ff", ice: 1 });
             sfx(900, 0.12, "triangle", 0.025, -500);
+          } else if (b.shot === "gaze") {
+            e.cd = 2.4;
+            for (const sp of [70, 88, 106])
+              eshots.push({ x: e.x, y: e.y - 6, vx: ux * sp, vy: uy * sp, l: 2.2, dmg: e.dmg, c: "#d070ff" });
+            sfx(220, 0.2, "sine", 0.04, 180);
           } else if (b.shot === "shard") {
             e.cd = 2.8;
             const o = e.t % 2 < 1 ? 0 : Math.PI / 8;
@@ -2946,6 +3164,22 @@ export function startAbyss(root, opts = {}) {
     } else if (t === 0) {
       const h = hash(i, j) % 10;
       ctx.drawImage(A.tiles.floor[h < 6 ? 0 : h < 8 ? 1 : h < 9 ? 2 : 3], x, y);
+    } else if (t === 2 && A.chasm) {
+      // 底の見えない裂け目
+      ctx.fillStyle = "#020104";
+      ctx.fillRect(x, y, T, T);
+      const h = hash(i, j),
+        o = (time * 3 + (h % 40)) % 40;
+      if (o < 16) {
+        ctx.fillStyle = "#2a1840";
+        ctx.fillRect(x + (h % 13), y + o, 1, 1);
+      }
+      if (j > 0 && map[j - 1][i] !== 2) {
+        ctx.fillStyle = "#3c2e56";
+        ctx.fillRect(x, y, T, 1);
+        ctx.fillStyle = "#14101b";
+        ctx.fillRect(x, y + 1, T, 3);
+      }
     } else if (t === 2) {
       ctx.fillStyle = "#0f3044";
       ctx.fillRect(x, y, T, T);
@@ -2996,6 +3230,20 @@ export function startAbyss(root, opts = {}) {
       ctx.fillStyle = "#bfffe8";
       ctx.fillRect(x - 4, y - 1, 1, 1);
       ctx.fillRect(x + 1, y - 3, 1, 1);
+      return;
+    }
+    if (A.lamp === "void") {
+      // 黒い石柱に紫の炎
+      ctx.fillStyle = "#120a1c";
+      ctx.fillRect(x - 2, y, 5, 5);
+      ctx.fillStyle = "#3c2e56";
+      ctx.fillRect(x - 2, y, 5, 1);
+      ctx.fillStyle = "#6a3aa8";
+      ctx.fillRect(x - 2, y - 4 - f, 5, 4 + f);
+      ctx.fillStyle = "#d070ff";
+      ctx.fillRect(x - 1, y - 3 - f, 3, 3);
+      ctx.fillStyle = "#f4dcff";
+      ctx.fillRect(x, y - 2, 1, 1);
       return;
     }
     if (A.lamp === "crystal") {
@@ -3117,6 +3365,7 @@ export function startAbyss(root, opts = {}) {
     for (const { o, k } of list) {
       const x = o.x - ox,
         y = o.y - oy;
+      ctx.globalAlpha = 1;
       if (k === "t") {
         ctx.drawImage(o.own ? TBOWN : TB, Math.round(x - 8), Math.round(y - 12));
         if (!o.taken) {
@@ -3150,9 +3399,27 @@ export function startAbyss(root, opts = {}) {
             ctx.stroke();
           }
           shadow(x, y + 4, b.size * (o.z > 4 ? 0.22 : 0.32));
+          // 消えて現れる技の間は、薄く見せる
+          if (o.mv === "blink" && o.ph === 0) ctx.globalAlpha = 0.3;
           blit(b.s, x, y - (o.z || 0), o.face, wh, b.size, b.size);
+          ctx.globalAlpha = 1;
           continue;
         }
+        if (b.lurk && o.state === 0 && o.flash <= 0) {
+          // 潜んでいる間は、床の穴と目だけ
+          ctx.fillStyle = "#05030a";
+          ctx.beginPath();
+          ctx.ellipse(x, y + 2, 7, 3, 0, 0, 6.3);
+          ctx.fill();
+          if (Math.floor(o.t * 1.3) % 4 !== 0) {
+            ctx.fillStyle = "#d070ff";
+            ctx.fillRect(Math.round(x - 3), Math.round(y), 1, 1);
+            ctx.fillRect(Math.round(x + 2), Math.round(y), 1, 1);
+          }
+          continue;
+        }
+        // 影は、近づかないとほとんど見えない
+        if (b.shade) ctx.globalAlpha = Math.max(0.12, Math.min(1, 1 - (Math.hypot(o.x - P.x, o.y - P.y) - 28) / 45));
         if (b.ai === "slam" && o.state === 1) {
           const pr = 1 - o.wt / 0.75;
           ctx.strokeStyle = `rgba(255,80,40,${0.4 + pr * 0.5})`;
@@ -3194,6 +3461,7 @@ export function startAbyss(root, opts = {}) {
         ctx.globalAlpha = 1;
       }
     }
+    ctx.globalAlpha = 1;
     if (slash) {
       const a = slash.a,
         x = P.x - ox,
@@ -3277,7 +3545,11 @@ export function startAbyss(root, opts = {}) {
     }
   }
   const lightR = () =>
-    Math.max(56, 100 - floor * 1.5) * (fmod && fmod.k === "dark" ? 0.65 : 1) * (1 + (ST.light || 0) / 100);
+    Math.max(56, 100 - floor * 1.5) *
+    (fmod && fmod.k === "dark" ? 0.65 : 1) *
+    (AREAS[area].lightK || 1) *
+    (gloom > 0 ? 0.55 : 1) *
+    (1 + (ST.light || 0) / 100);
   function light(ox, oy, A, i0, i1, j0, j1) {
     dg.globalCompositeOperation = "source-over";
     dg.fillStyle = A.dark;
@@ -3302,6 +3574,8 @@ export function startAbyss(root, opts = {}) {
     for (const c of coins) L(c.x, c.y, 9, 0.4);
     for (const it of items) L(it.x, it.y - 6, it.w.rar >= 2 ? 30 : 16, 0.7);
     for (const s of eshots) L(s.x, s.y, 14, 0.7);
+    // 戦っている間のボスは、暗いエリアでも見えるように周りを少し照らす
+    if (boss && bossOn && !boss.dead) L(boss.x, boss.y - 10, boss.b.size * 1.3, 0.75);
     if (A.haz === 3)
       for (let j = j0; j <= j1; j++)
         for (let i = i0; i <= i1; i++) if (map[j][i] === 3 && (i + j) % 2 === 0) L(i * T + 8, j * T + 8, 26, 0.6);
@@ -3406,7 +3680,12 @@ export function startAbyss(root, opts = {}) {
     const C = { 0: "#4a4258", 2: "#1d5577", 3: "#c2410c" };
     for (let j = 0; j < MH; j++)
       for (let i = 0; i < MW; i++) {
-        const c = map[j][i] === 0 && ice && ice[j][i] ? "#33556e" : C[map[j][i]];
+        const c =
+          map[j][i] === 0 && ice && ice[j][i]
+            ? "#33556e"
+            : map[j][i] === 2 && AREAS[area].chasm
+              ? "#1a1028"
+              : C[map[j][i]];
         if (c && (full || seen[j][i])) {
           ctx.fillStyle = c;
           ctx.fillRect(x0 + i * s, y0 + j * s, s, s);
