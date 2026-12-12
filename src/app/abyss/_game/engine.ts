@@ -1171,6 +1171,7 @@ export function startAbyss(root, opts = {}) {
     slash = null,
     swing = 1,
     sparks = [],
+    nocks = [],
     bagSel = null,
     storeSel = null;
   const cam = { x: 0, y: 0 };
@@ -1738,6 +1739,7 @@ export function startAbyss(root, opts = {}) {
     nums = [];
     slash = null;
     sparks = [];
+    nocks = [];
     P.pend = null;
     cam.x = P.x - VW / 2;
     cam.y = P.y - VH / 2;
@@ -2095,6 +2097,7 @@ export function startAbyss(root, opts = {}) {
     nums = [];
     slash = null;
     sparks = [];
+    nocks = [];
     P.pend = null;
     cam.x = P.x - VW / 2;
     cam.y = P.y - VH / 2;
@@ -2128,6 +2131,9 @@ export function startAbyss(root, opts = {}) {
     }
   }
   // 縦の成分が大きいときだけ上下の絵にする
+  // 攻撃の絵の長さ（秒）。弓は NOCK_T 秒引いてから放つ
+  const ATK_T = { sword: 0.2, spear: 0.16, bow: 0.22 },
+    NOCK_T = 0.07;
   const faceDir = (x, y) => (Math.abs(y) > Math.abs(x) * 1.2 ? (y > 0 ? "d" : "u") : "s");
   function attack(dx, dy) {
     if (P.atkCd > 0 || mode !== "play") return;
@@ -2145,20 +2151,12 @@ export function startAbyss(root, opts = {}) {
   function strike(dx, dy, mult, primary) {
     const type = ST.type;
     swing = -swing;
-    slash = { t: type === "bow" ? 0.14 : 0.16, a: Math.atan2(dy, dx), type, sw: swing };
+    slash = { t: ATK_T[type], a: Math.atan2(dy, dx), type, sw: swing };
     const gm = ST.skill === "grave" && tombs.some((t) => Math.hypot(t.x - P.x, t.y - P.y) < 70) ? 1.6 : 1;
     if (type === "bow") {
-      shots.push({
-        x: P.x,
-        y: P.y - 4,
-        vx: dx * 240,
-        vy: dy * 240,
-        l: 0.75,
-        m: mult * gm,
-        pierce: ST.skill === "pierce",
-        hit: [],
-      });
-      sfx(900, 0.07, "triangle", 0.03, -500);
+      // 弦を引く間（NOCK_T 秒）をおいてから矢を放つ。連射の間隔は変わらない
+      nocks.push({ t: NOCK_T, dx, dy, m: mult * gm });
+      sfx(300, 0.05, "triangle", 0.015, 200);
       return;
     }
     sfx(type === "spear" ? 420 : 620, 0.06, "square", 0.025, -380);
@@ -2934,6 +2932,22 @@ export function startAbyss(root, opts = {}) {
     }
     warns = warns.filter((w) => w.t > 0);
     if (mode !== "play") return;
+    for (const n of nocks) {
+      n.t -= dt;
+      if (n.t > 0) continue;
+      shots.push({
+        x: P.x,
+        y: P.y - 4,
+        vx: n.dx * 240,
+        vy: n.dy * 240,
+        l: 0.75,
+        m: n.m,
+        pierce: ST.skill === "pierce",
+        hit: [],
+      });
+      sfx(900, 0.07, "triangle", 0.03, -500);
+    }
+    nocks = nocks.filter((n) => n.t > 0);
     for (const s of shots) {
       s.l -= dt;
       s.x += s.vx * dt;
@@ -3266,11 +3280,8 @@ export function startAbyss(root, opts = {}) {
       L = 24,
       bx = x + c * (3 + ext),
       by = y + s * (3 + ext);
-    if (k < 0.5)
-      for (const j of [-3, 0, 3])
-        for (let i = 2; i < 9 - Math.abs(j); i++)
-          dot(`rgba(236,228,208,${0.55 - k})`, x - c * i - s * j, y - s * i + c * j);
-    for (let i = 3; i <= 3 + ext; i++) dot(PP.C, x + c * i, y + s * i + 1);
+    wind(x, y, c, s, 0.55 - k);
+    arm(x, y, c, s, 3, 3 + ext);
     for (let i = 0; i < L; i++)
       dot(
         i < L - 3 ? (i % 6 === 5 ? "#5e3b20" : "#8a5a32") : i < L - 1 ? "#e8eef8" : "#9aa6ba",
@@ -3283,60 +3294,118 @@ export function startAbyss(root, opts = {}) {
     dot("#9aa6ba", tx - s, ty + c);
     dot("#9aa6ba", tx + s, ty - c);
   }
+  // 体の後ろへ流れる風の線（槍・剣・弓で共通）
+  function wind(x, y, c, s, al) {
+    if (al <= 0) return;
+    for (const j of [-3, 0, 3])
+      for (let i = 2; i < 9 - Math.abs(j); i++) dot(`rgba(236,228,208,${al})`, x - c * i - s * j, y - s * i + c * j);
+  }
+  // 体から手までの腕（袖の色）
+  function arm(x, y, c, s, from, to) {
+    for (let i = from; i <= to; i++) dot(PP.C, x + c * i, y + s * i + 1);
+  }
   function drawSword(x, y, a, k, sw) {
-    // 振り始めから今の刃の位置までを、三日月の形の軌跡で残す（先ほど濃い）
+    // 振りかぶる（0〜0.2）→ 一気に振り抜く（0.2〜0.5）→ 振り抜いた形で止める
     const a0 = a - 1.3 * sw,
-      span = 2.6 * sw * Math.min(1, k * 1.6),
-      fade = 1 - k * 0.8,
+      back = a0 - 0.5 * sw,
+      q = k < 0.2 ? 0 : Math.min(1, (k - 0.2) / 0.3),
+      e = 1 - (1 - q) * (1 - q),
+      cur = k < 0.2 ? a0 - (0.5 * sw * k) / 0.2 : back + (2.6 + 0.5) * sw * e,
+      fade = 1 - Math.max(0, k - 0.5) * 1.6,
       N = 6;
-    for (let n = 0; n < N; n++) {
-      const t0 = n / N,
-        t1 = (n + 1) / N,
-        al = t1 * fade,
-        r0 = 15 - t1 * 7;
-      const ring = (ri, ro, col) => {
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.arc(x, y, ro, a0 + span * t0, a0 + span * t1, sw < 0);
-        ctx.arc(x, y, ri, a0 + span * t1, a0 + span * t0, sw > 0);
-        ctx.closePath();
-        ctx.fill();
-      };
-      ring(r0, 17, `rgba(143,211,255,${al * 0.45})`);
-      ring(17, 19.5, `rgba(255,255,255,${al * 0.9})`);
+    // 振り始めの線（a0）を越えた分だけ軌跡を描く。越える前に描くと弧が逆回りで円になる
+    if (k >= 0.2 && (cur - a0) * sw > 0.05) {
+      const span = cur - a0;
+      for (let n = 0; n < N; n++) {
+        const t0 = n / N,
+          t1 = (n + 1) / N,
+          al = t1 * fade,
+          r0 = 15 - t1 * 7;
+        if (al <= 0) continue;
+        const ring = (ri, ro, col) => {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(x, y, ro, a0 + span * t0, a0 + span * t1, sw < 0);
+          ctx.arc(x, y, ri, a0 + span * t1, a0 + span * t0, sw > 0);
+          ctx.closePath();
+          ctx.fill();
+        };
+        ring(r0, 17, `rgba(143,211,255,${al * 0.45})`);
+        ring(17, 19.5, `rgba(255,255,255,${al * 0.9})`);
+      }
+      wind(x, y, Math.cos(a), Math.sin(a), 0.6 - (k - 0.2) * 1.2);
     }
-    const cur = a0 + span,
-      c = Math.cos(cur),
-      s = Math.sin(cur);
-    for (let i = 3; i < 19; i++)
-      dot(i < 6 ? "#8a5530" : i === 6 ? "#d8b04a" : i === 18 ? "#9aa6b4" : "#dfe6ee", x + c * i, y + s * i);
-    dot("#d8b04a", x + c * 6 - s, y + s * 6 + c);
-    dot("#d8b04a", x + c * 6 + s, y + s * 6 - c);
+    const c = Math.cos(cur),
+      s = Math.sin(cur),
+      reach = k < 0.2 ? 3 : 3 + e * 2;
+    arm(x, y, c, s, 2, reach);
+    for (let i = 0; i < 16; i++)
+      dot(
+        i < 3 ? "#8a5530" : i === 3 ? "#d8b04a" : i === 15 ? "#9aa6b4" : "#dfe6ee",
+        x + c * (reach + i),
+        y + s * (reach + i),
+      );
+    const gx = x + c * (reach + 3),
+      gy = y + s * (reach + 3);
+    dot("#d8b04a", gx - s, gy + c);
+    dot("#d8b04a", gx + s, gy - c);
+    dot(PP.s, x + c * reach, y + s * reach + 1);
+    // 振り始めの刃先が光る
+    if (k >= 0.2 && k < 0.35) dot("#ffffff", x + c * (reach + 16), y + s * (reach + 16));
   }
   function drawBow(x, y, a, k) {
-    // 弓を狙う向きに構え、放した弦がはねる（矢はもう飛んでいる）
+    // 弦を引き絞る（0〜0.32、矢をつがえる）→ 放す。弦がはね、弓の前が光る
     const c = Math.cos(a),
       s = Math.sin(a),
-      pull = k < 0.3 ? -2 : k < 0.55 ? 1 : 0;
+      rel = 0.32,
+      draw = k < rel ? Math.min(1, k / 0.25) : 0,
+      pull = k < rel ? 1 + draw * 4 : k < rel + 0.15 ? -2 : k < rel + 0.3 ? 1 : 0,
+      bx = x + c * 3,
+      by = y + s * 3;
     for (let t = -1.05; t <= 1.06; t += 0.1)
-      dot(Math.abs(t) > 0.85 ? "#d8b04a" : "#8a5530", x + Math.cos(a + t) * 6, y + Math.sin(a + t) * 6);
-    const e1x = x + Math.cos(a - 1.05) * 6,
-      e1y = y + Math.sin(a - 1.05) * 6,
-      e2x = x + Math.cos(a + 1.05) * 6,
-      e2y = y + Math.sin(a + 1.05) * 6,
+      dot(Math.abs(t) > 0.85 ? "#d8b04a" : "#8a5530", bx + Math.cos(a + t) * 6, by + Math.sin(a + t) * 6);
+    const e1x = bx + Math.cos(a - 1.05) * 6,
+      e1y = by + Math.sin(a - 1.05) * 6,
+      e2x = bx + Math.cos(a + 1.05) * 6,
+      e2y = by + Math.sin(a + 1.05) * 6,
       mx = (e1x + e2x) / 2 - c * pull,
       my = (e1y + e2y) / 2 - s * pull;
     for (let t = 0; t <= 1; t += 0.12) {
       dot("#e8e2cf", e1x + (mx - e1x) * t, e1y + (my - e1y) * t);
       dot("#e8e2cf", e2x + (mx - e2x) * t, e2y + (my - e2y) * t);
     }
+    if (k < rel) {
+      // つがえた矢と、弦を引く手
+      for (let i = 0; i < 11; i++) dot(i > 8 ? "#e8eef8" : "#c8a070", mx + c * i, my + s * i);
+      dot("#d0483c", mx + c - s, my + s + c);
+      dot("#f4f0e0", mx + c + s, my + s - c);
+      dot(PP.s, mx, my);
+      if (draw >= 1) dot("#ffffff", mx + c * 10, my + s * 10);
+    } else {
+      wind(x, y, c, s, 0.6 - (k - rel) * 1.4);
+      if (k < rel + 0.12) {
+        const fx = bx + c * 8,
+          fy = by + s * 8;
+        ctx.fillStyle = "rgba(255,255,255,.85)";
+        ctx.fillRect(Math.round(fx - 1), Math.round(fy - 1), 3, 3);
+        dot("#ffe08a", fx - s * 3, fy + c * 3);
+        dot("#ffe08a", fx + s * 3, fy - c * 3);
+      }
+    }
+  }
+  // 攻撃中の体の動き：剣と槍は前へ踏み込み、弓は放した反動で少し下がる
+  function lunge(atk) {
+    const k = 1 - atk.t / ATK_T[atk.type];
+    if (atk.type === "bow") return k > 0.32 && k < 0.6 ? -1 : 0;
+    if (atk.type === "sword") return k < 0.2 ? -1 : k < 0.7 ? 2 : 1;
+    return k < 0.7 ? 2 : 1;
   }
   function drawAtk(atk, x, y) {
-    const k = 1 - atk.t / (atk.type === "bow" ? 0.14 : 0.16),
+    const k = 1 - atk.t / ATK_T[atk.type],
       hy = y - 5;
     if (atk.type === "spear") drawSpear(x, hy, atk.a, k);
     else if (atk.type === "sword") drawSword(x, hy, atk.a, k, atk.sw);
-    else drawBow(x + Math.cos(atk.a) * 3, hy + Math.sin(atk.a) * 3, atk.a, k);
+    else drawBow(x, hy, atk.a, k);
   }
   function blit(s, x, y, face, white, w = 16, h = 16) {
     const img = white ? (face < 0 ? s.wf : s.w) : face < 0 ? s.f : s.n;
@@ -3579,7 +3648,7 @@ export function startAbyss(root, opts = {}) {
       { o: P, k: "p" },
     ].sort((a, b) => a.o.y - b.o.y);
     for (const { o, k } of list) {
-      const x = o.x - ox,
+      let x = o.x - ox,
         y = o.y - oy;
       ctx.globalAlpha = 1;
       if (k === "t") {
@@ -3672,6 +3741,11 @@ export function startAbyss(root, opts = {}) {
         const fr = PL[P.dir][P.walk > 0 && Math.floor(P.walk * 8) % 2 ? 1 : 0],
           atk = mode === "dead" ? null : slash,
           back = atk && Math.sin(atk.a) < -0.5;
+        if (atk) {
+          const l = lunge(atk);
+          x = Math.round(x + Math.cos(atk.a) * l);
+          y = Math.round(y + Math.sin(atk.a) * l);
+        }
         // 奥へ向けた攻撃は体のうしろに描く
         if (back) drawAtk(atk, x, y);
         if (!(P.inv > 0 && Math.floor(time * 14) % 2 === 0)) {
