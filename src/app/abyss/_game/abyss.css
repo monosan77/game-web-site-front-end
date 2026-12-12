@@ -510,3 +510,382 @@
     opacity: 1;
   }
 }
+
+/* ---------- スタート画面（TitleScreen.tsx・TitleArt.tsx） ---------- */
+.abyss .abyss-title {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  background: var(--bg);
+}
+.abyss .abyss-title-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.abyss .abyss-title-menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(48px, 14vh, 116px) 16px 72px;
+  overflow: auto;
+}
+.abyss .abyss-title-brand {
+  margin: 0;
+  font-size: 16px;
+  color: var(--ghost);
+  letter-spacing: 0.4em;
+}
+.abyss .abyss-title-name {
+  margin: 14px 0 0;
+  font-size: clamp(52px, 7vw, 84px);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0.12em;
+  text-shadow:
+    0 0 24px rgba(255, 179, 71, 0.35),
+    0 4px 0 #000;
+}
+.abyss .abyss-title-lead {
+  margin: 18px 0 0;
+  font-size: 18px;
+  color: var(--dim);
+}
+.abyss .abyss-title-nav {
+  margin-top: clamp(32px, 7vh, 56px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.abyss .abyss-title-record {
+  margin: -4px 0 6px;
+  font-size: 14px;
+  color: var(--dim);
+}
+.abyss .abyss-title-week {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 28px;
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--dim);
+}
+.abyss .abyss-title .mi {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 320px;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 2px solid var(--edge);
+  background: rgba(21, 17, 28, 0.82);
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+}
+.abyss .abyss-title .mi:hover,
+.abyss .abyss-title .mi:focus-visible {
+  border-color: var(--fire);
+  background: rgba(21, 17, 28, 0.92);
+  color: var(--fire);
+}
+.abyss .abyss-title .mi.main {
+  min-height: 60px;
+  border-color: var(--fire);
+  background: rgba(60, 36, 14, 0.85);
+  font-size: 24px;
+}
+.abyss .abyss-title .mi.main:hover,
+.abyss .abyss-title .mi.main:focus-visible {
+  background: rgba(90, 52, 18, 0.9);
+}
+.abyss .abyss-title .mi.back {
+  min-height: 44px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--dim);
+  font-size: 16px;
+}
+.abyss .abyss-title .mi:focus-visible,
+.abyss .abyss-title .sw:focus-visible {
+  outline: 2px solid var(--ghost);
+  outline-offset: 3px;
+}
+.abyss .abyss-title .key {
+  font-size: 14px;
+  color: var(--dim);
+}
+.abyss .abyss-title-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow: auto;
+}
+.abyss .abyss-title-panel {
+  width: min(640px, 100%);
+  padding: 36px 40px;
+  border: 2px solid var(--edge);
+  background: rgba(21, 17, 28, 0.94);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.abyss .abyss-title-panel h2 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+.abyss .abyss-title-panel .lead {
+  margin: 0;
+  line-height: 1.7;
+  color: var(--dim);
+}
+.abyss .abyss-title-panel .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 18px;
+}
+.abyss .abyss-title-panel .note {
+  font-size: 13px;
+  color: var(--dim);
+}
+.abyss .abyss-title-panel .volume {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.abyss .abyss-title-panel .volume input {
+  width: 240px;
+  accent-color: var(--fire);
+}
+.abyss .abyss-title-panel .volume span {
+  width: 52px;
+  text-align: right;
+  font-size: 16px;
+  color: var(--fire);
+}
+.abyss .abyss-title .sw {
+  min-width: 96px;
+  background: transparent;
+  box-shadow: none;
+  border-color: var(--edge);
+  color: var(--dim);
+  font-size: 16px;
+}
+.abyss .abyss-title .sw[aria-pressed="true"] {
+  border-color: var(--ghost);
+  color: var(--ghost);
+}
+.abyss .abyss-title .sw.danger {
+  border-color: #5a2a34;
+  color: #ff8a8a;
+}
+.abyss .abyss-title .sw.danger.solid {
+  border-color: var(--blood);
+  background: var(--blood);
+  color: var(--bg);
+}
+.abyss .abyss-title-panel .reset {
+  border-top: 2px solid var(--edge);
+  padding-top: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.abyss .abyss-title-panel .reset p {
+  margin: 0;
+  color: #ff8a8a;
+}
+.abyss .abyss-title-panel .reset .done {
+  color: var(--ghost);
+}
+.abyss .abyss-title-panel .btns {
+  display: flex;
+  gap: 12px;
+}
+.abyss .abyss-title-panel .back-btn {
+  align-self: center;
+  width: 220px;
+  min-height: 48px;
+  font-size: 18px;
+}
+.abyss .abyss-title-keys {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 17px;
+}
+.abyss .abyss-title-keys div {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 16px;
+}
+.abyss .abyss-title-keys dd {
+  margin: 0;
+}
+.abyss .abyss-title-keys kbd {
+  display: inline-block;
+  padding: 1px 10px;
+  border: 2px solid var(--edge);
+  border-bottom-width: 4px;
+  background: #1c1726;
+  font: inherit;
+}
+
+/* 背景の動き。動きを減らす設定の人と、「画面の揺れ・光を抑える」の人（.calm）には動かさない */
+.abyss-title-art .fx {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.abyss-title-art .glow {
+  animation: abyss-glow 2.3s infinite;
+}
+.abyss-title-art .glow.late {
+  animation-duration: 1.9s;
+  animation-delay: -0.7s;
+}
+.abyss-title-art .flame {
+  animation: abyss-flame 0.45s steps(1) infinite;
+}
+.abyss-title-art .flame.late {
+  animation-delay: -0.2s;
+}
+.abyss-title-art .soul {
+  animation: abyss-soul 4.5s ease-in-out infinite;
+}
+.abyss-title-art .walker {
+  animation: abyss-walk 26s linear infinite;
+}
+.abyss-title-art .bob {
+  animation: abyss-bob 0.5s steps(2) infinite;
+}
+.abyss-title-art .slime {
+  animation: abyss-slime 7s ease-in-out infinite;
+}
+.abyss-title-art .bat {
+  animation: abyss-bat 11s ease-in-out infinite;
+}
+.abyss-title-art .wing {
+  animation: abyss-flap 0.25s steps(1) infinite;
+}
+.abyss .abyss-title.calm .abyss-title-art * {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .abyss-title-art * {
+    animation: none !important;
+  }
+}
+@keyframes abyss-glow {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  18% {
+    opacity: 0.78;
+    transform: scale(0.95);
+  }
+  35% {
+    opacity: 0.95;
+  }
+  52% {
+    opacity: 0.7;
+    transform: scale(0.93);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+@keyframes abyss-flame {
+  0% {
+    fill: #ff6a1f;
+  }
+  33% {
+    fill: #ff8a2a;
+  }
+  66% {
+    fill: #ff5a14;
+  }
+}
+@keyframes abyss-soul {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+/* 約12秒かけて横切り、14秒ほど間を空ける */
+@keyframes abyss-walk {
+  0% {
+    transform: translateX(-30px);
+  }
+  45%,
+  100% {
+    transform: translateX(190px);
+  }
+}
+@keyframes abyss-bob {
+  50% {
+    transform: translateY(-0.6px);
+  }
+}
+@keyframes abyss-slime {
+  0%,
+  30%,
+  100% {
+    transform: translateX(0) scaleY(1);
+  }
+  12% {
+    transform: translateX(-4px) scaleY(0.8);
+  }
+  20% {
+    transform: translateX(-8px) scaleY(1.1);
+  }
+  60% {
+    transform: translateX(-8px);
+  }
+  75% {
+    transform: translateX(0) scaleY(0.85);
+  }
+}
+@keyframes abyss-bat {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(10px, -4px);
+  }
+  50% {
+    transform: translate(18px, 3px);
+  }
+  75% {
+    transform: translate(6px, 6px);
+  }
+}
+@keyframes abyss-flap {
+  50% {
+    transform: scaleY(-1);
+  }
+}

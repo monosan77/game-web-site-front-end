@@ -1,22 +1,97 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { dotGothic } from "@/components/abyss/font";
 import { startAbyss } from "./engine";
+import { type AbyssRecord, TitleScreen } from "./TitleScreen";
+import { useAbyssSettings } from "./useAbyssSettings";
 import "./abyss.css";
 
-// 深淵の墓標の画面。決まった id の要素を出しておき、ゲーム本体（engine.ts）がその中を書き換えて動かす
+// ゲームの進み具合を覚えておくキー（engine.ts の KEY と同じ）
+const SAVE_KEY = "pikopla-abyss-v1";
+
+type Controller = ReturnType<typeof startAbyss>;
+
+// 保存があるか、あれば最も深く潜った階と潜った回数
+function readRecord(): { hasSave: boolean; record: AbyssRecord | null } {
+  try {
+    const raw = window.localStorage.getItem(SAVE_KEY);
+    if (raw === null) return { hasSave: false, record: null };
+    const save = JSON.parse(raw) as Partial<AbyssRecord>;
+    return { hasSave: true, record: { deepest: save.deepest ?? 0, runs: save.runs ?? 0 } };
+  } catch {
+    return { hasSave: false, record: null };
+  }
+}
+
+// 深淵の墓標の画面。決まった id の要素を出しておき、ゲーム本体（engine.ts）がその中を書き換えて動かす。
+// 開いたときはスタート画面を重ねて出し、その間はゲームのキー入力を止めておく
 export function AbyssGame() {
   const rootRef = useRef<HTMLDivElement>(null);
+  const ctlRef = useRef<Controller | null>(null);
+  const { settings, loaded, updateSettings } = useAbyssSettings();
+  const [onTitle, setOnTitle] = useState(true);
+  // 「データを消して最初から」で増やし、ゲーム本体の要素を作り直して起動し直す
+  const [generation, setGeneration] = useState(0);
+  const [save, setSave] = useState<{ hasSave: boolean; record: AbyssRecord | null }>({ hasSave: false, record: null });
+  const [debug, setDebug] = useState(false);
+  const [weekText, setWeekText] = useState("");
+  const [fullscreen, setFullscreen] = useState(false);
 
   useEffect(() => {
     if (!rootRef.current) return;
-    return startAbyss(rootRef.current);
+    // 音量と揺れの設定は、下の effect で渡す
+    const ctl = startAbyss(rootRef.current);
+    ctlRef.current = ctl;
+    setDebug(ctl.isDebug());
+    setWeekText(ctl.weekText());
+    setSave(readRecord());
+    return () => {
+      ctl.stop();
+      ctlRef.current = null;
+    };
+  }, [generation]);
+
+  useEffect(() => {
+    ctlRef.current?.setVolume(settings.volume);
+    ctlRef.current?.setCalm(settings.calm);
+  }, [settings, generation]);
+
+  // スタート画面を閉じたあとで入力を受け付ける（「続きから」を押した Enter で、拠点からすぐ潜らないように）
+  useEffect(() => {
+    ctlRef.current?.setInput(!onTitle);
+  }, [onTitle, generation]);
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement !== null);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  const start = useCallback(() => setOnTitle(false), []);
+
+  const changeDebug = useCallback((on: boolean) => {
+    ctlRef.current?.setDebug(on);
+    setDebug(on);
+  }, []);
+
+  const changeFullscreen = useCallback((on: boolean) => {
+    if (on) document.documentElement.requestFullscreen().catch(() => {});
+    else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }, []);
+
+  const resetSave = useCallback(() => {
+    try {
+      window.localStorage.removeItem(SAVE_KEY);
+    } catch {
+      // 消せなくても、起動し直した回は初めからにはならないが、画面は動かし続ける
+    }
+    setGeneration((g) => g + 1);
   }, []);
 
   return (
-    <div ref={rootRef} className={`abyss ${dotGothic.variable}`}>
-      <div id="abyss-app">
+    <div className={`abyss ${dotGothic.variable}`}>
+      <div key={generation} ref={rootRef} id="abyss-app" inert={onTitle}>
         <header>
           <h1>
             深淵の墓標<small>開発中・PC推奨</small>
@@ -91,6 +166,22 @@ export function AbyssGame() {
           </span>
         </footer>
       </div>
+      {onTitle && (
+        <TitleScreen
+          loaded={loaded}
+          hasSave={save.hasSave}
+          record={save.record}
+          weekText={weekText}
+          settings={settings}
+          onSettingsChange={updateSettings}
+          debug={debug}
+          onDebugChange={changeDebug}
+          fullscreen={fullscreen}
+          onFullscreenChange={changeFullscreen}
+          onStart={start}
+          onReset={resetSave}
+        />
+      )}
     </div>
   );
 }

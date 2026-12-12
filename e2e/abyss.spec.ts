@@ -20,6 +20,25 @@ test("入口のページから「潜る」で全画面のゲームの画面が�
   await expect(page.getByPlaceholder("ゲーム・ツールを検索...")).toHaveCount(0);
 });
 
+test("ゲームの画面はスタート画面から始まり、Enter で拠点に入る", async ({ page }) => {
+  await page.goto("/abyss/play");
+
+  // 保存がないので「続きから」ではなく「はじめる」
+  const start = page.getByRole("button", { name: /はじめる/ });
+  await expect(start).toBeFocused();
+  await expect(page.getByRole("button", { name: "設定" })).toBeVisible();
+
+  // 設定を開き、Esc でメニューに戻る
+  await page.getByRole("button", { name: "設定" }).click();
+  await expect(page.getByRole("heading", { name: "設定" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Enter で拠点に入る。同じ Enter で、拠点からすぐ潜ってしまわない
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "地上の拠点" })).toBeVisible();
+  await expect(start).toHaveCount(0);
+});
+
 test.describe("スマホの幅", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

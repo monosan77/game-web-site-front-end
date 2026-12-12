@@ -1,8 +1,12 @@
 /* eslint-disable */
 // @ts-nocheck -- 試作（doc-repo/06-games/abyss/prototype.html）から、見た目と動きを変えないようにほぼそのまま移した。型付けと分割は次の段階で行う
 // 深淵の墓標のゲーム本体。root の中の決まった id の要素（AbyssGame.tsx が出す）を使って動く。
-// 戻り値の関数を呼ぶと、描画の繰り返し・キー入力・大きさの監視を止める
-export function startAbyss(root) {
+// opts: { volume: 0〜100, calm: 画面の揺れ・光を抑えるか }。初めはキー入力を受け付けない（スタート画面の間）。
+// 戻り値の stop を呼ぶと、描画の繰り返し・キー入力・大きさの監視を止める。ほかはスタート画面の設定から呼ぶ
+export function startAbyss(root, opts = {}) {
+  let inputOn = false,
+    vol = (opts.volume ?? 100) / 100,
+    calm = !!opts.calm;
   const offs = [];
   const on = (t, ev, fn) => {
     t.addEventListener(ev, fn);
@@ -680,6 +684,8 @@ export function startAbyss(root) {
   /* ---------- sound ---------- */
   let ac = null;
   function sfx(f, d = 0.08, type = "square", v = 0.04, slide = 0) {
+    if (!vol) return;
+    v *= vol;
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       const t = ac.currentTime,
@@ -1923,10 +1929,9 @@ export function startAbyss(root) {
     ${homeNote ? `<p style="color:var(--ghost);margin-top:8px">${homeNote}</p>` : ""}
     <button class="go" data-a="dive">地下1階から潜る（Enter）</button>
     ${save.gates.length ? `<div class="btns">${save.gates.map((f) => `<button data-a="dive" data-f="${f}">近道：地下${f}階（${AREAS[areaOf(f)].name}）から</button>`).join("")}</div>` : ""}
-    <div class="dbg"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>確認用モード：<b>${save.debug ? "ON" : "OFF"}</b></span><button data-a="dbg">${save.debug ? "OFF にする" : "ON にする"}</button></div>
     ${
       save.debug
-        ? `<div>敵を1撃で倒せる（ボスはダメージ8倍）・移動が2倍・地図（M）が全体を表示・N ですぐ下の階へ・G で無敵の切り替え</div><div class="btns"><span style="align-self:center">マップの週：</span>${[
+        ? `<div class="dbg"><div><b>確認用モード：ON</b>（スタート画面の設定で切り替える）</div><div>敵を1撃で倒せる（ボスはダメージ8倍）・移動が2倍・地図（M）が全体を表示・N ですぐ下の階へ・G で無敵の切り替え</div><div class="btns"><span style="align-self:center">マップの週：</span>${[
             [-1, "先週"],
             [0, "今週"],
             [1, "来週"],
@@ -1937,9 +1942,9 @@ export function startAbyss(root) {
             )
             .join(
               "",
-            )}</div><div class="btns"><span style="align-self:center">無敵：<b>${save.god ? "ON" : "OFF"}</b></span><button data-a="god">${save.god ? "OFF にする" : "ON にする"}</button></div><div class="btns"><span style="align-self:center">この階から潜る：</span><button data-a="dive" data-f="1">地下1階</button><button data-a="dive" data-f="11">地下11階（水路）</button><button data-a="dive" data-f="21">地下21階（炉）</button></div><div class="btns"><button data-a="stock">倉庫を見本の武器19本にする（今の倉庫は消える）</button></div>`
+            )}</div><div class="btns"><span style="align-self:center">無敵：<b>${save.god ? "ON" : "OFF"}</b></span><button data-a="god">${save.god ? "OFF にする" : "ON にする"}</button></div><div class="btns"><span style="align-self:center">この階から潜る：</span><button data-a="dive" data-f="1">地下1階</button><button data-a="dive" data-f="11">地下11階（水路）</button><button data-a="dive" data-f="21">地下21階（炉）</button></div><div class="btns"><button data-a="stock">倉庫を見本の武器19本にする（今の倉庫は消える）</button></div></div>`
         : ""
-    }</div>
+    }
     <div class="share"><div style="color:var(--ghost)">みんなの深淵（作り例）</div>
       <div>深淵の主「骨の王」 地下10階</div><div class="meter"><div style="width:18%"></div></div>
       <div style="display:flex;justify-content:space-between"><span>残り体力 18%</span><span>今日の挑戦者 214人</span></div>
@@ -2073,10 +2078,7 @@ export function startAbyss(root) {
         storeSel = null;
       }
     } else if (a === "dive") return dive(+(b.dataset.f || 1));
-    else if (a === "dbg") {
-      save.debug = !save.debug;
-      if (save.debug && !save.store.length) stockWeapons();
-    } else if (a === "god") {
+    else if (a === "god") {
       save.god = !save.god;
     } else if (a === "woff") {
       save.wOff = +b.dataset.v;
@@ -2122,6 +2124,7 @@ export function startAbyss(root) {
   /* ---------- input ---------- */
   const K = {};
   on(window, "keydown", (e) => {
+    if (!inputOn) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (
       (mode === "play" || mode === "bag") &&
@@ -2167,6 +2170,7 @@ export function startAbyss(root) {
     for (const k in K) K[k] = false;
   });
   on(cv, "mousedown", (e) => {
+    if (!inputOn) return;
     const r = cv.getBoundingClientRect();
     const mx = (e.clientX - r.left) / S + cam.x,
       my = (e.clientY - r.top) / S + cam.y;
@@ -2659,8 +2663,9 @@ export function startAbyss(root) {
   }
   function draw() {
     const A = AREAS[area];
-    const ox = Math.round(cam.x + (Math.random() - 0.5) * shake),
-      oy = Math.round(cam.y + (Math.random() - 0.5) * shake);
+    const sk = calm ? 0 : shake;
+    const ox = Math.round(cam.x + (Math.random() - 0.5) * sk),
+      oy = Math.round(cam.y + (Math.random() - 0.5) * sk);
     ctx.fillStyle = "#07050a";
     ctx.fillRect(0, 0, VW, VH);
     const i0 = Math.max(0, Math.floor(ox / T)),
@@ -2896,7 +2901,7 @@ export function startAbyss(root) {
     light(ox, oy, A, i0, i1, j0, j1);
     for (const n of nums) drawNum(n.s, n.x - ox, n.y - oy, n.c);
     if (hurtT > 0) {
-      ctx.fillStyle = `rgba(255,40,40,${hurtT * 0.5})`;
+      ctx.fillStyle = `rgba(255,40,40,${hurtT * (calm ? 0.15 : 0.5)})`;
       ctx.fillRect(0, 0, VW, VH);
     }
   }
@@ -3082,13 +3087,35 @@ export function startAbyss(root) {
   }
   start({});
 
-  return () => {
-    stopped = true;
-    cancelAnimationFrame(raf);
-    ro.disconnect();
-    for (const off of offs) off();
-    try {
-      ac && ac.close();
-    } catch (e) {}
+  return {
+    stop() {
+      stopped = true;
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      for (const off of offs) off();
+      try {
+        ac && ac.close();
+      } catch (e) {}
+    },
+    // スタート画面の間は false。キーの押しっぱなしが残らないように消す
+    setInput(b) {
+      inputOn = b;
+      for (const k in K) K[k] = false;
+    },
+    setVolume(n) {
+      vol = n / 100;
+    },
+    setCalm(b) {
+      calm = b;
+    },
+    isDebug: () => !!save.debug,
+    setDebug(b) {
+      save.debug = b;
+      if (b && !save.store.length) stockWeapons();
+      persist();
+      if (mode === "base") showBase();
+    },
+    // スタート画面の下に出す、今週の深淵の期間
+    weekText: () => `${weekLabel(weekNow())}・作り直しまで あと${remain()}`,
   };
 }
