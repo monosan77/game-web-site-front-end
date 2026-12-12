@@ -9,7 +9,7 @@ import {
   CUSHION_RESTITUTION,
   FOOT_SPOT,
   HEAD_SPOT,
-  MAX_MISSES,
+  FOUL_PENALTY,
   MAX_MULTIPLIER,
   MAX_SHOT_SPEED,
   MIN_POCKET_SCALE,
@@ -19,6 +19,7 @@ import {
   RACK_BONUS,
   ROLL_DECEL,
   ROLL_DRAG,
+  SHOTS,
   SIDE_MOUTH,
   STEP,
   STOP_SPEED,
@@ -45,7 +46,8 @@ export type BilliardsState = {
   table: Table;
   phase: Phase;
   rack: number;
-  misses: number;
+  // 残りの打数
+  shotsLeft: number;
   // 続けて落とせた打数（倍率のもと）
   chain: number;
   score: number;
@@ -66,7 +68,7 @@ export type BilliardsEvent =
   // 打が終わったときの判定
   | { type: "score"; points: number; multiplier: number; count: number }
   // ミス（ファウル）: 手玉を落とした・どの玉にも当てられなかった
-  | { type: "miss"; reason: "scratch" | "noHit"; misses: number }
+  | { type: "miss"; reason: "scratch" | "noHit" }
   // 当てたが1個も落とせなかった（ミスにはしない。倍率が ×1 に戻る）
   | { type: "empty"; chainLost: boolean }
   | { type: "rack"; bonus: number; rack: number }
@@ -181,7 +183,7 @@ export function createInitialState(): BilliardsState {
     table: createTable(pocketScale(1)),
     phase: "aim",
     rack: 1,
-    misses: 0,
+    shotsLeft: SHOTS,
     chain: 0,
     score: 0,
     isBreak: true,
@@ -351,11 +353,11 @@ function finishShot(state: BilliardsState): BilliardsEvent[] {
   state.isBreak = false;
 
   if (scratch || !state.cueHit) {
-    // ファウル（手玉を落とした・どの玉にも当てられなかった）はミス。落ちた的玉はそのままで、点は入らない
-    state.misses += 1;
+    // ファウル（手玉を落とした・どの玉にも当てられなかった）は、打数がさらに減る。落ちた的玉はそのままで、点は入らない
+    state.shotsLeft -= FOUL_PENALTY;
     state.chain = 0;
     if (scratch) placeCue(state.balls);
-    events.push({ type: "miss", reason: scratch ? "scratch" : "noHit", misses: state.misses });
+    events.push({ type: "miss", reason: scratch ? "scratch" : "noHit" });
   } else if (count === 0) {
     events.push({ type: "empty", chainLost: state.chain > 0 });
     state.chain = 0;
@@ -371,7 +373,6 @@ function finishShot(state: BilliardsState): BilliardsEvent[] {
   if (remaining === 0) {
     const bonus = RACK_BONUS * state.rack;
     state.score += bonus;
-    state.misses = Math.max(0, state.misses - 1);
     events.push({ type: "rack", bonus, rack: state.rack });
     state.rack += 1;
     state.table = createTable(pocketScale(state.rack));
@@ -385,7 +386,8 @@ function finishShot(state: BilliardsState): BilliardsEvent[] {
   }
 
   state.shotPocketed = [];
-  if (state.misses >= MAX_MISSES) {
+  state.shotsLeft = Math.max(0, state.shotsLeft - 1);
+  if (state.shotsLeft === 0) {
     state.phase = "over";
     events.push({ type: "over" });
   } else {

@@ -26,7 +26,7 @@ import {
   FIELD_HEIGHT,
   FIELD_WIDTH,
   GAME_OVER_DELAY_MS,
-  MAX_MISSES,
+  FOUL_PENALTY,
   RAIL,
   STEP,
   TABLE_HEIGHT,
@@ -57,7 +57,7 @@ import {
 export type BilliardsHud = {
   phase: Phase;
   rack: number;
-  misses: number;
+  shotsLeft: number;
   // 次に落としたときの倍率
   multiplier: number;
   remaining: number;
@@ -75,7 +75,7 @@ const MIN_RELEASE_POWER = 0.03;
 const hudOf = (state: BilliardsState): BilliardsHud => ({
   phase: state.phase,
   rack: state.rack,
-  misses: state.misses,
+  shotsLeft: state.shotsLeft,
   multiplier: multiplierFor(state.chain + 1),
   remaining: remainingBalls(state),
   isBreak: state.isBreak,
@@ -84,7 +84,7 @@ const hudOf = (state: BilliardsState): BilliardsHud => ({
 const sameHud = (a: BilliardsHud, b: BilliardsHud) =>
   a.phase === b.phase &&
   a.rack === b.rack &&
-  a.misses === b.misses &&
+  a.shotsLeft === b.shotsLeft &&
   a.multiplier === b.multiplier &&
   a.remaining === b.remaining &&
   a.isBreak === b.isBreak;
@@ -119,7 +119,7 @@ function playEvents(effects: CanvasEffects, state: BilliardsState, events: Billi
         break;
       }
       case "miss": {
-        const text = event.reason === "scratch" ? "ファウル：手玉イン" : "ファウル：空振り";
+        const text = `${event.reason === "scratch" ? "ファウル：手玉イン" : "ファウル：空振り"}（−${FOUL_PENALTY}打）`;
         addPopup(effects, TABLE_WIDTH / 2, TABLE_HEIGHT / 2, text, { color: "#fca5a5", size: 18, life: 1.4 });
         shake(effects, 4, 0.3);
         playMiss();
@@ -462,5 +462,5 @@ export function useBilliards(
     turnRef.current.buttons = direction;
   }, []);
 
-  return { hud, power, horizontal, tableHandlers, powerHandlers, turn, maxMisses: MAX_MISSES };
+  return { hud, power, horizontal, tableHandlers, powerHandlers, turn };
 }

@@ -9,7 +9,7 @@ import { useBilliards } from "@/app/play/[slug]/_games/billiards/useBilliards";
 
 export function BilliardsGame(props: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { hud, power, horizontal, tableHandlers, powerHandlers, turn, maxMisses } = useBilliards(canvasRef, props);
+  const { hud, power, horizontal, tableHandlers, powerHandlers, turn } = useBilliards(canvasRef, props);
   const aiming = hud.phase === "aim";
 
   return (
@@ -28,18 +28,14 @@ export function BilliardsGame(props: GameProps) {
           <span className="text-xs text-muted-foreground">ラック</span>
           <span className="text-lg font-extrabold tabular-nums">{hud.rack}</span>
         </span>
-        <span className="flex items-center gap-1.5" aria-label={`ミス ${hud.misses} / ${maxMisses}`}>
-          <span className="text-xs text-muted-foreground">ミス</span>
-          {Array.from({ length: maxMisses }, (_, i) => (
-            <span
-              key={i}
-              aria-hidden
-              className={cn("size-3 rounded-full", i < hud.misses ? "bg-rose-500" : "bg-slate-200")}
-            />
-          ))}
+        <span className="flex items-baseline gap-1">
+          <span className="text-xs text-muted-foreground">残り打数</span>
+          <span className={cn("text-lg font-extrabold tabular-nums", hud.shotsLeft <= 5 && "text-rose-500")}>
+            {hud.shotsLeft}
+          </span>
         </span>
         <span className="flex items-baseline gap-1">
-          <span className="text-xs text-muted-foreground">残り</span>
+          <span className="text-xs text-muted-foreground">的玉</span>
           <span className="tabular-nums">{hud.remaining}</span>
         </span>
         <span className="flex items-baseline gap-1">

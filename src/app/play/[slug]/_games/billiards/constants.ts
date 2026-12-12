@@ -45,8 +45,10 @@ export const BALL_POINTS = 100;
 export const MAX_MULTIPLIER = 5;
 // ラッククリアのボーナス（× 何ラック目か）
 export const RACK_BONUS = 1000;
-// この回数ミス（ファウル: 手玉を落とす・どの玉にも当てられない）したら終わり
-export const MAX_MISSES = 3;
+// 持ち打数。打つたびに1つ減り、0 になったら終わり
+export const SHOTS = 30;
+// ファウル（手玉を落とす・どの玉にも当てられない）のとき、さらに減る打数
+export const FOUL_PENALTY = 1;
 
 // 狙いの予測線で、当たったあとの向きを描く長さ
 export const GUIDE_LENGTH = 70;
