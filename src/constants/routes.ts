@@ -16,10 +16,13 @@ export const ROUTES = {
   privacy: "/privacy",
   terms: "/terms",
   contact: "/contact",
+  // 大きめの新作「深淵の墓標」の入口のページとゲームの画面（パスは仮。正式な slug が決まったら合わせる）
+  abyss: "/abyss",
+  abyssPlay: "/abyss/play",
 } as const;
 
 // ヘッダー・フッターを出さない全画面の画面（プレイ画面）のパスの先頭
-export const FULLSCREEN_PATH_PREFIXES = ["/play/"];
+export const FULLSCREEN_PATH_PREFIXES = ["/play/", "/abyss/play"];
 
 // 検索フォームの送信先とクエリ名
 export const SEARCH_ACTION = "/contents";

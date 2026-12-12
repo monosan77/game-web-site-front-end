@@ -1,0 +1,3094 @@
+/* eslint-disable */
+// @ts-nocheck -- 試作（doc-repo/06-games/abyss/prototype.html）から、見た目と動きを変えないようにほぼそのまま移した。型付けと分割は次の段階で行う
+// 深淵の墓標のゲーム本体。root の中の決まった id の要素（AbyssGame.tsx が出す）を使って動く。
+// 戻り値の関数を呼ぶと、描画の繰り返し・キー入力・大きさの監視を止める
+export function startAbyss(root) {
+  const offs = [];
+  const on = (t, ev, fn) => {
+    t.addEventListener(ev, fn);
+    offs.push(() => t.removeEventListener(ev, fn));
+  };
+  let raf = 0,
+    stopped = false;
+
+  const $ = (s) => root.querySelector(s);
+  const cv = $("#cv"),
+    ctx = cv.getContext("2d"),
+    stage = $("#stage");
+  const dark = document.createElement("canvas"),
+    dg = dark.getContext("2d");
+  const T = 16,
+    MW = 48,
+    MH = 36;
+  let rnd = Math.random;
+  const R = (n) => (rnd() * n) | 0;
+  const pick = (a) => a[R(a.length)];
+  const rf = (a, b) => a + rnd() * (b - a);
+  const mulberry = (a) => () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const WEEK0 = Date.UTC(1970, 0, 4, 15),
+    WMS = 604800000;
+  const weekNow = () => Math.floor((Date.now() - WEEK0) / WMS);
+  const wDate = (ms) => {
+    const d = new Date(ms + 9 * 3600e3);
+    return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+  };
+  const weekLabel = (w) => `${wDate(WEEK0 + w * WMS)}〜${wDate(WEEK0 + (w + 1) * WMS - 86400e3)}`;
+  let runWeek = weekNow();
+  const remain = () => {
+    const h = (WEEK0 + (weekNow() + 1) * WMS - Date.now()) / 3600e3;
+    return h >= 24 ? `${Math.floor(h / 24)}日` : `${Math.max(1, Math.floor(h))}時間`;
+  };
+  let S = 3,
+    VW = 320,
+    VH = 200;
+  const KEY = "pikopla-abyss-v1";
+  const STARTER = { id: "start", type: "sword", rar: 0, atk: 2, aff: [], skill: null, name: "錆びた剣", value: 5 };
+  let save = {
+    bank: 0,
+    hpLv: 0,
+    atkLv: 0,
+    potions: 0,
+    deepest: 0,
+    runs: 0,
+    graves: [],
+    equip: STARTER,
+    store: [],
+    debug: false,
+    god: true,
+    gates: [],
+    wOff: 0,
+  };
+
+  /* ---------- pixel art ---------- */
+  const mk = (w, h, fn) => {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    fn(c.getContext("2d"));
+    return c;
+  };
+  const px = (g, c, x, y, w = 1, h = 1) => {
+    g.fillStyle = c;
+    g.fillRect(x, y, w, h);
+  };
+  function spr(rows, pal, top = 0) {
+    return mk(16, 16, (g) =>
+      rows.forEach((r, y) => {
+        r = r.padEnd(16, ".").slice(0, 16);
+        for (let x = 0; x < 16; x++) {
+          const c = pal[r[x]];
+          if (c) px(g, c, x, y + top);
+        }
+      }),
+    );
+  }
+  const flipC = (c) =>
+    mk(c.width, c.height, (g) => {
+      g.translate(c.width, 0);
+      g.scale(-1, 1);
+      g.drawImage(c, 0, 0);
+    });
+  const whiteC = (c) =>
+    mk(c.width, c.height, (g) => {
+      g.drawImage(c, 0, 0);
+      g.globalCompositeOperation = "source-in";
+      px(g, "#fff", 0, 0, c.width, c.height);
+    });
+  const set4 = (c) => ({ n: c, f: flipC(c), w: whiteC(c), wf: flipC(whiteC(c)) });
+  const O = "#120d17";
+  const PP = {
+    o: O,
+    H: "#2f8f83",
+    L: "#7fe0c8",
+    h: "#1d5e57",
+    s: "#f2c79a",
+    e: "#2a1a12",
+    C: "#3d4f8f",
+    c: "#28336a",
+    B: "#c8a24a",
+    y: "#ffe08a",
+  };
+  const pTop = [
+    "................",
+    "......oooo......",
+    ".....oHHHHo.....",
+    "....oHLLHHHo....",
+    "...oHLHHHHHHo...",
+    "...oHHssssHHo...",
+    "...oHsessesHo...",
+    "....ohssssho....",
+    "...oCCCCCCCCo...",
+    "..oCLCCCCCCcCo..",
+    "..oCLCBBBBByCo..",
+    "..oCCCCCCCCcCo..",
+    "...oCCCCCCcco...",
+    "...occcccccco...",
+  ];
+  const PL = [
+    set4(spr([...pTop, "....obbo..obbo..", "....oooo..oooo.."], PP)),
+    set4(spr([...pTop, "...obbo....obbo.", "...oooo....oooo."], PP)),
+  ];
+  const slimeRows = [
+    "......oooo......",
+    "....ooGGggoo....",
+    "...oGLLgggggo...",
+    "..oGLggggggggo..",
+    "..ogepggggepgo..",
+    ".oggeeggggeeggo.",
+    ".oggggggggggggo.",
+    ".odggggggggggdo.",
+    "..oddddddddddo..",
+    "...oooooooooo...",
+  ];
+  const SL = set4(
+    spr(slimeRows, { o: O, g: "#4fbf5a", G: "#8be36b", L: "#d9ffb0", d: "#2e7a3c", e: "#fff", p: "#14231a" }, 6),
+  );
+  const PSL = set4(
+    spr(slimeRows, { o: O, g: "#9a55c8", G: "#c48ae8", L: "#f0d6ff", d: "#5e2f82", e: "#d7ff8a", p: "#1a2a10" }, 6),
+  );
+  const BP = { o: O, W: "#5b3a7a", w: "#8a62b5", V: "#3d2552", r: "#ff4d4d" };
+  const BT = [
+    set4(
+      spr(
+        [
+          ".o............o.",
+          ".oo..........oo.",
+          ".oWo...oo...oWo.",
+          ".oWWo.oVVo.oWWo.",
+          ".owWWoVVVVoWWwo.",
+          "..owWVrVVrVWwo..",
+          "...oWVVVVVVWo...",
+          "....ooVVVVoo....",
+          "......oVVo......",
+          "......o..o......",
+        ],
+        BP,
+        3,
+      ),
+    ),
+    set4(
+      spr(
+        [
+          "......oVVo......",
+          ".....oVVVVo.....",
+          ".oooWVrVVrVWooo.",
+          "owwWWVVVVVVWWwwo",
+          "oWWo.oVVVVo.oWWo",
+          ".oo...oVVo...oo.",
+          "......o..o......",
+        ],
+        BP,
+        5,
+      ),
+    ),
+  ];
+  const SK = set4(
+    spr(
+      [
+        "................",
+        "......oooo......",
+        ".....owwwwo.....",
+        "....owwwwwwo....",
+        "....owrwwrwo....",
+        "....owwwwwwo....",
+        ".....owkkwo.....",
+        "......owwo......",
+        "....ooWwwWoo....",
+        "...owoWkkWowo...",
+        "...owoWwwWowo...",
+        "....o.owwo.o....",
+        ".....owwwwo.....",
+        ".....owoowo.....",
+        ".....owoowo.....",
+        "....owwoowwo....",
+      ],
+      { o: O, w: "#e8e2cf", W: "#a9a18c", k: "#1a1220", r: "#ff6a3d" },
+    ),
+  );
+  const TD = set4(
+    spr(
+      [
+        "....oo....oo....",
+        "...oeeo..oeeo...",
+        "...oepGooGepo...",
+        "..oGGGGGGGGGGo..",
+        ".oGGggggggggGGo.",
+        ".oggyyyyyyyyggo.",
+        "oddgyyyyyyyygddo",
+        "odddoooooooodddo",
+        ".oo..........oo.",
+      ],
+      { o: O, g: "#4f8a3c", G: "#7cbf5a", y: "#e8d36a", e: "#fff", p: "#111", d: "#335e28" },
+      6,
+    ),
+  );
+  const SH = set4(
+    spr(
+      [
+        "....oooooooo....",
+        "...oRRrrwrrro...",
+        "..oRwRrrrrwrro..",
+        "..orrrrwrrrrro..",
+        ".orrwrrrrrwrrro.",
+        ".oooooooooooooo.",
+        ".....owwwwo.....",
+        ".....oewweo.....",
+        ".....owwwwo.....",
+        ".....oWwwWo.....",
+        "....oWWwwWWo....",
+        "....oooooooo....",
+      ],
+      { o: O, r: "#c8463c", R: "#e8736a", w: "#f3e6cf", W: "#c9b89a", e: "#222" },
+      3,
+    ),
+  );
+  const LZ = set4(
+    spr(
+      [
+        "..........ooo...",
+        ".........oRRRo..",
+        "........oRekRRo.",
+        "...ooooorRRRRRo.",
+        "oooRRRRRRRRRRo..",
+        "orrrrrrrrrrro...",
+        ".oryoryoryo.....",
+        "..o..o..o.......",
+      ],
+      { o: O, r: "#b8401f", R: "#e8702f", y: "#ffd36b", e: "#fff", k: "#111" },
+      8,
+    ),
+  );
+  const WS = set4(
+    spr(
+      [
+        "......r.........",
+        ".....rr...r.....",
+        "....rryr.rr.....",
+        "....ryyyrry.....",
+        "...rryYYyyrr....",
+        "...ryYYYYyyr....",
+        "..rryYkYYkyrr...",
+        "..ryyYYYYYYyr...",
+        "..ryyYYkkYYyr...",
+        "...ryyYYYYyyr...",
+        "...rryyyyyyrr...",
+        "....rrryyrrr....",
+        "......rrrr......",
+      ],
+      { r: "#e0441f", y: "#ff9a2a", Y: "#fff3b0", k: "#5a1400" },
+      2,
+    ),
+  );
+  const GM = set4(
+    spr(
+      [
+        "....oooooooo....",
+        "...oSSLLSSSSo...",
+        "...oSLssssSSo...",
+        "...oSslsslsSo...",
+        "..ooSSssssSSoo..",
+        ".oSSoSSSSSSoSSo.",
+        "oSLSoSlSSlSoSLSo",
+        "oSSSoSSllSSoSSSo",
+        "oSSdoSSSSSSodSSo",
+        ".ooooSSSSSSoooo.",
+        "....oSSddSSo....",
+        "...oSSSo.oSSSo..",
+        "...ooooo.ooooo..",
+      ],
+      { o: O, s: "#6b5048", S: "#8a6a5c", L: "#b08a74", l: "#ffb347", d: "#3e2c27" },
+      3,
+    ),
+  );
+  const chestRows = [
+    "...oooooooooo...",
+    "..oBBBBBBBBBBo..",
+    "..oBbbbbbbbbBo..",
+    "..oggggGGggggo..",
+    "..oBBBBggBBBBo..",
+    "..obbbbGGbbbbo..",
+    "..obbbbbbbbbbo..",
+    "..oggggggggggo..",
+    "..okkkkkkkkkko..",
+    "...oooooooooo...",
+  ];
+  const CHP = { o: O, b: "#7a4a26", B: "#a86a36", g: "#d8b04a", G: "#fff0a0", k: "#3a2414", x: "#1a0f08" };
+  const CH = spr(chestRows, CHP, 5),
+    CHO = spr(
+      ["...oooooooooo...", "..oxxxxxxxxxxo..", "..oxxxxxxxxxxo..", "..oggggggggggo..", ...chestRows.slice(4)],
+      CHP,
+      5,
+    );
+  const tombRows = [
+    "......oooo......",
+    ".....oSSSSo.....",
+    "....oSLSkSSo....",
+    "....oSLkkkSo....",
+    "....oSLSkSDo....",
+    "....oSSSkSDo....",
+    "....oSSSSSDo....",
+    "....oSSSSSDo....",
+    "....omSSSSDo....",
+    "...ommSSSmDmo...",
+    "..oooooooooooo..",
+    "..okkkkkkkkkko..",
+  ];
+  const TOMBP = { o: O, S: "#6c6878", L: "#9a95a8", D: "#48445a", k: "#2a2633", m: "#4f7a45" };
+  const TB = spr(tombRows, TOMBP, 2),
+    TBOWN = spr(tombRows, { ...TOMBP, S: "#7a6a5c", L: "#b09a80", D: "#55463c" }, 2);
+  const WP = { o: O, s: "#dfe6ee", S: "#9aa6b4", h: "#8a5530", g: "#d8b04a", w: "#e8e2cf" };
+  const ICON = {
+    sword: set4(
+      spr(
+        [
+          "............oo..",
+          "...........osSo.",
+          "..........osSo..",
+          ".........osSo...",
+          "........osSo....",
+          ".......osSo.....",
+          "......osSo......",
+          "..o..osSo.......",
+          "..ogosSo........",
+          "...oggo.........",
+          "...ohgo.........",
+          "..ohoogo........",
+          ".oho..o.........",
+          ".oo.............",
+        ],
+        WP,
+        1,
+      ),
+    ),
+    spear: set4(
+      spr(
+        [
+          ".............oo.",
+          "............osSo",
+          "...........ossSo",
+          "..........osSSo.",
+          ".........ohoo...",
+          "........oho.....",
+          ".......oho......",
+          "......oho.......",
+          ".....oho........",
+          "....oho.........",
+          "...oho..........",
+          "..oho...........",
+          ".oho............",
+          ".oo.............",
+        ],
+        WP,
+        1,
+      ),
+    ),
+    bow: set4(
+      spr(
+        [
+          "......oo........",
+          ".....ohho.......",
+          "....ohoow.......",
+          "....oho.w.......",
+          "...oho..w.......",
+          "...oho..w.......",
+          "...ogo..w.......",
+          "...ogo..w.......",
+          "...oho..w.......",
+          "...oho..w.......",
+          "....oho.w.......",
+          "....ohoow.......",
+          ".....ohho.......",
+          "......oo........",
+        ],
+        WP,
+        1,
+      ),
+    ),
+  };
+
+  /* ---------- areas & tiles ---------- */
+  let sd = 7;
+  const sr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  function tileSet(c, seed) {
+    sd = seed;
+    return {
+      floor: [0, 1, 2, 3].map((v) =>
+        mk(T, T, (g) => {
+          px(g, c.f, 0, 0, 16, 16);
+          for (let i = 0; i < 34; i++) px(g, sr() < 0.5 ? c.fl : c.fd, (sr() * 16) | 0, (sr() * 16) | 0);
+          px(g, c.gr, 0, 15, 16, 1);
+          px(g, c.gr, 15, 0, 1, 16);
+          px(g, c.gl, 0, 0, 15, 1);
+          px(g, c.gl, 0, 0, 1, 15);
+          if (v === 1) {
+            px(g, c.gr, 0, 7, 15, 1);
+            px(g, c.gr, 7, 0, 1, 7);
+            px(g, c.gl, 0, 8, 15, 1);
+          }
+          if (v === 2) {
+            px(g, c.gr, 3, 4);
+            px(g, c.gr, 4, 5, 2, 1);
+            px(g, c.gr, 6, 6, 1, 2);
+            px(g, c.gr, 7, 8);
+            px(g, c.gr, 8, 9, 2, 1);
+          }
+          if (v === 3) {
+            px(g, c.m1, 2, 10, 2, 1);
+            px(g, c.m2, 3, 11, 3, 1);
+            px(g, c.m1, 10, 3, 2, 1);
+            px(g, c.m2, 11, 4);
+          }
+        }),
+      ),
+      wall: [0, 1].map((v) =>
+        mk(T, T, (g) => {
+          px(g, c.w, 0, 0, 16, 16);
+          if (c.rock) {
+            for (let i = 0; i < 16; i++)
+              px(
+                g,
+                sr() < 0.5 ? c.wl : c.wd,
+                (sr() * 14) | 0,
+                (sr() * 12) | 0,
+                2 + ((sr() * 3) | 0),
+                1 + ((sr() * 2) | 0),
+              );
+            px(g, c.wl, 0, 0, 16, 1);
+          } else
+            for (let r = 0; r < 4; r++) {
+              const y = r * 4;
+              px(g, c.wl, 0, y, 16, 1);
+              px(g, c.wd, 0, y + 3, 16, 1);
+              for (let x = (r % 2) * 4; x < 16; x += 8) px(g, c.wd, x, y, 1, 3);
+            }
+          for (let i = 0; i < 12; i++) px(g, c.ws, (sr() * 16) | 0, (sr() * 14) | 0);
+          px(g, c.wb, 0, 14, 16, 2);
+          if (v === 1) {
+            px(g, c.m1, 2, 11, 3, 3);
+            px(g, c.m2, 3, 10, 2, 1);
+            px(g, c.m1, 9, 13, 2, 1);
+          }
+        }),
+      ),
+    };
+  }
+  const AREAS = [
+    {
+      name: "石の地下墓地",
+      short: "墓地",
+      cave: 0,
+      pool: ["slime", "slime", "bat", "skel", "skel"],
+      early: ["slime", "slime", "bat"],
+      dark: "rgba(5,3,10,.95)",
+      glow: "rgba(255,130,40,.2)",
+      lamp: "torch",
+      haz: 0,
+      tiles: tileSet(
+        {
+          f: "#2a2332",
+          fl: "#322a3b",
+          fd: "#231d2a",
+          gr: "#1b1621",
+          gl: "#362e41",
+          w: "#463b55",
+          wl: "#584a6b",
+          wd: "#2b2336",
+          ws: "#3c3249",
+          wb: "#1a1520",
+          m1: "#3d5a3f",
+          m2: "#4e7a4c",
+        },
+        7,
+      ),
+      top: "#130f19",
+      edge: "#2e2539",
+    },
+    {
+      name: "苔の水路",
+      short: "水路",
+      cave: 1,
+      pool: ["pslime", "toad", "shroom", "bat", "pslime", "toad"],
+      dark: "rgba(2,8,10,.95)",
+      glow: "rgba(80,220,190,.2)",
+      lamp: "shroom",
+      haz: 2,
+      tiles: tileSet(
+        {
+          f: "#1d2927",
+          fl: "#24332f",
+          fd: "#16201e",
+          gr: "#101816",
+          gl: "#2a3a36",
+          w: "#2c4541",
+          wl: "#3d5c55",
+          wd: "#1b2d2a",
+          ws: "#34504a",
+          wb: "#0e1716",
+          m1: "#3f7a3a",
+          m2: "#62a84f",
+          rock: 1,
+        },
+        11,
+      ),
+      top: "#0a1211",
+      edge: "#1d3330",
+    },
+    {
+      name: "溶岩の炉",
+      short: "炉",
+      cave: 1,
+      pool: ["wisp", "lizard", "golem", "lizard", "wisp"],
+      dark: "rgba(12,4,2,.93)",
+      glow: "rgba(255,110,40,.22)",
+      lamp: "brazier",
+      haz: 3,
+      tiles: tileSet(
+        {
+          f: "#2a1b18",
+          fl: "#33211d",
+          fd: "#201412",
+          gr: "#150c0a",
+          gl: "#3b2722",
+          w: "#55302a",
+          wl: "#6e4034",
+          wd: "#32191a",
+          ws: "#47261f",
+          wb: "#150a08",
+          m1: "#ff6a1a",
+          m2: "#ffb347",
+          rock: 1,
+        },
+        13,
+      ),
+      top: "#120807",
+      edge: "#3a1d17",
+    },
+  ];
+  // 1エリア10階。今は30階（3エリア）まで。31〜50階（氷の聖堂・深淵）を作ったら AREAS に足して MAX_FLOOR を上げる
+  const MAX_FLOOR = 30;
+  const areaOf = (n) => Math.min(AREAS.length - 1, Math.floor((n - 1) / 10));
+
+  /* ---------- weapons ---------- */
+  const RAR = ["ふつう", "良品", "希少", "秘宝", "伝説"],
+    RCOL = ["#d9d4c7", "#6fdc6a", "#5aa9ff", "#c77dff", "#ffa62b"];
+  const TYPES = {
+    sword: { n: "剣", base: 3, cd: 0.3 },
+    spear: { n: "槍", base: 3, cd: 0.4 },
+    bow: { n: "弓", base: 2.4, cd: 0.5 },
+  };
+  const AFX = {
+    atkP: { t: "攻撃力", r: [6, 16], u: "%" },
+    spd: { t: "攻撃の速さ", r: [6, 18], u: "%" },
+    crit: { t: "会心率", r: [5, 14], u: "%" },
+    hp: { t: "最大体力", r: [1, 2], u: "", int: 1 },
+    move: { t: "移動の速さ", r: [5, 12], u: "%" },
+    gold: { t: "金の獲得", r: [10, 30], u: "%" },
+    leech: { t: "吸収", r: [4, 9], u: "%" },
+    light: { t: "明かりの範囲", r: [10, 25], u: "%" },
+    knock: { t: "ふっ飛ばし", r: [20, 50], u: "%" },
+    slay: { t: "特効", r: [30, 60], u: "%" },
+  };
+  const SKILLS = {
+    fire: { t: "残り火", d: "当てた敵を燃やす（2秒間）" },
+    chain: { t: "雷鳴", d: "当てると近くの敵2体に雷が走る" },
+    double: { t: "双牙", d: "すぐにもう一度攻撃する", not: "bow" },
+    pierce: { t: "一筋", d: "矢が敵を貫く", only: "bow" },
+    grave: { t: "弔い", d: "墓標の近くで攻撃力 +60%" },
+  };
+  function rollRar(n, boost = 0) {
+    const w = [60, 25 + n * 0.5, 10 + n * 0.6, 3 + n * 0.35, 0.6 + n * 0.2];
+    if (boost) {
+      w[0] *= 0.25;
+      w[1] *= 0.8;
+      w[3] *= 1.6;
+      w[4] *= 1.8;
+    }
+    let s = w.reduce((a, b) => a + b),
+      r = rnd() * s;
+    for (let i = 0; i < 5; i++) {
+      r -= w[i];
+      if (r < 0) return i;
+    }
+    return 0;
+  }
+  function makeWeapon(n, rar, ftype, fskill) {
+    const type = ftype || pick(Object.keys(TYPES)),
+      ty = TYPES[type];
+    const atk = Math.max(1, Math.round(ty.base * (1 + n * 0.12) * [1, 1.12, 1.25, 1.42, 1.6][rar] * rf(0.85, 1.15)));
+    const keys = Object.keys(AFX)
+      .sort(() => rnd() - 0.5)
+      .slice(0, Math.min(3, rar));
+    const aff = keys.map((k) => {
+      const a = AFX[k],
+        m = 1 + rar * 0.15;
+      let v = a.int ? (rar >= 3 ? 2 : 1) : Math.round(rf(a.r[0], a.r[1]) * m);
+      const o = { k, v };
+      if (k === "slay") o.a = R(3);
+      return o;
+    });
+    let skill = null,
+      name = ["錆びた", "鉄の", "鋼の", "銀の", "黒鉄の"][Math.min(4, Math.floor((n - 1) / 3))] + ty.n;
+    if (rar === 4) {
+      skill =
+        fskill ||
+        pick(Object.keys(SKILLS).filter((k) => SKILLS[k].not !== type && (!SKILLS[k].only || SKILLS[k].only === type)));
+      name = `${ty.n}「${SKILLS[skill].t}」`;
+    }
+    return {
+      id: Date.now().toString(36) + R(1e6),
+      type,
+      rar,
+      atk,
+      aff,
+      skill,
+      name,
+      value: Math.round((atk * 4 + aff.length * 10) * (1 + rar * 0.8)),
+    };
+  }
+  const affText = (f) =>
+    f.k === "slay" ? `${AREAS[f.a].short}の魔物に +${f.v}%` : `${AFX[f.k].t} +${f.v}${AFX[f.k].u}`;
+  function wcard(w, cmp) {
+    const d = cmp && cmp !== w ? w.atk - cmp.atk : 0;
+    return `<div class="wcard"><div class="nm" style="color:${RCOL[w.rar]}">${w.name}</div><div class="meta">${RAR[w.rar]}・${TYPES[w.type].n}・売値 金${w.value}</div><ul><li>攻撃力 ${w.atk}${d ? ` <span class="${d > 0 ? "up" : "dn"}">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</span>` : ""}</li>${w.aff.map((f) => `<li>${affText(f)}</li>`).join("")}${w.skill ? `<li class="sk">スキル「${SKILLS[w.skill].t}」 ${SKILLS[w.skill].d}</li>` : ""}${!w.aff.length && !w.skill ? '<li style="color:var(--dim)">付加効果なし</li>' : ""}</ul></div>`;
+  }
+  let ST = {};
+  function calcStats(w) {
+    const a = { atkP: 0, spd: 0, crit: 0, hp: 0, move: 0, gold: 0, leech: 0, light: 0, knock: 0 },
+      slay = [0, 0, 0];
+    for (const f of w.aff) {
+      if (f.k === "slay") slay[f.a] += f.v;
+      else a[f.k] += f.v;
+    }
+    return {
+      ...a,
+      slay,
+      atk: (w.atk + save.atkLv) * (1 + a.atkP / 100),
+      cd: TYPES[w.type].cd / (1 + a.spd / 100),
+      max: 6 + save.hpLv + a.hp,
+      mv: 74 * (1 + a.move / 100),
+      type: w.type,
+      skill: w.skill,
+    };
+  }
+
+  /* ---------- sound ---------- */
+  let ac = null;
+  function sfx(f, d = 0.08, type = "square", v = 0.04, slide = 0) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const t = ac.currentTime,
+        o = ac.createOscillator(),
+        g = ac.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f, t);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + d);
+      g.gain.setValueAtTime(v, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g).connect(ac.destination);
+      o.start(t);
+      o.stop(t + d + 0.02);
+    } catch (e) {}
+  }
+
+  /* ---------- sample data for "other players" ---------- */
+  const NAMES = [
+    "たけし",
+    "ゆう",
+    "みさき",
+    "ぽんず",
+    "くろねこ",
+    "ハル",
+    "そら",
+    "ケンタ",
+    "もち",
+    "リク",
+    "あおい",
+    "ねむ",
+    "とうふ",
+    "カイ",
+    "つばめ",
+  ];
+  const MA = ["この先", "右の部屋", "階段の前", "この部屋", "ここ", "奥の通路"],
+    MB = ["強い敵", "骸骨", "コウモリの群れ", "スライム", "行き止まり", "お宝", "回復薬", "罠", "溶岩", "宝箱"],
+    MC = ["注意", "あり", "逃げろ", "がんばれ", "戻れ", "最高", "無理"];
+  const fakeMsg = () => `${pick(MA)}　${pick(MB)}　${pick(MC)}`;
+
+  /* ---------- enemies ---------- */
+  const FOE = {
+    slime: { hp: 3, spd: 30, dmg: 1, r: 5, g: 3, ai: "hop", s: SL, c: "#6fd16a", a: 0 },
+    bat: { hp: 2, spd: 60, dmg: 1, r: 4, g: 4, ai: "fly", s: BT, c: "#a37ad1", a: 0, fly: 1 },
+    skel: { hp: 6, spd: 34, dmg: 2, r: 5, g: 7, ai: "lunge", s: SK, c: "#e8e2cf", a: 0, lv: 155, wind: 0.45, lt: 0.28 },
+    pslime: { hp: 5, spd: 32, dmg: 1, r: 5, g: 5, ai: "hop", s: PSL, c: "#b06ad6", a: 1, split: 1 },
+    mini: { hp: 2, spd: 42, dmg: 1, r: 4, g: 1, ai: "hop", s: PSL, c: "#b06ad6", a: 1, small: 1 },
+    toad: { hp: 6, spd: 26, dmg: 2, r: 5, g: 7, ai: "lunge", s: TD, c: "#7cbf5a", a: 1, lv: 200, wind: 0.5, lt: 0.32 },
+    shroom: { hp: 7, spd: 0, dmg: 1, r: 6, g: 8, ai: "shoot", s: SH, c: "#e8736a", a: 1, shot: "spore" },
+    wisp: { hp: 5, spd: 42, dmg: 1, r: 5, g: 8, ai: "shoot", s: WS, c: "#ffb347", a: 2, fly: 1, shot: "fire" },
+    lizard: {
+      hp: 6,
+      spd: 50,
+      dmg: 2,
+      r: 5,
+      g: 8,
+      ai: "lunge",
+      s: LZ,
+      c: "#f08a3a",
+      a: 2,
+      lv: 235,
+      wind: 0.3,
+      lt: 0.24,
+    },
+    golem: { hp: 16, spd: 18, dmg: 3, r: 7, g: 16, ai: "slam", s: GM, c: "#8a6a5c", a: 2, big: 1 },
+  };
+
+  /* ---------- world ---------- */
+  let map = [],
+    foes = [],
+    coins = [],
+    tombs = [],
+    torches = [],
+    chests = [],
+    items = [],
+    parts = [],
+    nums = [],
+    shots = [],
+    eshots = [],
+    bolts = [],
+    stairs = null,
+    portal = null;
+  let seen = [],
+    decor = [],
+    homeNote = "",
+    showMap = false,
+    floor = 1,
+    area = 0,
+    mode = "base",
+    time = 0,
+    hitstop = 0,
+    shake = 0,
+    hurtT = 0,
+    slash = null,
+    bagSel = null,
+    storeSel = null;
+  const cam = { x: 0, y: 0 };
+  const P = {
+    x: 0,
+    y: 0,
+    r: 5,
+    hp: 6,
+    face: 1,
+    dx: 1,
+    dy: 0,
+    atkCd: 0,
+    inv: 0,
+    dashCd: 0,
+    dashT: 0,
+    walk: 0,
+    kx: 0,
+    ky: 0,
+    gold: 0,
+    pot: 0,
+    w: STARTER,
+    bag: [],
+    pend: null,
+  };
+  const tileAt = (x, y) => {
+    const i = Math.floor(x / T),
+      j = Math.floor(y / T);
+    return i < 0 || j < 0 || i >= MW || j >= MH ? 1 : map[j][i];
+  };
+  const solid = (x, y, fly) => {
+    const t = tileAt(x, y);
+    return t === 1 || (t === 2 && !fly);
+  };
+  const blocked = (x, y, r, f) =>
+    solid(x - r, y - r, f) || solid(x + r, y - r, f) || solid(x - r, y + r, f) || solid(x + r, y + r, f);
+  function move(e, dx, dy) {
+    const f = e.fly;
+    if (!blocked(e.x + dx, e.y, e.r, f)) e.x += dx;
+    if (!blocked(e.x, e.y + dy, e.r, f)) e.y += dy;
+  }
+  const hash = (i, j) => ((i * 73856093) ^ (j * 19349663)) >>> 0;
+  const D4 = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  const TOMB_MAX = 9;
+  const SKB = set4(
+    mk(16, 16, (g) => {
+      g.drawImage(SK.n, 0, 0);
+      px(g, "#b8862b", 5, 1, 6, 1);
+      px(g, "#ffd36b", 5, 0);
+      px(g, "#ffd36b", 7, 0);
+      px(g, "#ffd36b", 8, 0);
+      px(g, "#ffd36b", 10, 0);
+      px(g, "#ff4d4d", 7, 1, 2, 1);
+      px(g, "#7a1f2a", 4, 9, 1, 4);
+      px(g, "#7a1f2a", 11, 9, 1, 4);
+    }),
+  );
+  const BOSS = [
+    {
+      name: "骨の王",
+      s: SKB,
+      hp: 120,
+      size: 32,
+      r: 11,
+      dmg: 2,
+      spd: 30,
+      c: "#e8e2cf",
+      shot: "#e8e2cf",
+      moves: ["ring", "summon", "charge"],
+      minion: ["skel", "bat"],
+    },
+    {
+      name: "沼の大ガエル",
+      s: TD,
+      hp: 230,
+      size: 44,
+      r: 13,
+      dmg: 3,
+      spd: 24,
+      c: "#7cbf5a",
+      shot: "#c9e86a",
+      moves: ["leap", "spit", "summon"],
+      minion: ["pslime"],
+    },
+    {
+      name: "炉の巨人",
+      s: GM,
+      hp: 380,
+      size: 44,
+      r: 14,
+      dmg: 3,
+      spd: 20,
+      c: "#8a6a5c",
+      shot: "#ff8a2a",
+      fire: 1,
+      moves: ["slam", "ring", "burst", "summon"],
+      minion: ["wisp"],
+    },
+  ];
+  const WIND = { ring: 0.6, summon: 0.8, charge: 0.75, leap: 0.9, spit: 0.5, slam: 0.85, burst: 1 };
+  // 各エリアの5階目に中ボス、10階目にボス
+  const MID = [
+    {
+      name: "墓守の骸骨",
+      s: SK,
+      hp: 60,
+      size: 24,
+      r: 8,
+      dmg: 2,
+      spd: 34,
+      c: "#e8e2cf",
+      shot: "#e8e2cf",
+      moves: ["charge", "summon", "ring"],
+      minion: ["skel"],
+      mid: 1,
+    },
+    {
+      name: "大毒スライム",
+      s: PSL,
+      hp: 110,
+      size: 32,
+      r: 10,
+      dmg: 2,
+      spd: 26,
+      c: "#b06ad6",
+      shot: "#c9e86a",
+      moves: ["leap", "spit", "summon"],
+      minion: ["mini"],
+      mid: 1,
+    },
+    {
+      name: "火トカゲの長",
+      s: LZ,
+      hp: 170,
+      size: 32,
+      r: 10,
+      dmg: 3,
+      spd: 40,
+      c: "#f08a3a",
+      shot: "#ff8a2a",
+      fire: 1,
+      moves: ["charge", "burst", "ring"],
+      minion: ["lizard"],
+      mid: 1,
+    },
+  ];
+  const isBoss = (n) => n % 5 === 0 && n <= MAX_FLOOR;
+  const bossDef = (n) => (n % 10 === 0 ? BOSS[areaOf(n)] : MID[areaOf(n)]);
+  // 週ごとに階に付く特徴（ボスの階には付けない）
+  const MODS = [
+    { k: "dark", t: "この階は暗い" },
+    { k: "fast", t: "この階は敵が速い" },
+    { k: "chest", t: "この階は宝箱が多い" },
+    { k: "gold", t: "この階は金が多い" },
+  ];
+  let warns = [],
+    bossOn = false,
+    boss = null,
+    door = null,
+    fmod = null;
+
+  function roomGen() {
+    const g = Array.from({ length: MH }, () => Array(MW).fill(1)),
+      rooms = [];
+    for (let k = 0; k < 400 && rooms.length < 10; k++) {
+      const w = 5 + R(5),
+        h = 4 + R(4),
+        x = 2 + R(MW - w - 4),
+        y = 2 + R(MH - h - 4);
+      if (rooms.some((r) => x < r.x + r.w + 2 && x + w + 2 > r.x && y < r.y + r.h + 3 && y + h + 3 > r.y)) continue;
+      rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1) });
+    }
+    for (const r of rooms) for (let j = r.y; j < r.y + r.h; j++) for (let i = r.x; i < r.x + r.w; i++) g[j][i] = 0;
+    rooms.sort((a, b) => a.cx + a.cy * 0.4 - (b.cx + b.cy * 0.4));
+    const dig = (a, b) => {
+      let x = a.cx,
+        y = a.cy;
+      while (x !== b.cx) {
+        g[y][x] = 0;
+        g[y + 1][x] = 0;
+        x += Math.sign(b.cx - x);
+      }
+      while (y !== b.cy) {
+        g[y][x] = 0;
+        g[y][x + 1] = 0;
+        y += Math.sign(b.cy - y);
+      }
+      g[y][x] = 0;
+      g[y][x + 1] = 0;
+      g[y + 1][x] = 0;
+    };
+    for (let i = 1; i < rooms.length; i++) dig(rooms[i - 1], rooms[i]);
+    if (rooms.length > 4) dig(rooms[0], rooms[2]);
+    return g;
+  }
+  function caveGen() {
+    let g = Array.from({ length: MH }, (_, j) =>
+      Array.from({ length: MW }, (_, i) => (i < 2 || j < 2 || i >= MW - 2 || j >= MH - 2 || rnd() < 0.45 ? 1 : 0)),
+    );
+    for (let it = 0; it < 5; it++) {
+      const ng = g.map((r) => r.slice());
+      for (let j = 2; j < MH - 2; j++)
+        for (let i = 2; i < MW - 2; i++) {
+          let c = 0;
+          for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) c += g[j + y][i + x];
+          ng[j][i] = c >= 5 ? 1 : 0;
+        }
+      g = ng;
+    }
+    const lab = Array.from({ length: MH }, () => Array(MW).fill(0));
+    let best = null;
+    for (let j = 0; j < MH; j++)
+      for (let i = 0; i < MW; i++)
+        if (g[j][i] === 0 && !lab[j][i]) {
+          const q = [[i, j]];
+          lab[j][i] = 1;
+          for (let h = 0; h < q.length; h++) {
+            const [a, b] = q[h];
+            for (const [dx, dy] of D4) {
+              const x = a + dx,
+                y = b + dy;
+              if (g[y][x] === 0 && !lab[y][x]) {
+                lab[y][x] = 1;
+                q.push([x, y]);
+              }
+            }
+          }
+          if (!best || q.length > best.length) best = q;
+        }
+    const out = Array.from({ length: MH }, () => Array(MW).fill(1));
+    for (const [i, j] of best || []) out[j][i] = 0;
+    return out;
+  }
+  function bfs(si, sj) {
+    const d = Array.from({ length: MH }, () => Array(MW).fill(-1)),
+      q = [[si, sj]];
+    d[sj][si] = 0;
+    for (let h = 0; h < q.length; h++) {
+      const [i, j] = q[h];
+      for (const [a, b] of D4) {
+        const x = i + a,
+          y = j + b;
+        if (x < 0 || y < 0 || x >= MW || y >= MH) continue;
+        const t = map[y][x];
+        if ((t === 0 || t === 3) && d[y][x] < 0) {
+          d[y][x] = d[j][i] + 1;
+          q.push([x, y]);
+        }
+      }
+    }
+    return { d, q };
+  }
+  const countWalk = () => map.reduce((s, r) => s + r.filter((t) => t === 0 || t === 3).length, 0);
+  function pools(type, cnt, si, sj) {
+    for (let k = 0; k < cnt; k++) {
+      const fl = [];
+      for (let j = 2; j < MH - 2; j++)
+        for (let i = 2; i < MW - 2; i++)
+          if (map[j][i] === 0 && Math.abs(i - si) + Math.abs(j - sj) > 6) fl.push([i, j]);
+      if (!fl.length) return;
+      const blob = [pick(fl)],
+        size = 6 + R(10);
+      for (let z = 0; z < size * 4 && blob.length < size; z++) {
+        const [bi, bj] = pick(blob),
+          [a, b] = pick(D4),
+          x = bi + a,
+          y = bj + b;
+        if (
+          map[y] &&
+          map[y][x] === 0 &&
+          !blob.some((p) => p[0] === x && p[1] === y) &&
+          Math.abs(x - si) + Math.abs(y - sj) > 4
+        )
+          blob.push([x, y]);
+      }
+      for (const [x, y] of blob) map[y][x] = type;
+      if (type === 2 && bfs(si, sj).q.length !== countWalk()) for (const [x, y] of blob) map[y][x] = 0;
+    }
+  }
+  function mkFoe(type, x, y, n) {
+    const b = FOE[type];
+    return {
+      type,
+      b,
+      x,
+      y,
+      hp: Math.round(b.hp * (1 + (n - 1) * 0.2)),
+      spd: b.spd * (1 + n * 0.03),
+      dmg: b.dmg + Math.floor((n - 1) / 4),
+      r: b.r,
+      fly: b.fly,
+      gold: b.g * n,
+      t: Math.random() * 3,
+      kx: 0,
+      ky: 0,
+      vx: 0,
+      vy: 0,
+      flash: 0,
+      face: 1,
+      aware: false,
+      state: 0,
+      cd: Math.random() * 1.5,
+      wt: 0,
+      lx: 0,
+      ly: 0,
+      burn: 0,
+      bt: 0,
+      bd: 0,
+    };
+  }
+  function bossGen(n, A) {
+    map = Array.from({ length: MH }, () => Array(MW).fill(1));
+    const rect = (x, y, w, h, v = 0) => {
+      for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) map[j][i] = v;
+    };
+    rect(3, 15, 8, 7);
+    rect(18, 8, 25, 20);
+    rect(11, 17, 7, 2);
+    for (const [x, y] of [
+      [23, 12],
+      [36, 12],
+      [23, 22],
+      [36, 22],
+    ])
+      rect(x, y, 2, 2, 1);
+    if (A.haz)
+      for (const [x, y] of [
+        [19, 9],
+        [39, 9],
+        [19, 25],
+        [39, 25],
+      ])
+        rect(x, y, 3, 2, A.haz);
+    door = [
+      [17, 17],
+      [17, 18],
+    ];
+    P.x = 6 * T + 8;
+    P.y = 18 * T + 8;
+    P.kx = P.ky = 0;
+    portal = { kind: "portal", x: 4 * T + 8, y: 16 * T + 8 };
+    stairs = null;
+    torches = [];
+    for (let j = 1; j < MH - 1; j++)
+      for (let i = 1; i < MW - 1; i++)
+        if (
+          map[j][i] === 1 &&
+          map[j + 1][i] === 0 &&
+          (i + j) % 5 === 0 &&
+          !torches.some((t) => Math.hypot(t.x - (i * T + 8), t.y - (j * T + 9)) < 60)
+        )
+          torches.push({ x: i * T + 8, y: j * T + 9, p: rnd() * 9 });
+    const ar = () => {
+      for (let k = 0; k < 100; k++) {
+        const x = (19 + R(23)) * T + 8,
+          y = (9 + R(18)) * T + 8;
+        if (tileAt(x, y) === 0 && Math.hypot(x - 30 * T, y - 18 * T) > 40) return { x, y };
+      }
+      return { x: 30 * T, y: 12 * T };
+    };
+    const B = bossDef(n);
+    tombs = [
+      {
+        kind: "tomb",
+        x: 9 * T + 8,
+        y: 16 * T + 8,
+        name: pick(NAMES),
+        lv: n * 2 + R(6),
+        msg: `この先　${B.name}　${pick(["注意", "逃げろ", "無理", "がんばれ"])}`,
+        loot: { potion: 1 },
+      },
+    ];
+    for (const g of save.graves.filter((g) => g.floor === n && g.week === runWeek))
+      tombs.push({
+        kind: "tomb",
+        x: g.x || ar().x,
+        y: g.y || ar().y,
+        name: "あなた",
+        lv: 0,
+        msg: g.msg,
+        loot: { gold: g.gold, weps: g.weps || [] },
+        own: g,
+      });
+    for (let k = tombs.length; k < TOMB_MAX - 1; k++) {
+      const p = ar(),
+        gone = rnd() < 0.6;
+      tombs.push({
+        kind: "tomb",
+        x: p.x,
+        y: p.y,
+        name: pick(NAMES),
+        lv: n * 2 + R(8),
+        msg: fakeMsg(),
+        taken: gone,
+        takenBy: gone ? pick(NAMES) : null,
+        loot: rnd() < 0.5 ? { gold: n * (8 + R(12)) } : { potion: 1 },
+      });
+    }
+    decor = [];
+    for (let k = 0; k < 200 && decor.length < 30 + n * 2; k++) {
+      const p = ar();
+      if (!decor.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 8)) decor.push(p);
+    }
+    rnd = Math.random;
+    boss = {
+      type: "boss",
+      b: { ...B, ai: "boss", boss: 1, big: 1, a: areaOf(n), g: 0 },
+      x: 30 * T + 8,
+      y: 18 * T + 8,
+      hp: B.hp,
+      max: B.hp,
+      r: B.r,
+      dmg: B.dmg,
+      spd: B.spd,
+      fly: 0,
+      gold: 0,
+      t: 0,
+      kx: 0,
+      ky: 0,
+      vx: 0,
+      vy: 0,
+      flash: 0,
+      face: -1,
+      aware: false,
+      state: 0,
+      cd: 0,
+      wt: 1.2,
+      ph: 0,
+      mv: "walk",
+      z: 0,
+      burn: 0,
+      bt: 0,
+      bd: 0,
+    };
+    foes = [boss];
+    coins = [];
+    chests = [];
+    items = [];
+    shots = [];
+    eshots = [];
+    bolts = [];
+    seen = Array.from({ length: MH }, () => Array(MW).fill(0));
+    parts = [];
+    nums = [];
+    slash = null;
+    P.pend = null;
+    cam.x = P.x - VW / 2;
+    cam.y = P.y - VH / 2;
+  }
+  function bossAI(e, dt, ux, uy, d) {
+    if (!bossOn) return;
+    const b = e.b;
+    if (!e.p2 && e.hp <= e.max * 0.5) {
+      e.p2 = true;
+      banner(b.name, "怒り狂った");
+      shake = 9;
+      sfx(70, 0.6, "sawtooth", 0.06, -30);
+      burst(e.x, e.y - 10, "#ff4d4d", 24, 120);
+    }
+    const k = e.p2 ? 1.35 : 1;
+    e.wt -= dt * k;
+    if (e.mv === "walk") {
+      move(e, ux * b.spd * k * dt, uy * b.spd * k * dt);
+      if (e.wt <= 0) {
+        e.mv = pick(b.moves.filter((m) => m !== e.last));
+        e.last = e.mv;
+        e.ph = 0;
+        e.wt = WIND[e.mv];
+        e.lx = ux;
+        e.ly = uy;
+        e.tx = P.x;
+        e.ty = P.y;
+        const wt = WIND[e.mv] / k;
+        if (e.mv === "leap") warns.push({ x: P.x, y: P.y, r: 38, t: wt, max: wt, dmg: e.dmg, c: "#7cbf5a" });
+        if (e.mv === "slam") warns.push({ x: e.x, y: e.y, r: 52, t: wt, max: wt, dmg: e.dmg, c: "#b08a74" });
+        if (e.mv === "burst")
+          for (let i = 0; i < (e.p2 ? 5 : 3); i++)
+            warns.push({
+              x: P.x + (i ? R(90) - 45 : 0),
+              y: P.y + (i ? R(70) - 35 : 0),
+              r: 20,
+              t: wt,
+              max: wt,
+              dmg: e.dmg,
+              c: "#ff8a2a",
+              fire: 1,
+            });
+        sfx(160, 0.15, "triangle", 0.04, -60);
+      }
+      return;
+    }
+    if (e.ph === 0) {
+      if (e.mv === "leap") {
+        const p = 1 - Math.max(0, e.wt) / WIND.leap;
+        e.z = Math.sin(p * Math.PI) * 40;
+        move(e, (e.tx - e.x) * 3 * k * dt, (e.ty - e.y) * 3 * k * dt);
+      }
+      if (e.wt > 0) return;
+      e.ph = 1;
+      e.wt = e.mv === "charge" ? 0.45 : 0.5;
+      e.z = 0;
+      const sh = (vx, vy, sp) =>
+        eshots.push({
+          x: e.x,
+          y: e.y - 10,
+          vx: vx * sp,
+          vy: vy * sp,
+          l: 3,
+          dmg: Math.max(1, e.dmg - 1),
+          c: b.shot,
+          fire: b.fire,
+        });
+      if (e.mv === "ring") {
+        const n = e.p2 ? 16 : 12,
+          o = Math.random() * 6.28;
+        for (let i = 0; i < n; i++) {
+          const a = o + (i / n) * 6.28;
+          sh(Math.cos(a), Math.sin(a), 72);
+        }
+        sfx(300, 0.2, "square", 0.04, -200);
+      } else if (e.mv === "spit") {
+        const n = e.p2 ? 7 : 5,
+          a0 = Math.atan2(uy, ux);
+        for (let i = 0; i < n; i++) {
+          const a = a0 + (i / (n - 1) - 0.5) * 0.9;
+          sh(Math.cos(a), Math.sin(a), 88);
+        }
+        sfx(260, 0.15, "triangle", 0.04, -100);
+      } else if (e.mv === "summon") {
+        const alive = foes.filter((f) => f !== e && !f.dead).length;
+        for (let i = 0; i < (e.p2 ? 3 : 2) && alive + i < 6; i++) {
+          const m = mkFoe(pick(b.minion), e.x + (i - 1) * 22, e.y + 14, floor);
+          m.aware = true;
+          foes.push(m);
+          burst(m.x, m.y, "#9a7ad1", 10, 60);
+        }
+        sfx(120, 0.4, "sawtooth", 0.04, 200);
+      } else if (e.mv === "charge") sfx(200, 0.3, "sawtooth", 0.05, -120);
+      else {
+        shake = Math.max(shake, 7);
+        burst(e.x, e.y + 2, b.c, 26, 130);
+        sfx(60, 0.35, "sawtooth", 0.07, -20);
+      }
+      return;
+    }
+    if (e.mv === "charge") {
+      const ox = e.x,
+        oy = e.y;
+      move(e, e.lx * 280 * dt, e.ly * 280 * dt);
+      if (Math.hypot(e.x - ox, e.y - oy) < 1) {
+        e.wt = 0;
+        shake = Math.max(shake, 5);
+      }
+    }
+    if (e.wt <= 0) {
+      e.mv = "walk";
+      e.ph = 0;
+      e.wt = rf(0.9, 1.5);
+      e.z = 0;
+    }
+  }
+  function bossDown(e) {
+    bossOn = false;
+    hitstop = 0.35;
+    shake = 12;
+    for (let i = 0; i < 4; i++) burst(e.x + R(30) - 15, e.y - 10 + R(20), i % 2 ? "#ffd36b" : e.b.c, 24, 150);
+    sfx(80, 0.9, "sawtooth", 0.07, -40);
+    setTimeout(() => sfx(660, 0.6, "triangle", 0.05, 660), 300);
+    banner(`${e.b.name}を倒した`, floor < MAX_FLOOR ? "下の階への階段が現れた" : "");
+    log(`${e.b.name}を倒した`, "#ffd36b");
+    for (const [x, y] of door) map[y][x] = 0;
+    if (floor < MAX_FLOOR) stairs = { kind: "stairs", x: 30 * T + 8, y: 18 * T + 8 };
+    else setTimeout(() => banner("深淵はまだ続いている", "この先は準備中"), 2600);
+    dropWeapon(
+      e.x + 10,
+      e.y,
+      makeWeapon(floor, e.b.mid ? (Math.random() < 0.25 ? 3 : 2) : Math.random() < 0.25 ? 4 : 3),
+    );
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * 6.28;
+      coins.push({ x: e.x, y: e.y, v: floor * 3, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, t: 0 });
+    }
+    for (const f of foes)
+      if (f !== e && !f.dead) {
+        f.dead = true;
+        burst(f.x, f.y - 4, f.b.c, 10, 80);
+      }
+    warns = [];
+    eshots = [];
+  }
+  function genFloor(n) {
+    area = areaOf(n);
+    const A = AREAS[area];
+    rnd = mulberry((runWeek * 7919 + n * 104729) ^ 0x5eed);
+    warns = [];
+    bossOn = false;
+    boss = null;
+    door = null;
+    fmod = null;
+    if (isBoss(n)) return bossGen(n, A);
+    fmod = rnd() < 0.4 ? MODS[R(MODS.length)] : null;
+    let d = null,
+      q = null,
+      si = 0,
+      sj = 0;
+    for (let tries = 0; tries < 30; tries++) {
+      map = A.cave ? caveGen() : roomGen();
+      const open = [];
+      for (let j = 2; j < MH - 2; j++)
+        for (let i = 2; i < MW - 2; i++) {
+          if (map[j][i]) continue;
+          let c = 0;
+          for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) c += map[j + y][i + x] === 0 ? 1 : 0;
+          if (c === 9) open.push([i, j]);
+        }
+      if (open.length < 20) continue;
+      [si, sj] = pick(open);
+      if (A.haz) pools(A.haz, A.haz === 2 ? 6 : 7, si, sj);
+      ({ d, q } = bfs(si, sj));
+      if (q.length >= 320) break;
+    }
+    P.x = si * T + 8;
+    P.y = sj * T + 8;
+    P.kx = P.ky = 0;
+    let max = 0,
+      far = [si, sj];
+    for (const [i, j] of q)
+      if (map[j][i] === 0 && d[j][i] > max) {
+        max = d[j][i];
+        far = [i, j];
+      }
+    stairs = { kind: "stairs", x: far[0] * T + 8, y: far[1] * T + 8 };
+    let pb = null,
+      pd = 1e9;
+    for (const [i, j] of q) {
+      if (map[j][i] !== 0 || Math.abs(i - far[0]) + Math.abs(j - far[1]) < 9) continue;
+      const v = Math.abs(d[j][i] - max * 0.55);
+      if (v < pd) {
+        pd = v;
+        pb = [i, j];
+      }
+    }
+    pb = pb || [si + 1, sj];
+    portal = { kind: "portal", x: pb[0] * T + 8, y: pb[1] * T + 8 };
+    const spot = (minD = 0) => {
+      for (let k = 0; k < 200; k++) {
+        const [i, j] = pick(q);
+        if (map[j][i] === 0 && d[j][i] >= minD) return { x: i * T + 8, y: j * T + 8 };
+      }
+      return { x: P.x, y: P.y };
+    };
+    torches = [];
+    const cand = [];
+    for (let j = 1; j < MH - 1; j++)
+      for (let i = 1; i < MW - 1; i++)
+        if (map[j][i] === 1 && map[j + 1][i] === 0 && d[j + 1][i] >= 0) cand.push([i, j]);
+    cand.sort(() => rnd() - 0.5);
+    const want = 3 + Math.floor(q.length / 55);
+    for (const [i, j] of cand) {
+      if (torches.length >= want) break;
+      const x = i * T + 8,
+        y = j * T + 9;
+      if (torches.some((t) => Math.hypot(t.x - x, t.y - y) < 80)) continue;
+      torches.push({ x, y, p: Math.random() * 9 });
+    }
+    tombs = [];
+    decor = [];
+    if (n === 1) {
+      const p = spot(2);
+      tombs.push({
+        kind: "tomb",
+        x: p.x,
+        y: p.y,
+        name: "案内人",
+        lv: 1,
+        msg: "J で攻撃　I で持ち物　M で地図",
+        loot: { potion: 1 },
+      });
+    }
+    const mine = save.graves.filter((g) => g.floor === n && g.week === runWeek);
+    for (const g of mine) {
+      const p = g.x ? { x: g.x, y: g.y } : spot(3);
+      tombs.push({
+        kind: "tomb",
+        x: p.x,
+        y: p.y,
+        name: "あなた",
+        lv: 0,
+        msg: g.msg,
+        loot: { gold: g.gold, weps: g.weps || [] },
+        own: g,
+      });
+    }
+    const fakeN = Math.max(0, Math.min(TOMB_MAX - tombs.length, 2 + n));
+    for (let k = 0; k < fakeN; k++) {
+      const near = n > 2 && k < 2;
+      let p = spot(3);
+      if (near) {
+        const s = { x: stairs.x + R(60) - 30, y: stairs.y + R(40) - 20 };
+        if (tileAt(s.x, s.y) === 0) p = s;
+      }
+      const r = rnd(),
+        gone = rnd() < 0.3;
+      tombs.push({
+        kind: "tomb",
+        x: p.x,
+        y: p.y,
+        name: pick(NAMES),
+        lv: n * 2 + R(8),
+        msg: fakeMsg(),
+        taken: gone,
+        takenBy: gone ? pick(NAMES) : null,
+        loot:
+          r < 0.2
+            ? { weapon: makeWeapon(n, rollRar(n)) }
+            : r < 0.6
+              ? { gold: n * (6 + R(12)) }
+              : r < 0.82
+                ? { potion: 1 }
+                : {},
+      });
+    }
+    const centers = [{ x: stairs.x, y: stairs.y }, spot(6), ...(rnd() < 0.5 ? [spot(6)] : [])];
+    for (const c of centers) {
+      const cnt = 4 + R(4) + n;
+      for (let k = 0; k < cnt * 3 && cnt > 0; k++) {
+        const x = c.x + R(64) - 32,
+          y = c.y + R(48) - 24;
+        if (tileAt(x, y) !== 0 || Math.hypot(x - stairs.x, y - stairs.y) < 12) continue;
+        if (decor.some((o) => Math.hypot(o.x - x, o.y - y) < 7)) continue;
+        decor.push({ x, y });
+        if (decor.length >= 60) break;
+      }
+    }
+    rnd = Math.random;
+    const pool = area === 0 && n < 3 ? A.early : A.pool;
+    foes = [];
+    for (let k = 0, c = Math.min(26, 5 + Math.floor(n * 1.5)); k < c; k++) {
+      const p = spot(9);
+      foes.push(mkFoe(pick(pool), p.x, p.y, n));
+    }
+    if (fmod && fmod.k === "fast") for (const f of foes) f.spd *= 1.3;
+    coins = [];
+    for (let k = 0; k < 3 + R(3); k++) {
+      const p = spot(5);
+      for (let c = 0; c < 3; c++)
+        coins.push({
+          x: p.x + R(9) - 4,
+          y: p.y + R(9) - 4,
+          v: n * (1 + R(3)) * (fmod && fmod.k === "gold" ? 2 : 1),
+          vx: 0,
+          vy: 0,
+          t: Math.random() * 6,
+        });
+    }
+    chests = [];
+    for (let k = 0; k < 1 + (R(3) === 0 ? 1 : 0) + (fmod && fmod.k === "chest" ? 2 : 0); k++) {
+      const p = spot(10);
+      chests.push({ kind: "chest", x: p.x, y: p.y, open: false });
+    }
+    items = [];
+    shots = [];
+    eshots = [];
+    bolts = [];
+    seen = Array.from({ length: MH }, () => Array(MW).fill(0));
+    parts = [];
+    nums = [];
+    slash = null;
+    P.pend = null;
+    cam.x = P.x - VW / 2;
+    cam.y = P.y - VH / 2;
+  }
+
+  /* ---------- combat ---------- */
+  function log(t, c) {
+    const ul = $("#log"),
+      li = document.createElement("li");
+    li.textContent = t;
+    if (c) li.style.color = c;
+    ul.prepend(li);
+    while (ul.children.length > 5) ul.lastChild.remove();
+    setTimeout(() => {
+      li.style.opacity = 0;
+      setTimeout(() => li.remove(), 700);
+    }, 3600);
+  }
+  function banner(t, sub) {
+    const b = $("#banner");
+    b.innerHTML = t + (sub ? `<small>${sub}</small>` : "");
+    b.classList.remove("show");
+    void b.offsetWidth;
+    b.classList.add("show");
+  }
+  function burst(x, y, col, n = 10, sp = 70) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.28,
+        s = sp * (0.3 + Math.random());
+      parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, l: 0.4 + Math.random() * 0.4, c: col, g: 120 });
+    }
+  }
+  function attack(dx, dy) {
+    if (P.atkCd > 0 || mode !== "play") return;
+    const l = Math.hypot(dx, dy) || 1;
+    dx /= l;
+    dy /= l;
+    P.dx = dx;
+    P.dy = dy;
+    if (Math.abs(dx) > 0.2) P.face = dx > 0 ? 1 : -1;
+    P.atkCd = ST.cd;
+    strike(dx, dy, 1, true);
+    if (ST.skill === "double") P.pend = { t: 0.13, dx, dy };
+  }
+  function strike(dx, dy, mult, primary) {
+    const type = ST.type;
+    slash = { t: 0.16, a: Math.atan2(dy, dx), type };
+    const gm = ST.skill === "grave" && tombs.some((t) => Math.hypot(t.x - P.x, t.y - P.y) < 70) ? 1.6 : 1;
+    if (type === "bow") {
+      shots.push({
+        x: P.x,
+        y: P.y - 4,
+        vx: dx * 240,
+        vy: dy * 240,
+        l: 0.75,
+        m: mult * gm,
+        pierce: ST.skill === "pierce",
+        hit: [],
+      });
+      sfx(900, 0.07, "triangle", 0.03, -500);
+      return;
+    }
+    sfx(type === "spear" ? 420 : 620, 0.06, "square", 0.025, -380);
+    let hit = false;
+    for (const e of foes) {
+      if (e.dead) continue;
+      const vx = e.x - P.x,
+        vy = e.y - P.y,
+        d = Math.hypot(vx, vy) || 1;
+      const ok =
+        type === "spear"
+          ? (() => {
+              const along = vx * dx + vy * dy,
+                perp = Math.abs(vx * dy - vy * dx);
+              return along > -4 && along < 44 && perp < 9 + e.r;
+            })()
+          : d < 22 + e.r && (d < 11 || (vx * dx + vy * dy) / d > 0.2);
+      if (ok) {
+        hit = true;
+        deal(e, ST.atk * mult * gm, dx, dy, primary);
+      }
+    }
+    if (hit) {
+      hitstop = 0.055;
+      shake = Math.max(shake, 3);
+      sfx(150, 0.09, "square", 0.05, -70);
+    }
+  }
+  function deal(e, base, dx, dy, proc) {
+    let d = base * (1 + ST.slay[e.b.a] / 100);
+    const crit = Math.random() * 100 < 5 + ST.crit;
+    if (crit) d *= 2;
+    d = Math.max(1, Math.round(d));
+    if (save.debug) d = e.b.boss ? d * 8 : Math.max(d, Math.ceil(e.hp));
+    e.hp -= d;
+    e.flash = 0.12;
+    const kb = e.b.boss ? 0 : 200 * (1 + ST.knock / 100) * (e.b.big ? 0.3 : 1);
+    e.kx = dx * kb;
+    e.ky = dy * kb;
+    if (e.b.ai !== "slam" && !e.b.boss) e.state = 0;
+    e.aware = true;
+    nums.push({ x: e.x, y: e.y - 14, t: 0.7, s: String(d), c: crit ? "#ffe14a" : "#fff2c4" });
+    burst(e.x, e.y - 4, crit ? "#ffe14a" : "#fff2c4", crit ? 10 : 6, 90);
+    if (ST.leech && Math.random() * 100 < ST.leech && P.hp < ST.max) {
+      P.hp++;
+      nums.push({ x: P.x, y: P.y - 18, t: 0.6, s: "+1", c: "#7be07b" });
+    }
+    if (!proc) return;
+    if (ST.skill === "fire") {
+      e.burn = 2;
+      e.bt = 0.5;
+      e.bd = Math.max(1, Math.round(ST.atk * 0.25));
+    }
+    if (ST.skill === "chain") {
+      foes
+        .filter((o) => o !== e && !o.dead && Math.hypot(o.x - e.x, o.y - e.y) < 60)
+        .sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))
+        .slice(0, 2)
+        .forEach((o) => {
+          bolts.push({ x1: e.x, y1: e.y - 4, x2: o.x, y2: o.y - 4, t: 0.18 });
+          deal(o, ST.atk * 0.5, 0, 0, false);
+        });
+      sfx(1400, 0.1, "sawtooth", 0.02, -1000);
+    }
+  }
+  function reap() {
+    for (const e of foes)
+      if (e.hp <= 0 && !e.dead) {
+        e.dead = true;
+        kill(e);
+      }
+    foes = foes.filter((e) => !e.dead);
+  }
+  function kill(e) {
+    if (e.b.boss) return bossDown(e);
+    burst(e.x, e.y - 4, e.b.c, 16, 110);
+    sfx(90, 0.18, "sawtooth", 0.04, -50);
+    const c = Math.min(5, 2 + R(3));
+    for (let i = 0; i < c; i++) {
+      const a = Math.random() * 6.28;
+      coins.push({
+        x: e.x,
+        y: e.y,
+        v: Math.max(1, Math.round(e.gold / c)),
+        vx: Math.cos(a) * 70,
+        vy: Math.sin(a) * 70,
+        t: 0,
+      });
+    }
+    if (Math.random() < (e.b.big ? 0.16 : 0.06)) dropWeapon(e.x, e.y, makeWeapon(floor, rollRar(floor)));
+    if (e.b.split)
+      for (let k = 0; k < 2; k++) {
+        const m = mkFoe("mini", e.x + (k ? 6 : -6), e.y, floor);
+        m.aware = true;
+        m.kx = (k ? 1 : -1) * 120;
+        foes.push(m);
+      }
+  }
+  function dropWeapon(x, y, w) {
+    const a = Math.random() * 6.28;
+    items.push({ x, y, w, vx: Math.cos(a) * 35, vy: Math.sin(a) * 35, t: 0 });
+    if (w.rar >= 2) sfx(700 + w.rar * 200, 0.3, "triangle", 0.04, 600);
+  }
+  const god = () => save.debug && save.god;
+  function hurt(dmg, ux, uy) {
+    if (god()) {
+      P.inv = 0.3;
+      nums.push({ x: P.x, y: P.y - 16, t: 0.4, s: "0", c: "#9a9aa8" });
+      return;
+    }
+    P.hp -= dmg;
+    P.inv = 1;
+    P.kx = ux * 190;
+    P.ky = uy * 190;
+    shake = 7;
+    hurtT = 0.35;
+    hitstop = 0.07;
+    nums.push({ x: P.x, y: P.y - 16, t: 0.8, s: String(dmg), c: "#ff6b6b" });
+    burst(P.x, P.y - 4, "#ff6b6b", 8, 80);
+    sfx(110, 0.2, "sawtooth", 0.06, -60);
+    if (P.hp <= 0) {
+      P.hp = 0;
+      die();
+    }
+  }
+  function dash() {
+    if (P.dashCd > 0 || P.dashT > 0 || mode !== "play") return;
+    P.dashT = 0.17;
+    P.dashCd = 0.75;
+    sfx(300, 0.08, "triangle", 0.03, 200);
+  }
+  function potion() {
+    if (mode !== "play" || P.pot <= 0 || P.hp >= ST.max) return;
+    P.pot--;
+    P.hp = Math.min(ST.max, P.hp + 3);
+    burst(P.x, P.y - 6, "#ff8fb0", 12, 50);
+    sfx(520, 0.25, "triangle", 0.05, 400);
+    log("回復薬を飲んだ（体力 +3）");
+  }
+  function nearest() {
+    let best = null,
+      bd = 20;
+    for (const o of [stairs, portal, ...tombs, ...chests.filter((c) => !c.open)]) {
+      if (!o) continue;
+      const d = Math.hypot(o.x - P.x, o.y - P.y);
+      if (d < bd) {
+        bd = d;
+        best = o;
+      }
+    }
+    return best;
+  }
+  function interact() {
+    if (mode !== "play") return;
+    const o = nearest();
+    if (!o) return;
+    if (o.kind === "stairs") descend();
+    else if (o.kind === "portal") goHome();
+    else if (o.kind === "chest") {
+      o.open = true;
+      sfx(520, 0.12, "square", 0.03, 300);
+      burst(o.x, o.y - 6, "#ffd36b", 14, 70);
+      const w = makeWeapon(floor, rollRar(floor, 1));
+      dropWeapon(o.x, o.y + 4, w);
+      for (let c = 0; c < 4; c++) {
+        const a = Math.random() * 6.28;
+        coins.push({ x: o.x, y: o.y, v: floor * (1 + R(3)), vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, t: 0 });
+      }
+    } else readTomb(o);
+  }
+  function descend() {
+    if (floor >= MAX_FLOOR) {
+      log("この先は準備中", "#ff9a3a");
+      return;
+    }
+    floor++;
+    const old = area;
+    genFloor(floor);
+    if (areaOf(floor) !== areaOf(floor - 1) && !save.gates.includes(floor)) {
+      save.gates.push(floor);
+      save.gates.sort((a, b) => a - b);
+      setTimeout(() => log(`近道が開いた：次からは地上から地下${floor}階へ行ける`, "#8fd3ff"), 400);
+    }
+    banner(`地下 ${floor} 階`, area !== old ? AREAS[area].name : fmod ? fmod.t : "");
+    if (fmod) log(fmod.t, "#ffb347");
+    sfx(200, 0.4, "triangle", 0.05, -120);
+    log(`この階には墓標が ${tombs.filter((t) => !t.own).length} 個ある`);
+    if (tombs.some((t) => t.own)) log("あなたの墓標がこの階にある", "#ffb347");
+    save.deepest = Math.max(save.deepest, floor);
+    persist();
+  }
+  function stockWeapons() {
+    const out = [];
+    for (const ty of Object.keys(TYPES)) for (let r = 0; r < 4; r++) out.push(makeWeapon(10, r, ty));
+    for (const [ty, sk] of [
+      ["sword", "fire"],
+      ["spear", "chain"],
+      ["sword", "double"],
+      ["bow", "pierce"],
+      ["spear", "grave"],
+      ["bow", "fire"],
+      ["sword", "chain"],
+    ])
+      out.push(makeWeapon(10, 4, ty, sk));
+    save.store = out;
+  }
+  let cardTimer = 0;
+  function showCard(html, sec = 4.5) {
+    const c = $("#card");
+    c.innerHTML = html;
+    c.style.display = "block";
+    cardTimer = sec;
+  }
+  function readTomb(t) {
+    let lt = t.takenBy ? `遺品は ${t.takenBy} さんが拾っていった` : "遺品はもう拾われている";
+    if (!t.taken) {
+      t.taken = true;
+      const L = t.loot || {};
+      const got = [];
+      if (L.gold) {
+        P.gold += L.gold;
+        got.push(`金 ${L.gold}`);
+      }
+      if (L.potion) {
+        P.pot += L.potion;
+        got.push("回復薬");
+      }
+      if (L.weapon) {
+        P.bag.push(L.weapon);
+        got.push(`<span style="color:${RCOL[L.weapon.rar]}">${L.weapon.name}</span>`);
+      }
+      if (L.weps && L.weps.length) {
+        P.bag.push(...L.weps);
+        got.push(`武器 ${L.weps.length} 本`);
+      }
+      lt = got.length ? `遺品：${got.join("、")} を拾った` : "遺品は何もなかった";
+      if (got.length) sfx(880, 0.12, "square", 0.03, 300);
+      if (t.own) {
+        save.graves = save.graves.filter((g) => g !== t.own);
+        persist();
+        lt += "（自分の落とし物を取り戻した）";
+      }
+    }
+    showCard(
+      `<div class="who">${t.own ? `あなたの墓標・地下${floor}階` : `${t.name}（Lv${t.lv}）・地下${floor}階で力尽きた`}</div><div class="msg">「${t.msg}」</div><div class="loot">${lt}</div>`,
+    );
+  }
+  function pickItem(it) {
+    P.bag.push(it.w);
+    const w = it.w;
+    sfx(1000, 0.08, "square", 0.03, 500);
+    log(`${RAR[w.rar]}の ${w.name} を拾った`, RCOL[w.rar]);
+    showCard(
+      `${wcard(w, P.w)}<div class="hint">I で持ち物を開くと装備できる。持ち帰るまでは、倒れると墓標に残る</div>`,
+      w.rar >= 2 ? 5 : 3,
+    );
+  }
+
+  /* ---------- screens ---------- */
+  const ov = $("#ov"),
+    panel = $("#panel");
+  const costHp = () => 30 + save.hpLv * 40,
+    costAtk = () => 40 + save.atkLv * 60,
+    COST_POT = 25,
+    STORE_MAX = 30;
+  const feed = Array.from({ length: 4 }, () => {
+    const n = pick(NAMES);
+    return pick([
+      `<em>${n}</em> さんが地下${8 + R(9)}階で力尽きた`,
+      `<em>${n}</em> さんが深淵の主に ${20 + R(60)} ダメージ`,
+      `<em>${n}</em> さんが伝説の武器を拾った`,
+      `あなたの遺品を <em>${n}</em> さんが拾った`,
+    ]);
+  });
+  const wrow = (w, sel, act) =>
+    `<button class="wrow ${sel ? "sel" : ""}" data-a="${act}" data-id="${w.id}" style="border-left-color:${RCOL[w.rar]}"><span style="color:${RCOL[w.rar]}">${w.name}</span><small>攻${w.atk}</small></button>`;
+  function rollover() {
+    const now = weekNow(),
+      old = save.graves.filter((g) => (g.week ?? -1) < now);
+    if (!old.length) return;
+    let wn = 0,
+      gd = 0,
+      sold = 0;
+    for (const g of old) {
+      gd += Math.floor((g.gold || 0) / 2);
+      for (const w of g.weps || []) {
+        wn++;
+        if (save.store.length < STORE_MAX) save.store.push(w);
+        else {
+          save.bank += w.value;
+          sold++;
+        }
+      }
+    }
+    save.bank += gd;
+    save.graves = save.graves.filter((g) => !old.includes(g));
+    persist();
+    homeNote = `深淵が作り直され、拾われなかったあなたの墓標から 武器 ${wn} 本と金 ${gd}（半分）が戻ってきた。${sold ? `倉庫がいっぱいで ${sold} 本を売った。` : ""}`;
+  }
+  function showBase() {
+    rollover();
+    mode = "base";
+    $("#card").style.display = "none";
+    $("#prompt").style.display = "none";
+    const sel = save.store.find((w) => w.id === storeSel);
+    panel.innerHTML = `<div class="base">
+  <div>
+    <h2>地上の拠点</h2>
+    <p>深く潜るほど金も武器も良くなる。倒れたら、その回に拾った物は墓標に残る。</p>
+    <div class="row"><span>持ち帰った金</span><span class="big" style="color:var(--ghost)">${save.bank}</span></div>
+    <div class="row"><span>体力 ${6 + save.hpLv}（+1）</span><button data-a="hp" ${save.bank < costHp() ? "disabled" : ""}>金 ${costHp()}</button></div>
+    <div class="row"><span>攻撃 +${save.atkLv}（+1）</span><button data-a="atk" ${save.bank < costAtk() ? "disabled" : ""}>金 ${costAtk()}</button></div>
+    <div class="row"><span>回復薬を持っていく（今 ${save.potions}／3）</span><button data-a="pot" ${save.bank < COST_POT || save.potions >= 3 ? "disabled" : ""}>金 ${COST_POT}</button></div>
+    <div class="row"><span>最も深く潜った階</span><span>地下 ${save.deepest} 階・${save.runs} 回</span></div>
+    <div class="row"><span>今週の深淵</span><span>${weekLabel(weekNow())}・作り直しまで あと${remain()}</span></div>
+    ${homeNote ? `<p style="color:var(--ghost);margin-top:8px">${homeNote}</p>` : ""}
+    <button class="go" data-a="dive">地下1階から潜る（Enter）</button>
+    ${save.gates.length ? `<div class="btns">${save.gates.map((f) => `<button data-a="dive" data-f="${f}">近道：地下${f}階（${AREAS[areaOf(f)].name}）から</button>`).join("")}</div>` : ""}
+    <div class="dbg"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>確認用モード：<b>${save.debug ? "ON" : "OFF"}</b></span><button data-a="dbg">${save.debug ? "OFF にする" : "ON にする"}</button></div>
+    ${
+      save.debug
+        ? `<div>敵を1撃で倒せる（ボスはダメージ8倍）・移動が2倍・地図（M）が全体を表示・N ですぐ下の階へ・G で無敵の切り替え</div><div class="btns"><span style="align-self:center">マップの週：</span>${[
+            [-1, "先週"],
+            [0, "今週"],
+            [1, "来週"],
+          ]
+            .map(
+              ([v, l]) =>
+                `<button data-a="woff" data-v="${v}" style="${(save.wOff || 0) === v ? "border-color:var(--fire)" : ""}">${l}</button>`,
+            )
+            .join(
+              "",
+            )}</div><div class="btns"><span style="align-self:center">無敵：<b>${save.god ? "ON" : "OFF"}</b></span><button data-a="god">${save.god ? "OFF にする" : "ON にする"}</button></div><div class="btns"><span style="align-self:center">この階から潜る：</span><button data-a="dive" data-f="1">地下1階</button><button data-a="dive" data-f="11">地下11階（水路）</button><button data-a="dive" data-f="21">地下21階（炉）</button></div><div class="btns"><button data-a="stock">倉庫を見本の武器19本にする（今の倉庫は消える）</button></div>`
+        : ""
+    }</div>
+    <div class="share"><div style="color:var(--ghost)">みんなの深淵（作り例）</div>
+      <div>深淵の主「骨の王」 地下10階</div><div class="meter"><div style="width:18%"></div></div>
+      <div style="display:flex;justify-content:space-between"><span>残り体力 18%</span><span>今日の挑戦者 214人</span></div>
+      <ul class="feed">${feed.map((f) => `<li>${f}</li>`).join("")}</ul>
+      <div class="note">この欄と、ほかの人の墓標は本番のイメージを見せる作り例です。あなたの墓標と武器は、このブラウザの中に本当に残ります。</div></div>
+  </div>
+  <div>
+    <h3 style="margin-top:0">装備中</h3>${wcard(save.equip)}
+    <h3>倉庫（${save.store.length}／${STORE_MAX}）</h3>
+    ${
+      save.store.length
+        ? `<div class="wlist">${save.store
+            .slice()
+            .sort((a, b) => b.rar - a.rar || b.atk - a.atk)
+            .map((w) => wrow(w, w.id === storeSel, "ssel"))
+            .join("")}</div>`
+        : '<div class="empty">まだ何もない。ダンジョンで拾った武器は、持ち帰るとここに入る。</div>'
+    }
+    ${sel ? `<h3>選んだ武器（装備中と比べて）</h3>${wcard(sel, save.equip)}<div class="btns"><button data-a="sequip">装備する</button><button data-a="ssell">売る（金 ${sel.value}）</button></div>` : ""}
+  </div></div>`;
+    ov.classList.add("on");
+    hud();
+  }
+  function showBag() {
+    mode = "bag";
+    const sel = P.bag.find((w) => w.id === bagSel);
+    panel.innerHTML = `<h2>持ち物</h2><p>地下 ${floor} 階。倒れると、装備中の武器以外は墓標に残る。地上に帰ると倉庫に入る。</p>
+  <div class="two"><div><h3 style="margin-top:0">装備中</h3>${wcard(P.w)}</div>
+  <div><h3 style="margin-top:0">この回に拾った武器（${P.bag.length}）</h3>${P.bag.length ? `<div class="wlist">${P.bag.map((w) => wrow(w, w.id === bagSel, "bsel")).join("")}</div>` : '<div class="empty">まだ拾っていない。敵・宝箱・墓標から手に入る。</div>'}</div></div>
+  ${sel ? `<h3>選んだ武器（装備中と比べて）</h3>${wcard(sel, P.w)}<div class="btns"><button data-a="bequip">装備する</button></div>` : ""}
+  <button class="go" data-a="bclose">閉じる（I / Esc）</button>`;
+    ov.classList.add("on");
+  }
+  function closeBag() {
+    ov.classList.remove("on");
+    mode = "play";
+    bagSel = null;
+  }
+  function applyWeapon(w) {
+    const ratio = P.hp / (ST.max || 6);
+    P.w = w;
+    ST = calcStats(w);
+    P.hp = Math.max(1, Math.min(ST.max, Math.round(ratio * ST.max)));
+  }
+  function dive(sf = 1) {
+    runWeek = weekNow() + (save.debug ? save.wOff || 0 : 0);
+    homeNote = "";
+    save.runs++;
+    P.w = save.equip;
+    P.bag = [];
+    ST = calcStats(P.w);
+    P.hp = ST.max;
+    P.pot = save.potions;
+    save.potions = 0;
+    P.gold = 0;
+    P.inv = 0;
+    P.dashT = 0;
+    persist();
+    floor = sf;
+    genFloor(sf);
+    ov.classList.remove("on");
+    mode = "play";
+    banner(`地下 ${sf} 階`, AREAS[area].name);
+  }
+  function goHome() {
+    mode = "home";
+    save.bank += P.gold;
+    save.deepest = Math.max(save.deepest, floor);
+    save.equip = P.w;
+    let sold = 0;
+    for (const w of P.bag) {
+      if (save.store.length < STORE_MAX) save.store.push(w);
+      else {
+        save.bank += w.value;
+        sold++;
+      }
+    }
+    persist();
+    sfx(440, 0.5, "triangle", 0.05, 440);
+    const best = P.bag.slice().sort((a, b) => b.rar - a.rar)[0];
+    panel.innerHTML = `<div style="text-align:center"><h2>生還した</h2><p>地下 ${floor} 階から地上へ戻った。</p><div class="big">金 ${P.gold}・武器 ${P.bag.length} 本</div><p>を持ち帰った。${best ? `いちばん良いのは <span style="color:${RCOL[best.rar]}">${best.name}</span>。` : ""}${sold ? `倉庫がいっぱいで ${sold} 本を売った。` : ""}</p><button class="go" data-a="base">拠点へ</button></div>`;
+    ov.classList.add("on");
+  }
+  let ep = [0, 0, 0];
+  function die() {
+    mode = "dead";
+    save.deepest = Math.max(save.deepest, floor);
+    save.equip = P.w;
+    persist();
+    ep = [R(MA.length), R(MB.length), R(MC.length)];
+    setTimeout(renderDead, 700);
+  }
+  function renderDead() {
+    const chips = (arr, k) =>
+      `<div class="chips">${arr.map((w, i) => `<button data-a="ep" data-k="${k}" data-i="${i}" class="${ep[k] === i ? "sel" : ""}">${w}</button>`).join("")}</div>`;
+    panel.innerHTML = `<h2>地下 ${floor} 階で力尽きた</h2><p>持っていた金 <b style="color:var(--fire)">${P.gold}</b> と、拾った武器 <b style="color:var(--fire)">${P.bag.length} 本</b> は、ここに建つ墓標に残る。装備中の <span style="color:${RCOL[P.w.rar]}">${P.w.name}</span> は手元に残る。次にこの階まで来れば取り戻せる。本番では、ほかの人が先に拾うかもしれない。</p>
+  <h3>墓標に残す一言</h3>${chips(MA, 0)}${chips(MB, 1)}${chips(MC, 2)}
+  <div class="epitaph">「${MA[ep[0]]}　${MB[ep[1]]}　${MC[ep[2]]}」</div>
+  <button class="go" data-a="grave">墓標を残して地上へ</button>`;
+    ov.classList.add("on");
+  }
+  on(panel, "click", (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    const a = b.dataset.a;
+    sfx(500, 0.05, "square", 0.02);
+    if (a === "hp" && save.bank >= costHp()) {
+      save.bank -= costHp();
+      save.hpLv++;
+    } else if (a === "atk" && save.bank >= costAtk()) {
+      save.bank -= costAtk();
+      save.atkLv++;
+    } else if (a === "pot" && save.bank >= COST_POT && save.potions < 3) {
+      save.bank -= COST_POT;
+      save.potions++;
+    } else if (a === "ssel") {
+      storeSel = b.dataset.id === storeSel ? null : b.dataset.id;
+    } else if (a === "sequip") {
+      const i = save.store.findIndex((w) => w.id === storeSel);
+      if (i >= 0) {
+        const w = save.store.splice(i, 1)[0];
+        save.store.push(save.equip);
+        save.equip = w;
+        storeSel = null;
+      }
+    } else if (a === "ssell") {
+      const i = save.store.findIndex((w) => w.id === storeSel);
+      if (i >= 0) {
+        save.bank += save.store[i].value;
+        save.store.splice(i, 1);
+        storeSel = null;
+      }
+    } else if (a === "dive") return dive(+(b.dataset.f || 1));
+    else if (a === "dbg") {
+      save.debug = !save.debug;
+      if (save.debug && !save.store.length) stockWeapons();
+    } else if (a === "god") {
+      save.god = !save.god;
+    } else if (a === "woff") {
+      save.wOff = +b.dataset.v;
+    } else if (a === "stock") {
+      stockWeapons();
+      storeSel = null;
+    } else if (a === "base") return showBase();
+    else if (a === "bsel") {
+      bagSel = b.dataset.id === bagSel ? null : b.dataset.id;
+      return showBag();
+    } else if (a === "bequip") {
+      const i = P.bag.findIndex((w) => w.id === bagSel);
+      if (i >= 0) {
+        const w = P.bag.splice(i, 1)[0];
+        P.bag.push(P.w);
+        applyWeapon(w);
+        bagSel = null;
+        log(`${w.name} を装備した`, RCOL[w.rar]);
+      }
+      return showBag();
+    } else if (a === "bclose") return closeBag();
+    else if (a === "ep") {
+      ep[+b.dataset.k] = +b.dataset.i;
+      return renderDead();
+    } else if (a === "grave") {
+      save.graves.push({
+        floor,
+        week: runWeek,
+        x: P.x,
+        y: P.y,
+        gold: P.gold,
+        weps: P.bag,
+        msg: `${MA[ep[0]]}　${MB[ep[1]]}　${MC[ep[2]]}`,
+      });
+      save.graves = save.graves.slice(-5);
+      persist();
+      return showBase();
+    }
+    persist();
+    showBase();
+  });
+
+  /* ---------- input ---------- */
+  const K = {};
+  on(window, "keydown", (e) => {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (
+      (mode === "play" || mode === "bag") &&
+      ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " ", "Tab"].includes(k)
+    )
+      e.preventDefault();
+    if (e.repeat) {
+      K[k] = true;
+      return;
+    }
+    K[k] = true;
+    if (mode === "base" && k === "Enter") {
+      e.preventDefault();
+      dive();
+      return;
+    }
+    if (mode === "bag") {
+      if (k === "i" || k === "Tab" || k === "Escape") closeBag();
+      return;
+    }
+    if (mode !== "play") return;
+    if (k === "i" || k === "Tab") {
+      bagSel = null;
+      showBag();
+      return;
+    }
+    if (k === "j" || k === " ") attack(P.dx, P.dy);
+    if (k === "Shift" || k === "k") dash();
+    if (k === "e") interact();
+    if (k === "q") potion();
+    if (k === "m") showMap = !showMap;
+    if (save.debug && k === "n") descend();
+    if (save.debug && k === "g") {
+      save.god = !save.god;
+      persist();
+      log(save.god ? "無敵：ON" : "無敵：OFF", "#ff9a3a");
+    }
+  });
+  on(window, "keyup", (e) => {
+    K[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false;
+  });
+  on(window, "blur", () => {
+    for (const k in K) K[k] = false;
+  });
+  on(cv, "mousedown", (e) => {
+    const r = cv.getBoundingClientRect();
+    const mx = (e.clientX - r.left) / S + cam.x,
+      my = (e.clientY - r.top) / S + cam.y;
+    attack(mx - P.x, my - (P.y - 4));
+  });
+
+  /* ---------- update ---------- */
+  function update(dt) {
+    time += dt;
+    shake = Math.max(0, shake - dt * 25);
+    hurtT = Math.max(0, hurtT - dt);
+    if (cardTimer > 0) {
+      cardTimer -= dt;
+      if (cardTimer <= 0) $("#card").style.display = "none";
+    }
+    const A = AREAS[area];
+    for (const t of torches)
+      if (Math.random() < dt * 3)
+        parts.push({
+          x: t.x + R(3) - 1,
+          y: t.y - 6,
+          vx: (Math.random() - 0.5) * 8,
+          vy: -18 - Math.random() * 14,
+          l: 0.8 + Math.random() * 0.6,
+          c:
+            A.lamp === "shroom"
+              ? Math.random() < 0.5
+                ? "#7fe8cf"
+                : "#bfffe8"
+              : Math.random() < 0.5
+                ? "#ffb347"
+                : "#ff7a2a",
+          g: 0,
+        });
+    if (portal && Math.random() < dt * 10)
+      parts.push({
+        x: portal.x + R(17) - 8,
+        y: portal.y + 2,
+        vx: 0,
+        vy: -20 - Math.random() * 20,
+        l: 0.8,
+        c: "#8fd3ff",
+        g: 0,
+      });
+    for (const it of items)
+      if (it.w.rar >= 2 && Math.random() < dt * 6)
+        parts.push({ x: it.x + R(7) - 3, y: it.y, vx: 0, vy: -25, l: 0.7, c: RCOL[it.w.rar], g: 0 });
+    updFx(dt);
+    if (mode !== "play") return;
+    if (hitstop > 0) {
+      hitstop -= dt;
+      return;
+    }
+    let ix = (K.ArrowRight || K.d ? 1 : 0) - (K.ArrowLeft || K.a ? 1 : 0),
+      iy = (K.ArrowDown || K.s ? 1 : 0) - (K.ArrowUp || K.w ? 1 : 0);
+    const len = Math.hypot(ix, iy);
+    if (len) {
+      ix /= len;
+      iy /= len;
+      P.dx = ix;
+      P.dy = iy;
+      if (ix) P.face = ix > 0 ? 1 : -1;
+    }
+    P.atkCd -= dt;
+    P.inv -= dt;
+    P.dashCd -= dt;
+    if (P.pend) {
+      P.pend.t -= dt;
+      if (P.pend.t <= 0) {
+        strike(P.pend.dx, P.pend.dy, 0.6, false);
+        P.pend = null;
+        reap();
+      }
+    }
+    if (P.dashT > 0) {
+      P.dashT -= dt;
+      move(P, P.dx * 240 * dt, P.dy * 240 * dt);
+      parts.push({ x: P.x + R(5) - 2, y: P.y + 5, vx: 0, vy: -6, l: 0.3, c: "#6b5d7a", g: 0 });
+    } else if (len) {
+      const mv = ST.mv * (save.debug ? 2 : 1);
+      move(P, ix * mv * dt, iy * mv * dt);
+      P.walk += dt;
+    } else P.walk = 0;
+    if (P.kx || P.ky) {
+      move(P, P.kx * dt, P.ky * dt);
+      const f = Math.pow(0.0004, dt);
+      P.kx *= f;
+      P.ky *= f;
+      if (Math.abs(P.kx) + Math.abs(P.ky) < 4) P.kx = P.ky = 0;
+    }
+    {
+      const r = Math.floor((lightR() * 0.8) / T),
+        ci = Math.floor(P.x / T),
+        cj = Math.floor(P.y / T);
+      for (let j = Math.max(0, cj - r); j <= Math.min(MH - 1, cj + r); j++)
+        for (let i = Math.max(0, ci - r); i <= Math.min(MW - 1, ci + r); i++)
+          if ((i - ci) ** 2 + (j - cj) ** 2 <= r * r) seen[j][i] = 1;
+    }
+    if (tileAt(P.x, P.y + 3) === 3 && P.inv <= 0 && P.dashT <= 0 && !god()) {
+      hurt(1 + Math.floor(floor / 8), 0, 0);
+      log("溶岩で焼けた", "#ff8a3a");
+    }
+    if (mode !== "play") return;
+    if (boss && !bossOn && !boss.dead && door && P.x > 19.5 * T) {
+      bossOn = true;
+      boss.aware = true;
+      for (const [x, y] of door) map[y][x] = 1;
+      banner(boss.b.name, "扉が閉ざされた");
+      shake = 6;
+      sfx(90, 0.5, "sawtooth", 0.06, -40);
+    }
+    for (const w of warns) {
+      w.t -= dt;
+      if (w.t <= 0) {
+        burst(w.x, w.y, w.c, w.fire ? 18 : 12, w.fire ? 110 : 80);
+        if (Math.hypot(P.x - w.x, P.y - w.y) < w.r && P.inv <= 0 && P.dashT <= 0 && mode === "play") {
+          const l = Math.hypot(P.x - w.x, P.y - w.y) || 1;
+          hurt(w.dmg, (P.x - w.x) / l, (P.y - w.y) / l);
+        }
+      }
+    }
+    warns = warns.filter((w) => w.t > 0);
+    if (mode !== "play") return;
+    for (const s of shots) {
+      s.l -= dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (tileAt(s.x, s.y) === 1) {
+        s.l = 0;
+        burst(s.x, s.y, "#e8e2cf", 4, 40);
+      }
+      for (const e of foes) {
+        if (s.l <= 0) break;
+        if (e.dead || s.hit.includes(e)) continue;
+        if (Math.hypot(e.x - s.x, e.y - 4 - s.y) < e.r + 4) {
+          s.hit.push(e);
+          const l = Math.hypot(s.vx, s.vy);
+          deal(e, ST.atk * s.m, s.vx / l, s.vy / l, true);
+          hitstop = 0.04;
+          sfx(150, 0.08, "square", 0.04, -70);
+          if (!s.pierce) s.l = 0;
+        }
+      }
+    }
+    shots = shots.filter((s) => s.l > 0);
+    for (const e of foes) {
+      e.flash -= dt;
+      e.t += dt;
+      e.cd -= dt;
+      const b = e.b;
+      if (e.burn > 0) {
+        e.burn -= dt;
+        e.bt -= dt;
+        if (Math.random() < dt * 20)
+          parts.push({ x: e.x + R(7) - 3, y: e.y - 6, vx: 0, vy: -30, l: 0.4, c: "#ff8a2a", g: 0 });
+        if (e.bt <= 0) {
+          e.bt = 0.5;
+          e.hp -= e.bd;
+          nums.push({ x: e.x, y: e.y - 14, t: 0.5, s: String(e.bd), c: "#ff9a3a" });
+        }
+      }
+      const vx = P.x - e.x,
+        vy = P.y - e.y,
+        d = Math.hypot(vx, vy) || 1,
+        ux = vx / d,
+        uy = vy / d;
+      if (d < 115) e.aware = true;
+      else if (d > 230) e.aware = false;
+      if (e.kx || e.ky) {
+        move(e, e.kx * dt, e.ky * dt);
+        const f = Math.pow(0.0004, dt);
+        e.kx *= f;
+        e.ky *= f;
+        if (Math.abs(e.kx) + Math.abs(e.ky) < 5) e.kx = e.ky = 0;
+      } else if (b.ai === "hop") {
+        e.hop = e.t % 1 < 0.38;
+        if (e.hop)
+          move(
+            e,
+            (e.aware ? ux * e.spd * 2.4 : Math.cos(e.t * 0.7) * 14) * dt,
+            (e.aware ? uy * e.spd * 2.4 : Math.sin(e.t * 0.9) * 14) * dt,
+          );
+      } else if (b.ai === "fly") {
+        if (e.aware) {
+          e.vx += (ux * e.spd - e.vx) * 2.2 * dt + Math.cos(e.t * 7) * 110 * dt;
+          e.vy += (uy * e.spd - e.vy) * 2.2 * dt + Math.sin(e.t * 5) * 110 * dt;
+        } else {
+          e.vx = Math.cos(e.t) * 14;
+          e.vy = Math.sin(e.t * 0.7) * 14;
+        }
+        move(e, e.vx * dt, e.vy * dt);
+      } else if (b.ai === "lunge") {
+        if (e.state === 1) {
+          e.wt -= dt;
+          if (e.wt <= 0) {
+            e.state = 2;
+            e.wt = b.lt;
+            sfx(180, 0.1, "sawtooth", 0.03, 120);
+          }
+        } else if (e.state === 2) {
+          e.wt -= dt;
+          move(e, e.lx * b.lv * dt, e.ly * b.lv * dt);
+          if (e.wt <= 0) {
+            e.state = 0;
+            e.cd = 1.3;
+          }
+        } else if (e.aware) {
+          if (d < 52 && e.cd <= 0) {
+            e.state = 1;
+            e.wt = b.wind;
+            e.lx = ux;
+            e.ly = uy;
+          } else move(e, ux * e.spd * dt, uy * e.spd * dt);
+        }
+      } else if (b.ai === "shoot") {
+        if (b.spd && e.aware) {
+          const want = d > 95 ? 1 : d < 60 ? -1 : 0;
+          move(
+            e,
+            (ux * want * e.spd + Math.cos(e.t * 2) * 20) * dt,
+            (uy * want * e.spd + Math.sin(e.t * 2.4) * 20) * dt,
+          );
+        }
+        if (e.aware && d < 140 && e.cd <= 0) {
+          if (b.shot === "spore") {
+            e.cd = 2.4;
+            for (const a of [-0.35, 0, 0.35]) {
+              const c = Math.cos(a),
+                s = Math.sin(a);
+              eshots.push({
+                x: e.x,
+                y: e.y - 6,
+                vx: (ux * c - uy * s) * 55,
+                vy: (ux * s + uy * c) * 55,
+                l: 2.4,
+                dmg: e.dmg,
+                c: "#c9e86a",
+              });
+            }
+            sfx(260, 0.15, "triangle", 0.03, -100);
+          } else {
+            e.cd = 1.9;
+            eshots.push({ x: e.x, y: e.y - 6, vx: ux * 95, vy: uy * 95, l: 2, dmg: e.dmg, c: "#ff8a2a", fire: 1 });
+            sfx(340, 0.12, "sawtooth", 0.025, -150);
+          }
+          e.flash = 0.08;
+        }
+      } else if (b.ai === "boss") bossAI(e, dt, ux, uy, d);
+      else if (b.ai === "slam") {
+        if (e.state === 1) {
+          e.wt -= dt;
+          if (e.wt <= 0) {
+            e.state = 0;
+            e.cd = 1.7;
+            shake = Math.max(shake, 6);
+            burst(e.x, e.y + 2, "#b08a74", 22, 120);
+            sfx(70, 0.3, "sawtooth", 0.06, -30);
+            if (d < 34 && P.inv <= 0 && P.dashT <= 0) hurt(e.dmg, ux, uy);
+          }
+        } else if (e.aware) {
+          if (d < 38 && e.cd <= 0) {
+            e.state = 1;
+            e.wt = 0.75;
+          } else move(e, ux * e.spd * dt, uy * e.spd * dt);
+        }
+      }
+      if (Math.abs(vx) > 3 && e.state !== 2) e.face = vx > 0 ? 1 : -1;
+      if (d < e.r + 5 && !(e.z > 4) && P.inv <= 0 && P.dashT <= 0 && mode === "play") hurt(e.dmg, ux, uy);
+    }
+    reap();
+    for (const s of eshots) {
+      s.l -= dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (tileAt(s.x, s.y) === 1) s.l = 0;
+      if (s.l > 0 && Math.hypot(s.x - P.x, s.y - (P.y - 4)) < 6 && P.inv <= 0 && P.dashT <= 0 && mode === "play") {
+        s.l = 0;
+        const l = Math.hypot(s.vx, s.vy);
+        hurt(s.dmg, s.vx / l, s.vy / l);
+      }
+    }
+    eshots = eshots.filter((s) => s.l > 0);
+    for (const c of coins) {
+      c.t += dt;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.vx *= Math.pow(0.02, dt);
+      c.vy *= Math.pow(0.02, dt);
+      if (solid(c.x, c.y)) {
+        c.x -= c.vx * dt * 2;
+        c.y -= c.vy * dt * 2;
+        c.vx = c.vy = 0;
+      }
+      const d = Math.hypot(P.x - c.x, P.y - c.y);
+      if (d < 30 && c.t > 0.25) {
+        c.x += ((P.x - c.x) / d) * 130 * dt;
+        c.y += ((P.y - c.y) / d) * 130 * dt;
+      }
+      if (d < 7 && c.t > 0.25) {
+        c.dead = true;
+        const v = Math.round(c.v * (1 + ST.gold / 100));
+        P.gold += v;
+        nums.push({ x: P.x + R(9) - 4, y: P.y - 18, t: 0.5, s: "+" + v, c: "#ffd36b" });
+        sfx(1200 + R(300), 0.05, "square", 0.02, 400);
+      }
+    }
+    coins = coins.filter((c) => !c.dead);
+    for (const it of items) {
+      it.t += dt;
+      it.x += it.vx * dt;
+      it.y += it.vy * dt;
+      it.vx *= Math.pow(0.02, dt);
+      it.vy *= Math.pow(0.02, dt);
+      if (solid(it.x, it.y)) {
+        it.x -= it.vx * dt * 2;
+        it.y -= it.vy * dt * 2;
+        it.vx = it.vy = 0;
+      }
+      if (it.t > 0.5 && Math.hypot(P.x - it.x, P.y - it.y) < 13) {
+        it.dead = true;
+        pickItem(it);
+      }
+    }
+    items = items.filter((i) => !i.dead);
+    const o = nearest(),
+      pr = $("#prompt");
+    if (o) {
+      pr.style.display = "block";
+      pr.innerHTML =
+        o.kind === "stairs"
+          ? `<kbd>E</kbd> 金 ${P.gold}・武器 ${P.bag.length} 本を持ったまま 地下${floor + 1}階へ`
+          : o.kind === "portal"
+            ? `<kbd>E</kbd> 地上へ帰る（金 ${P.gold}・武器 ${P.bag.length} 本を持ち帰る）`
+            : o.kind === "chest"
+              ? "<kbd>E</kbd> 宝箱を開ける"
+              : "<kbd>E</kbd> 墓標を調べる";
+    } else pr.style.display = "none";
+  }
+  function updFx(dt) {
+    for (const p of parts) {
+      p.l -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += p.g * dt;
+    }
+    parts = parts.filter((p) => p.l > 0);
+    for (const n of nums) {
+      n.t -= dt;
+      n.y -= 22 * dt;
+    }
+    nums = nums.filter((n) => n.t > 0);
+    for (const b of bolts) b.t -= dt;
+    bolts = bolts.filter((b) => b.t > 0);
+    if (slash) {
+      slash.t -= dt;
+      if (slash.t <= 0) slash = null;
+    }
+    const tx = P.x - VW / 2,
+      ty = P.y - VH / 2;
+    cam.x += (tx - cam.x) * Math.min(1, dt * 7);
+    cam.y += (ty - cam.y) * Math.min(1, dt * 7);
+  }
+
+  /* ---------- draw ---------- */
+  const DIG = [
+    "111101101101111",
+    "010110010010111",
+    "111001111100111",
+    "111001111001111",
+    "101101111001001",
+    "111100111001111",
+    "111100111101111",
+    "111001001001001",
+    "111101111101111",
+    "111101111001111",
+  ];
+  function drawNum(s, x, y, c) {
+    x = Math.round(x - s.length * 2);
+    y = Math.round(y);
+    for (const pass of [0, 1])
+      for (let k = 0; k < s.length; k++) {
+        const p = s[k] === "+" ? "000010111010000" : DIG[+s[k]];
+        if (!p) continue;
+        for (let b = 0; b < 15; b++)
+          if (p[b] === "1") {
+            const bx = x + k * 4 + (b % 3),
+              by = y + ((b / 3) | 0);
+            if (pass === 0) {
+              ctx.fillStyle = "#000";
+              ctx.fillRect(bx - 1, by - 1, 3, 3);
+            } else {
+              ctx.fillStyle = c;
+              ctx.fillRect(bx, by, 1, 1);
+            }
+          }
+      }
+  }
+  function shadow(x, y, w) {
+    ctx.fillStyle = "rgba(0,0,0,.4)";
+    ctx.beginPath();
+    ctx.ellipse(x, y, w, w * 0.35, 0, 0, 6.3);
+    ctx.fill();
+  }
+  function blit(s, x, y, face, white, w = 16, h = 16) {
+    const img = white ? (face < 0 ? s.wf : s.w) : face < 0 ? s.f : s.n;
+    ctx.drawImage(img, Math.round(x - w / 2), Math.round(y - h + 4), w, h);
+  }
+  function drawTile(i, j, x, y, A) {
+    const t = map[j][i];
+    if (t === 1) {
+      if (j + 1 < MH && map[j + 1][i] !== 1) {
+        ctx.drawImage(A.tiles.wall[hash(i, j) % 6 === 0 ? 1 : 0], x, y);
+        return;
+      }
+      ctx.fillStyle = A.top;
+      ctx.fillRect(x, y, T, T);
+      ctx.fillStyle = A.edge;
+      if (j + 2 < MH && map[j + 1][i] === 1 && map[j + 2][i] !== 1) ctx.fillRect(x, y + 14, T, 2);
+      if (i > 0 && map[j][i - 1] !== 1) ctx.fillRect(x, y, 2, T);
+      if (i + 1 < MW && map[j][i + 1] !== 1) ctx.fillRect(x + 14, y, 2, T);
+      if (j > 0 && map[j - 1][i] !== 1) ctx.fillRect(x, y, T, 2);
+      return;
+    }
+    if (t === 0) {
+      const h = hash(i, j) % 10;
+      ctx.drawImage(A.tiles.floor[h < 6 ? 0 : h < 8 ? 1 : h < 9 ? 2 : 3], x, y);
+    } else if (t === 2) {
+      ctx.fillStyle = "#0f3044";
+      ctx.fillRect(x, y, T, T);
+      const o = (time * 5 + i * 5 + j * 3) | 0;
+      ctx.fillStyle = "#1d5577";
+      ctx.fillRect(x + ((o + j * 4) % 13), y + 4, 3, 1);
+      ctx.fillRect(x + ((o * 2 + i * 7) % 13), y + 11, 3, 1);
+      ctx.fillStyle = "#2f7fa0";
+      ctx.fillRect(x + ((o * 3 + i) % 15), y + 8, 1, 1);
+      if (j > 0 && map[j - 1][i] !== 2) {
+        ctx.fillStyle = "#3a8aa8";
+        ctx.fillRect(x, y, T, 1);
+      }
+    } else {
+      ctx.fillStyle = "#a8300c";
+      ctx.fillRect(x, y, T, T);
+      const h = hash(i, j);
+      for (let k = 0; k < 3; k++) {
+        const bx = (h >> (k * 4)) % 12,
+          by = (h >> (k * 4 + 2)) % 12,
+          p = Math.sin(time * 2 + k + i) > 0;
+        ctx.fillStyle = p ? "#ff7a1a" : "#e8551a";
+        ctx.fillRect(x + bx, y + by, 4, 3);
+        ctx.fillStyle = "#ffd36b";
+        ctx.fillRect(x + bx + 1, y + by + 1, p ? 2 : 1, 1);
+      }
+      if (j > 0 && map[j - 1][i] !== 3) {
+        ctx.fillStyle = "#4a1608";
+        ctx.fillRect(x, y, T, 2);
+      }
+    }
+    if (j > 0 && map[j - 1][i] === 1) {
+      ctx.fillStyle = "rgba(0,0,0,.45)";
+      ctx.fillRect(x, y, T, 5);
+    }
+  }
+  function drawLamp(t, ox, oy, A) {
+    const x = Math.round(t.x - ox),
+      y = Math.round(t.y - oy),
+      f = Math.sin(time * 13 + t.p) > 0 ? 1 : 0;
+    if (A.lamp === "shroom") {
+      ctx.fillStyle = "#d8f0e6";
+      ctx.fillRect(x - 3, y + 1, 1, 4);
+      ctx.fillRect(x + 2, y - 1, 1, 5);
+      ctx.fillStyle = "#4fd8b8";
+      ctx.fillRect(x - 5, y - 1, 5, 2);
+      ctx.fillRect(x, y - 3, 5, 2);
+      ctx.fillStyle = "#bfffe8";
+      ctx.fillRect(x - 4, y - 1, 1, 1);
+      ctx.fillRect(x + 1, y - 3, 1, 1);
+      return;
+    }
+    const big = A.lamp === "brazier";
+    ctx.fillStyle = "#3b2a1e";
+    ctx.fillRect(x - 1, y, 3, 5);
+    ctx.fillStyle = big ? "#2a1a14" : "#5a3f2a";
+    ctx.fillRect(x - (big ? 3 : 2), y, big ? 7 : 5, big ? 2 : 1);
+    ctx.fillStyle = big ? "#ff4a1a" : "#ff7a2a";
+    ctx.fillRect(x - 2, y - 4 - f - (big ? 2 : 0), 5, 4 + f + (big ? 2 : 0));
+    ctx.fillStyle = "#ffd36b";
+    ctx.fillRect(x - 1, y - 3 - f, 3, 3);
+    ctx.fillStyle = "#fff6d8";
+    ctx.fillRect(x, y - 2, 1, 1);
+  }
+  function draw() {
+    const A = AREAS[area];
+    const ox = Math.round(cam.x + (Math.random() - 0.5) * shake),
+      oy = Math.round(cam.y + (Math.random() - 0.5) * shake);
+    ctx.fillStyle = "#07050a";
+    ctx.fillRect(0, 0, VW, VH);
+    const i0 = Math.max(0, Math.floor(ox / T)),
+      i1 = Math.min(MW - 1, Math.floor((ox + VW) / T)),
+      j0 = Math.max(0, Math.floor(oy / T)),
+      j1 = Math.min(MH - 1, Math.floor((oy + VH) / T));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) drawTile(i, j, i * T - ox, j * T - oy, A);
+    if (stairs) {
+      const x = stairs.x - 8 - ox,
+        y = stairs.y - 8 - oy;
+      ctx.fillStyle = "#5a4c6a";
+      ctx.fillRect(x, y, 16, 16);
+      ctx.fillStyle = "#08060b";
+      ctx.fillRect(x + 2, y + 2, 12, 12);
+      for (let k = 0; k < 4; k++) {
+        ctx.fillStyle = k % 2 ? "#2a2235" : "#3a3046";
+        ctx.fillRect(x + 2 + k, y + 3 + k * 3, 12 - k * 2, 2);
+      }
+    }
+    if (portal) {
+      const x = portal.x - ox,
+        y = portal.y - oy,
+        p = Math.sin(time * 4);
+      ctx.fillStyle = "rgba(60,140,210,.35)";
+      ctx.beginPath();
+      ctx.ellipse(x, y + 2, 10, 4, 0, 0, 6.3);
+      ctx.fill();
+      ctx.strokeStyle = "#8fd3ff";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 2, 9 + p, 3.5 + p * 0.4, 0, 0, 6.3);
+      ctx.stroke();
+      ctx.fillStyle = "#d7f1ff";
+      ctx.fillRect(x - 1, y - 6 + Math.round(p * 2), 2, 2);
+    }
+    for (const w of warns) {
+      const x = w.x - ox,
+        y = w.y - oy,
+        p = 1 - w.t / w.max;
+      ctx.fillStyle = `rgba(255,50,30,${0.12 + p * 0.18})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, w.r, w.r * 0.6, 0, 0, 6.3);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,90,60,.8)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(x, y, w.r * p, w.r * 0.6 * p, 0, 0, 6.3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(x, y, w.r, w.r * 0.6, 0, 0, 6.3);
+      ctx.stroke();
+    }
+    for (const g of decor) {
+      ctx.globalAlpha = 0.75;
+      ctx.drawImage(TB, Math.round(g.x - 5 - ox), Math.round(g.y - 8 - oy), 10, 10);
+      ctx.globalAlpha = 1;
+    }
+    for (const t of torches) drawLamp(t, ox, oy, A);
+    for (const it of items) {
+      const x = Math.round(it.x - ox),
+        y = Math.round(it.y - oy);
+      if (it.w.rar >= 2) {
+        ctx.fillStyle = RCOL[it.w.rar];
+        ctx.globalAlpha = 0.25 + Math.sin(time * 5) * 0.1;
+        ctx.fillRect(x - 1, y - 40, 3, 40);
+        ctx.globalAlpha = 1;
+      }
+      shadow(x, y + 3, 5);
+      ctx.drawImage(ICON[it.w.type].n, x - 8, y - 14 + Math.round(Math.sin(time * 4 + it.x) * 1.5));
+    }
+    const list = [
+      ...tombs.map((o) => ({ o, k: "t" })),
+      ...chests.map((o) => ({ o, k: "h" })),
+      ...coins.map((o) => ({ o, k: "c" })),
+      ...foes.map((o) => ({ o, k: "e" })),
+      { o: P, k: "p" },
+    ].sort((a, b) => a.o.y - b.o.y);
+    for (const { o, k } of list) {
+      const x = o.x - ox,
+        y = o.y - oy;
+      if (k === "t") {
+        ctx.drawImage(o.own ? TBOWN : TB, Math.round(x - 8), Math.round(y - 12));
+        if (!o.taken) {
+          ctx.fillStyle = o.own ? "#ffb347" : "#8fd3ff";
+          ctx.fillRect(Math.round(x), Math.round(y - 16 + Math.sin(time * 3 + o.x) * 2), 2, 2);
+        }
+      } else if (k === "h") {
+        shadow(x, y + 4, 7);
+        ctx.drawImage(o.open ? CHO : CH, Math.round(x - 8), Math.round(y - 12));
+      } else if (k === "c") {
+        const b = Math.round(Math.abs(Math.sin(o.t * 5)) * 1.5);
+        ctx.fillStyle = "#8a5f1d";
+        ctx.fillRect(Math.round(x - 2), Math.round(y - 3 - b), 4, 4);
+        ctx.fillStyle = "#ffd36b";
+        ctx.fillRect(Math.round(x - 2), Math.round(y - 3 - b), 3, 3);
+        ctx.fillStyle = "#fff6d8";
+        ctx.fillRect(Math.round(x - 1), Math.round(y - 2 - b), 1, 1);
+      } else if (k === "e") {
+        const b = o.b,
+          wh =
+            o.flash > 0 ||
+            (o.state === 1 && Math.floor(time * 16) % 2 === 0) ||
+            (b.boss && o.mv !== "walk" && o.ph === 0 && o.wt < 0.3 && Math.floor(time * 16) % 2 === 0);
+        if (b.boss) {
+          if (o.mv === "charge" && o.ph === 0) {
+            ctx.strokeStyle = `rgba(255,60,40,${0.3 + Math.sin(time * 30) * 0.2})`;
+            ctx.lineWidth = o.r;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + o.lx * 150, y + o.ly * 150);
+            ctx.stroke();
+          }
+          shadow(x, y + 4, b.size * (o.z > 4 ? 0.22 : 0.32));
+          blit(b.s, x, y - (o.z || 0), o.face, wh, b.size, b.size);
+          continue;
+        }
+        if (b.ai === "slam" && o.state === 1) {
+          const pr = 1 - o.wt / 0.75;
+          ctx.strokeStyle = `rgba(255,80,40,${0.4 + pr * 0.5})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.ellipse(x, y + 2, 34 * pr, 34 * pr * 0.5, 0, 0, 6.3);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(x, y + 2, 34, 17, 0, 0, 6.3);
+          ctx.strokeStyle = "rgba(255,80,40,.3)";
+          ctx.stroke();
+        }
+        if (b.ai === "hop") {
+          const sq = o.hop ? Math.sin(((o.t % 1) / 0.38) * Math.PI) : 0,
+            sc = b.small ? 0.65 : 1;
+          shadow(x, y + 4, 6 * sc);
+          blit(b.s, x, y - sq * 6 * sc, o.face, wh, 16 * sc * (1 - sq * 0.15), 16 * sc * (1 + sq * 0.2));
+        } else if (b.ai === "fly") {
+          shadow(x, y + 4, 4);
+          blit(b.s[Math.floor(o.t * 10) % 2], x, y - 7 + Math.sin(o.t * 6) * 2, o.face, wh);
+        } else if (o.type === "wisp") {
+          shadow(x, y + 4, 4);
+          blit(b.s, x, y - 6 + Math.sin(o.t * 4) * 2, Math.floor(o.t * 7) % 2 ? 1 : -1, wh);
+        } else if (b.big) {
+          shadow(x, y + 4, 10);
+          blit(b.s, x, y, o.face, wh, 24, 24);
+        } else {
+          shadow(x, y + 4, 6);
+          blit(b.s, x, y, o.face, wh);
+        }
+      } else {
+        if (mode === "dead") ctx.globalAlpha = 0.4;
+        shadow(x, y + 4, 6);
+        if (!(P.inv > 0 && Math.floor(time * 14) % 2 === 0)) {
+          blit(PL[P.walk > 0 && Math.floor(P.walk * 8) % 2 ? 1 : 0], x, y, P.face, false);
+          const ic = ICON[P.w.type];
+          ctx.drawImage(P.face < 0 ? ic.f : ic.n, Math.round(x - 5 + P.face * 6), Math.round(y - 12), 10, 10);
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+    if (slash) {
+      const a = slash.a,
+        x = P.x - ox,
+        y = P.y - 4 - oy,
+        k = 1 - slash.t / 0.16;
+      if (slash.type === "spear") {
+        const L = 10 + Math.sin(k * Math.PI) * 30,
+          c = Math.cos(a),
+          s = Math.sin(a);
+        ctx.strokeStyle = "#8a5530";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + c * L, y + s * L);
+        ctx.stroke();
+        ctx.fillStyle = "#f4f8ff";
+        ctx.fillRect(Math.round(x + c * L) - 1, Math.round(y + s * L) - 1, 3, 3);
+        ctx.strokeStyle = `rgba(255,244,214,${0.6 - k * 0.5})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x + c * 8, y + s * 8);
+        ctx.lineTo(x + c * (L + 6), y + s * (L + 6));
+        ctx.stroke();
+      } else if (slash.type === "sword") {
+        ctx.strokeStyle = `rgba(255,244,214,${1 - k * 0.6})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, 13 + k * 4, a - 1.1 + k * 0.4, a + 1.1 + k * 0.4);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(255,200,120,.6)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(x, y, 9 + k * 4, a - 0.8, a + 0.8);
+        ctx.stroke();
+      }
+    }
+    for (const s of shots) {
+      const l = Math.hypot(s.vx, s.vy),
+        x = s.x - ox,
+        y = s.y - oy;
+      ctx.strokeStyle = "#e8e2cf";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - (s.vx / l) * 7, y - (s.vy / l) * 7);
+      ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+    }
+    for (const s of eshots) {
+      const x = Math.round(s.x - ox),
+        y = Math.round(s.y - oy);
+      ctx.fillStyle = s.c;
+      ctx.fillRect(x - 2, y - 2, 4, 4);
+      ctx.fillStyle = s.fire ? "#fff3b0" : "#f4ffd0";
+      ctx.fillRect(x - 1, y - 1, 2, 2);
+    }
+    for (const b of bolts) {
+      ctx.strokeStyle = "#bfe8ff";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(b.x1 - ox, b.y1 - oy);
+      for (let k = 1; k < 4; k++) {
+        const f = k / 4;
+        ctx.lineTo(b.x1 + (b.x2 - b.x1) * f - ox + R(7) - 3, b.y1 + (b.y2 - b.y1) * f - oy + R(7) - 3);
+      }
+      ctx.lineTo(b.x2 - ox, b.y2 - oy);
+      ctx.stroke();
+    }
+    for (const p of parts) {
+      ctx.globalAlpha = Math.min(1, p.l * 2);
+      ctx.fillStyle = p.c;
+      ctx.fillRect(Math.round(p.x - ox), Math.round(p.y - oy), 1, 1);
+    }
+    ctx.globalAlpha = 1;
+    light(ox, oy, A, i0, i1, j0, j1);
+    for (const n of nums) drawNum(n.s, n.x - ox, n.y - oy, n.c);
+    if (hurtT > 0) {
+      ctx.fillStyle = `rgba(255,40,40,${hurtT * 0.5})`;
+      ctx.fillRect(0, 0, VW, VH);
+    }
+  }
+  const lightR = () =>
+    Math.max(56, 100 - floor * 1.5) * (fmod && fmod.k === "dark" ? 0.65 : 1) * (1 + (ST.light || 0) / 100);
+  function light(ox, oy, A, i0, i1, j0, j1) {
+    dg.globalCompositeOperation = "source-over";
+    dg.fillStyle = A.dark;
+    dg.fillRect(0, 0, VW, VH);
+    dg.globalCompositeOperation = "destination-out";
+    const L = (x, y, r, a) => {
+      x -= ox;
+      y -= oy;
+      if (x < -r || y < -r || x > VW + r || y > VH + r) return;
+      const g = dg.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(0,0,0,${a})`);
+      g.addColorStop(0.5, `rgba(0,0,0,${a * 0.75})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      dg.fillStyle = g;
+      dg.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    const lr = lightR() + Math.sin(time * 9) * 1.5;
+    L(P.x, P.y - 4, lr, 1);
+    for (const t of torches) L(t.x, t.y + 6, 62 + Math.sin(time * 11 + t.p) * 3, 0.95);
+    if (portal) L(portal.x, portal.y, 46, 0.9);
+    for (const t of tombs) if (!t.taken) L(t.x, t.y - 4, 24, 0.55);
+    for (const c of coins) L(c.x, c.y, 9, 0.4);
+    for (const it of items) L(it.x, it.y - 6, it.w.rar >= 2 ? 30 : 16, 0.7);
+    for (const s of eshots) L(s.x, s.y, 14, 0.7);
+    if (A.haz === 3)
+      for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++) if (map[j][i] === 3 && (i + j) % 2 === 0) L(i * T + 8, j * T + 8, 26, 0.6);
+    ctx.drawImage(dark, 0, 0);
+    ctx.globalCompositeOperation = "lighter";
+    const G = (x, y, r, c) => {
+      x -= ox;
+      y -= oy;
+      if (x < -r || y < -r || x > VW + r || y > VH + r) return;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, c);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    for (const t of torches) G(t.x, t.y, 44, A.glow);
+    G(P.x, P.y - 4, 70, "rgba(255,190,110,.07)");
+    if (portal) G(portal.x, portal.y, 40, "rgba(100,180,255,.25)");
+    for (const t of tombs) if (!t.taken) G(t.x, t.y - 6, 22, t.own ? "rgba(255,150,60,.25)" : "rgba(110,190,255,.22)");
+    for (const it of items) if (it.w.rar >= 1) G(it.x, it.y - 6, 24, RCOL[it.w.rar] + "55");
+    if (A.haz === 3)
+      for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++)
+          if (map[j][i] === 3 && (i + j) % 2 === 0) G(i * T + 8, j * T + 8, 22, "rgba(255,90,20,.16)");
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  /* ---------- HUD & loop ---------- */
+  let hudKey = "";
+  function hud() {
+    {
+      const bb = $("#bossbar"),
+        on = bossOn && boss && !boss.dead && mode === "play";
+      bb.style.display = on ? "block" : "none";
+      if (on) {
+        bb.querySelector(".bn").textContent = boss.b.name;
+        bb.querySelector(".bm div").style.width = Math.max(0, (boss.hp / boss.max) * 100) + "%";
+      }
+    }
+    const playing = mode !== "base";
+    const w = playing ? P.w : save.equip;
+    const k = [
+      P.hp,
+      ST.max,
+      floor,
+      P.gold,
+      P.pot,
+      save.bank,
+      mode,
+      w.id,
+      save.hpLv,
+      save.potions,
+      save.debug,
+      save.god,
+      showMap,
+    ].join();
+    if (k === hudKey) return;
+    hudKey = k;
+    const mx = playing ? ST.max : calcStats(save.equip).max;
+    $("#hearts").innerHTML = playing
+      ? "♥".repeat(Math.max(0, P.hp)) + "<i>" + "♥".repeat(Math.max(0, mx - P.hp)) + "</i>"
+      : "♥".repeat(mx);
+    $("#hFloor").textContent = playing ? floor : "-";
+    $("#hGold").textContent = playing ? P.gold : 0;
+    $("#hPot").textContent = playing ? P.pot : save.potions;
+    $("#hBank").textContent = save.bank;
+    const dt = $("#dbgTag");
+    dt.style.display = save.debug ? "inline" : "none";
+    dt.textContent = save.god ? "確認用モード（無敵）" : "確認用モード";
+    $("#dbgKeys").style.display = save.debug ? "inline" : "none";
+    $("#maphint").style.display = showMap && mode === "play" ? "block" : "none";
+    $("#mapTitle").textContent = save.debug ? "全体マップ（確認用・M で閉じる）" : "地図・歩いた所だけ（M で閉じる）";
+    $("#mapFoe").style.display = save.debug ? "inline" : "none";
+    const hw = $("#hW");
+    hw.textContent = `${w.name}（攻${w.atk}）`;
+    hw.style.color = RCOL[w.rar];
+  }
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    S = r.width < 720 ? 2 : r.width < 1100 ? 3 : 4;
+    VW = Math.ceil(r.width / S);
+    VH = Math.ceil(r.height / S);
+    cv.width = dark.width = VW;
+    cv.height = dark.height = VH;
+    cv.style.width = VW * S + "px";
+    cv.style.height = VH * S + "px";
+    ctx.imageSmoothingEnabled = false;
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(stage);
+  let last = performance.now();
+  function drawMap() {
+    const s = Math.max(2, Math.floor(Math.min((VW - 16) / MW, (VH - 16) / MH))),
+      W = MW * s,
+      H = MH * s,
+      x0 = Math.round((VW - W) / 2),
+      y0 = Math.round((VH - H) / 2);
+    ctx.fillStyle = "rgba(5,3,10,.88)";
+    ctx.fillRect(x0 - 4, y0 - 4, W + 8, H + 8);
+    const full = save.debug,
+      sn = (o) => full || (seen[Math.floor(o.y / T)] || [])[Math.floor(o.x / T)];
+    const C = { 0: "#4a4258", 2: "#1d5577", 3: "#c2410c" };
+    for (let j = 0; j < MH; j++)
+      for (let i = 0; i < MW; i++) {
+        const c = C[map[j][i]];
+        if (c && (full || seen[j][i])) {
+          ctx.fillStyle = c;
+          ctx.fillRect(x0 + i * s, y0 + j * s, s, s);
+        }
+      }
+    const dot = (o, c, z = 1) => {
+      ctx.fillStyle = c;
+      const q = Math.max(2, s * z);
+      ctx.fillRect(Math.round(x0 + (o.x / T) * s - q / 2), Math.round(y0 + (o.y / T) * s - q / 2), q, q);
+    };
+    for (const t of tombs) if (sn(t)) dot(t, "#9ac8e8");
+    for (const c of chests) if (!c.open && sn(c)) dot(c, "#ffd36b", 1.5);
+    for (const it of items) if (sn(it)) dot(it, RCOL[it.w.rar]);
+    if (full) for (const e of foes) dot(e, "#ff5f5f");
+    if (stairs && sn(stairs)) dot(stairs, "#ffffff", 2);
+    if (sn(portal)) dot(portal, "#8fd3ff", 2);
+    if (Math.floor(time * 4) % 2 === 0) dot(P, "#7be07b", 2);
+  }
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    update(dt);
+    draw();
+    if (showMap && mode === "play") drawMap();
+    hud();
+    if (!stopped) raf = requestAnimationFrame(loop);
+  }
+  function persist() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(save));
+    } catch (e) {}
+  }
+  function start(data) {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) || "null");
+      if (s) save = Object.assign(save, s);
+    } catch (e) {}
+    if (data && data.save) save = Object.assign(save, data.save);
+    if (!save.equip || !save.equip.type) save.equip = STARTER;
+    if (!Array.isArray(save.store)) save.store = [];
+    if (!Array.isArray(save.gates)) save.gates = [];
+    ST = calcStats(save.equip);
+    P.w = save.equip;
+    resize();
+    genFloor(1);
+    foes.push(mkFoe("slime", P.x + 44, P.y - 10, 1));
+    showBase();
+    raf = requestAnimationFrame(loop);
+  }
+  start({});
+
+  return () => {
+    stopped = true;
+    cancelAnimationFrame(raf);
+    ro.disconnect();
+    for (const off of offs) off();
+    try {
+      ac && ac.close();
+    } catch (e) {}
+  };
+}

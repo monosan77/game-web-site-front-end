@@ -23,6 +23,7 @@ npx playwright test e2e/play.spec.ts   # ファイルを指定して実行
 | `e2e/home.spec.ts` | ホームの表示、カード・「もっと見る」からの移動 |
 | `e2e/contents.spec.ts` | 一覧のキーワード検索、切り替えたときに取得中はすぐスケルトンが出ること（一覧の取得を止めて確かめる） |
 | `e2e/play.spec.ts` | 詳細画面 → プレイ画面、ツールを開く、404 |
+| `e2e/abyss.spec.ts` | 深淵の墓標（開発中）の入口のページから「潜る」で全画面のゲーム画面が開くこと、スマホの幅では「潜る」の代わりに「PC で遊べます」の案内を出すこと |
 | `e2e/account.spec.ts` | ログアウトと退会で、ホームに移ってログインしていない状態になること。退会したアカウントではログインできないこと |
 | `e2e/logged-in.spec.ts` | ゲームオーバーでスコアが登録されて順位が出てマイランキングに載ること（スネークを上に進めて壁にぶつける）、お気に入りの追加と解除、プロフィールの編集 |
 | `e2e/rate-limit.spec.ts` | 利用者が送った `X-Client-IP` が back-end に届かないこと、CloudFront の `CloudFront-Viewer-Address` の IP アドレスでログインの回数が数えられること（`src/proxy.ts`） |
