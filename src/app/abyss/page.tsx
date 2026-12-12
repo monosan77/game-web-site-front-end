@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Breadcrumb } from "@/components/common/Breadcrumb";
 import { ROUTES } from "@/constants/routes";
 import { pageMetadata } from "@/lib/seo";
-import { dotGothic } from "@/app/abyss/_constants/font";
+import { dotGothic } from "@/components/abyss/font";
 import { ABYSS_DESCRIPTION, ABYSS_TITLE } from "@/app/abyss/_constants/entry";
 import { EntryCta } from "@/app/abyss/_components/EntryCta";
 import { EntryGuide } from "@/app/abyss/_components/EntryGuide";

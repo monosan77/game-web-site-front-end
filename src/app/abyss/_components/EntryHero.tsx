@@ -1,5 +1,5 @@
 import { ABYSS_DESCRIPTION, ABYSS_TITLE } from "@/app/abyss/_constants/entry";
-import { AbyssScene } from "@/app/abyss/_components/AbyssScene";
+import { AbyssScene } from "@/components/abyss/AbyssArt";
 import { PlayAction } from "@/app/abyss/_components/PlayAction";
 
 // 入口のページの一番上（名前・説明・「潜る」・今週の深淵の期間・絵）

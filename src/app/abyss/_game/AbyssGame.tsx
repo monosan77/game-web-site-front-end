@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { dotGothic } from "@/app/abyss/_constants/font";
+import { dotGothic } from "@/components/abyss/font";
 import { startAbyss } from "./engine";
 import "./abyss.css";
 

@@ -45,3 +45,45 @@ test("フッターのリンクがすべて開け、「ログイン / 新規登�
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("link", { name: "利用規約" })).toHaveAttribute("href", "/terms");
 });
+
+test.describe("ヒーローのスライダー", () => {
+  // 一時停止ボタンが見える PC の幅（lg 以上）
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("深淵の墓標の1枚から入口のページへ移れ、点と一時停止で切り替えを操作できる", async ({ page }) => {
+    await page.goto("/");
+    const hero = page.getByRole("region", { name: "注目のゲーム" });
+
+    // 絵は読み込むたびに A・E・G から1つ選ぶ
+    await expect(hero).toHaveAttribute("data-art", /^[AEG]$/);
+    await expect(hero.getByRole("heading", { level: 2, name: "深淵の墓標" })).toBeVisible();
+    await expect(hero.getByRole("link", { name: "潜る" })).toHaveAttribute("href", "/abyss/play");
+
+    // 止めておかないと、確かめている途中で自動で切り替わる
+    await hero.getByRole("button", { name: "自動の切り替えを一時停止" }).click();
+    await expect(hero.getByRole("button", { name: "自動の切り替えを再開" })).toBeVisible();
+
+    // 点でサイトの紹介へ移ると、深淵の墓標のリンクは押せなくなる（見えている次のスライドの中にある）
+    await hero.getByRole("button", { name: "ピコプラ", exact: true }).click();
+    await expect(hero.getByRole("button", { name: "ピコプラ", exact: true })).toHaveAttribute("aria-current", "true");
+    await expect(hero.getByRole("link", { name: "潜る" })).toHaveCount(0);
+
+    // 右に見えている次のスライドを押すと、深淵の墓標へ戻る
+    await hero.getByRole("button", { name: "次へ: 深淵の墓標" }).click();
+    await hero.getByRole("link", { name: "遊び方を見る" }).click();
+    await expect(page).toHaveURL(/\/abyss$/);
+  });
+});
+
+test.describe("ヒーローのスライダー（スマホの幅）", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("深淵の墓標の1枚と点を出さず、今までのヒーローだけを出す", async ({ page }) => {
+    await page.goto("/");
+
+    await expect(page.getByRole("heading", { level: 1, name: /遊んで、学んで、/ })).toBeVisible();
+    await expect(page.getByPlaceholder("ゲームやツールを検索...")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "深淵の墓標" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "自動の切り替えを一時停止" })).toHaveCount(0);
+  });
+});
