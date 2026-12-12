@@ -65,6 +65,10 @@ export function startAbyss(root, opts = {}) {
     store: [],
     debug: false,
     god: true,
+    // 確認用モードで選んでいるチート（cheat() で読む）。null なら ON にしたときに初めの組み合わせにする
+    cheats: null,
+    // 倒したエリアのボスの数（強化の上限が上がる）
+    cleared: 0,
     gates: [],
     wOff: 0,
   };
@@ -816,6 +820,7 @@ export function startAbyss(root, opts = {}) {
   const areaOf = (n) => Math.min(AREAS.length - 1, Math.floor((n - 1) / 10));
 
   /* ---------- weapons ---------- */
+  const ATK_UP = 6;
   const RAR = ["ふつう", "良品", "希少", "秘宝", "伝説"],
     RCOL = ["#d9d4c7", "#6fdc6a", "#5aa9ff", "#c77dff", "#ffa62b"];
   const TYPES = {
@@ -834,6 +839,9 @@ export function startAbyss(root, opts = {}) {
     light: { t: "明かりの範囲", r: [10, 25], u: "%" },
     knock: { t: "ふっ飛ばし", r: [20, 50], u: "%" },
     slay: { t: "特効", r: [30, 60], u: "%" },
+    // 守り: 重い攻撃（ダメージ2以上）を1減らす。いくつ付いても1まで
+    guard: { t: "守り", r: [1, 1], u: "", int: 1 },
+    ifr: { t: "当たったあとの無敵", r: [20, 40], u: "%" },
   };
   const SKILLS = {
     fire: { t: "残り火", d: "当てた敵を燃やす（2秒間）" },
@@ -868,7 +876,7 @@ export function startAbyss(root, opts = {}) {
     const aff = keys.map((k) => {
       const a = AFX[k],
         m = 1 + rar * 0.15;
-      let v = a.int ? (rar >= 3 ? 2 : 1) : Math.round(rf(a.r[0], a.r[1]) * m);
+      let v = k === "guard" ? 1 : a.int ? (rar >= 3 ? 2 : 1) : Math.round(rf(a.r[0], a.r[1]) * m);
       const o = { k, v };
       if (k === "slay") o.a = R(AREAS.length);
       return o;
@@ -893,14 +901,18 @@ export function startAbyss(root, opts = {}) {
     };
   }
   const affText = (f) =>
-    f.k === "slay" ? `${AREAS[f.a].short}の魔物に +${f.v}%` : `${AFX[f.k].t} +${f.v}${AFX[f.k].u}`;
+    f.k === "slay"
+      ? `${AREAS[f.a].short}の魔物に +${f.v}%`
+      : f.k === "guard"
+        ? "守り（重い攻撃のダメージ −1）"
+        : `${AFX[f.k].t} +${f.v}${AFX[f.k].u}`;
   function wcard(w, cmp) {
     const d = cmp && cmp !== w ? w.atk - cmp.atk : 0;
     return `<div class="wcard"><div class="nm" style="color:${RCOL[w.rar]}">${w.name}</div><div class="meta">${RAR[w.rar]}・${TYPES[w.type].n}・売値 金${w.value}</div><ul><li>攻撃力 ${w.atk}${d ? ` <span class="${d > 0 ? "up" : "dn"}">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</span>` : ""}</li>${w.aff.map((f) => `<li>${affText(f)}</li>`).join("")}${w.skill ? `<li class="sk">スキル「${SKILLS[w.skill].t}」 ${SKILLS[w.skill].d}</li>` : ""}${!w.aff.length && !w.skill ? '<li style="color:var(--dim)">付加効果なし</li>' : ""}</ul></div>`;
   }
   let ST = {};
   function calcStats(w) {
-    const a = { atkP: 0, spd: 0, crit: 0, hp: 0, move: 0, gold: 0, leech: 0, light: 0, knock: 0 },
+    const a = { atkP: 0, spd: 0, crit: 0, hp: 0, move: 0, gold: 0, leech: 0, light: 0, knock: 0, guard: 0, ifr: 0 },
       slay = AREAS.map(() => 0);
     for (const f of w.aff) {
       if (f.k === "slay") slay[f.a] += f.v;
@@ -909,7 +921,8 @@ export function startAbyss(root, opts = {}) {
     return {
       ...a,
       slay,
-      atk: (w.atk + save.atkLv) * (1 + a.atkP / 100),
+      // 攻撃の強化は1段で +6%（武器の攻撃力にかける。深い階でも効き目が変わらないように）
+      atk: w.atk * (1 + (a.atkP + save.atkLv * ATK_UP) / 100),
       cd: TYPES[w.type].cd / (1 + a.spd / 100),
       max: 6 + save.hpLv + a.hp,
       mv: 74 * (1 + a.move / 100),
@@ -1013,7 +1026,7 @@ export function startAbyss(root, opts = {}) {
       wind: 0.3,
       lt: 0.24,
     },
-    golem: { hp: 16, spd: 18, dmg: 3, r: 7, g: 16, ai: "slam", s: GM, c: "#8a6a5c", a: 2, big: 1 },
+    golem: { hp: 16, spd: 18, dmg: 2, r: 7, g: 16, ai: "slam", s: GM, c: "#8a6a5c", a: 2, big: 1 },
     // 氷の亡霊: 漂いながら、当たると体が冷える（しばらく遅くなる）氷の弾を撃つ
     wraith: {
       hp: 6,
@@ -1066,7 +1079,7 @@ export function startAbyss(root, opts = {}) {
     eye: {
       hp: 7,
       spd: 34,
-      dmg: 2,
+      dmg: 1,
       r: 5,
       g: 11,
       ai: "shoot",
@@ -1078,7 +1091,7 @@ export function startAbyss(root, opts = {}) {
       shot: "gaze",
     },
     // 深淵の手: 床に潜んで目だけが見え、近づくと予告の円のあと周りをつかむ
-    hand: { hp: 12, spd: 0, dmg: 3, r: 6, g: 12, ai: "slam", s: HAND, c: "#6a3aa8", a: 4, lurk: 1 },
+    hand: { hp: 12, spd: 0, dmg: 2, r: 6, g: 12, ai: "slam", s: HAND, c: "#6a3aa8", a: 4, lurk: 1 },
   };
 
   /* ---------- world ---------- */
@@ -1188,7 +1201,7 @@ export function startAbyss(root, opts = {}) {
       hp: 120,
       size: 32,
       r: 11,
-      dmg: 2,
+      dmg: 3,
       spd: 30,
       c: "#e8e2cf",
       shot: "#e8e2cf",
@@ -1242,7 +1255,7 @@ export function startAbyss(root, opts = {}) {
       hp: 760,
       size: 44,
       r: 13,
-      dmg: 4,
+      dmg: 3,
       spd: 22,
       c: "#8a3ad8",
       shot: "#d070ff",
@@ -1298,7 +1311,7 @@ export function startAbyss(root, opts = {}) {
       hp: 170,
       size: 32,
       r: 10,
-      dmg: 3,
+      dmg: 2,
       spd: 40,
       c: "#f08a3a",
       shot: "#ff8a2a",
@@ -1313,7 +1326,7 @@ export function startAbyss(root, opts = {}) {
       hp: 240,
       size: 30,
       r: 10,
-      dmg: 3,
+      dmg: 2,
       spd: 36,
       c: "#e6f4ff",
       shot: "#bfe8ff",
@@ -1328,7 +1341,7 @@ export function startAbyss(root, opts = {}) {
       hp: 330,
       size: 30,
       r: 10,
-      dmg: 3,
+      dmg: 2,
       spd: 40,
       c: "#6a3aa8",
       shot: "#d070ff",
@@ -1506,9 +1519,11 @@ export function startAbyss(root, opts = {}) {
       b,
       x,
       y,
-      hp: Math.round(b.hp * (1 + (n - 1) * 0.2)),
-      spd: b.spd * (1 + n * 0.03),
-      dmg: b.dmg + Math.floor((n - 1) / 4),
+      // 体力は武器の強さ（+12%/階）より少し速く上がる。ダメージは階で上げない（攻撃の種類で決まる）
+      hp: Math.round(b.hp * (1 + (n - 1) * 0.15)),
+      max: Math.round(b.hp * (1 + (n - 1) * 0.15)),
+      spd: b.spd * (1 + n * 0.012),
+      dmg: b.dmg,
       r: b.r,
       fly: b.fly,
       gold: b.g * n,
@@ -1757,7 +1772,7 @@ export function startAbyss(root, opts = {}) {
           vx: vx * sp,
           vy: vy * sp,
           l: 3,
-          dmg: Math.max(1, e.dmg - 1),
+          dmg: 1,
           c: b.shot,
           fire: b.fire,
           ice: b.ice,
@@ -1817,6 +1832,10 @@ export function startAbyss(root, opts = {}) {
   }
   function bossDown(e) {
     bossOn = false;
+    if (!e.b.mid) {
+      save.cleared = Math.max(save.cleared || 0, Math.floor(floor / 10));
+      persist();
+    }
     hitstop = 0.35;
     shake = 12;
     for (let i = 0; i < 4; i++) burst(e.x + R(30) - 15, e.y - 10 + R(20), i % 2 ? "#ffd36b" : e.b.c, 24, 150);
@@ -2118,7 +2137,7 @@ export function startAbyss(root, opts = {}) {
     const crit = Math.random() * 100 < 5 + ST.crit;
     if (crit) d *= 2;
     d = Math.max(1, Math.round(d));
-    if (save.debug) d = e.b.boss ? d * 8 : Math.max(d, Math.ceil(e.hp));
+    if (cheat("oneshot")) d = e.b.boss ? d * 8 : Math.max(d, Math.ceil(e.hp));
     e.hp -= d;
     e.flash = 0.12;
     const kb = e.b.boss ? 0 : 200 * (1 + ST.knock / 100) * (e.b.big ? 0.3 : 1);
@@ -2188,15 +2207,32 @@ export function startAbyss(root, opts = {}) {
     items.push({ x, y, w, vx: Math.cos(a) * 35, vy: Math.sin(a) * 35, t: 0 });
     if (w.rar >= 2) sfx(700 + w.rar * 200, 0.3, "triangle", 0.04, 600);
   }
-  const god = () => save.debug && save.god;
+  // 確認用モードのチート。確認用モードが ON のときだけ効く
+  const CHEATS = [
+    ["god", "無敵", "当たっても減らない。受けるはずだったダメージを灰色で出す", "無敵"],
+    ["oneshot", "一撃で倒す", "ふつうの敵は1撃。ボスはダメージ8倍", "一撃"],
+    ["speed", "移動が2倍", "", "2倍速"],
+    ["fullmap", "地図をすべて見る", "M の地図に、歩いていない所と敵も出す", "地図"],
+    ["keys", "確認用のキー", "N ですぐ下の階へ・G で無敵の切り替え", "キー"],
+    ["info", "敵の情報を出す", "敵の上に体力・攻撃力・次の攻撃までの秒数を出す", "情報"],
+    ["slow", "ゆっくり（0.5倍）", "敵の攻撃の速さを見るため。全体の時間がゆっくりになる", "ゆっくり"],
+  ];
+  const DEFAULT_CHEATS = { god: true, oneshot: true, speed: true, fullmap: true, keys: true, info: false, slow: false };
+  const cheat = (k) => !!(save.debug && save.cheats && save.cheats[k]);
+  const god = () => cheat("god");
   function hurt(dmg, ux, uy) {
+    if (ST.guard && dmg >= 2) dmg -= 1;
     if (god()) {
+      // 無敵でも、受けるはずだったダメージを灰色で出す（敵の攻撃力を確かめるため）
       P.inv = 0.3;
-      nums.push({ x: P.x, y: P.y - 16, t: 0.4, s: "0", c: "#9a9aa8" });
+      nums.push({ x: P.x, y: P.y - 16, t: 0.6, s: String(dmg), c: "#9a9aa8" });
       return;
     }
+    // 満タンからの一撃では倒れない（最後の1つは残る）
+    const full = P.hp >= ST.max;
     P.hp -= dmg;
-    P.inv = 1;
+    if (full && P.hp <= 0) P.hp = 1;
+    P.inv = 1 * (1 + ST.ifr / 100);
     P.kx = ux * 190;
     P.ky = uy * 190;
     shake = 7;
@@ -2276,6 +2312,19 @@ export function startAbyss(root, opts = {}) {
     save.deepest = Math.max(save.deepest, floor);
     persist();
   }
+  // 確認用: そのエリアを遊ぶときの標準の強さにそろえる。強化はそのエリアに入るときの上限、
+  // 武器はエリアの真ん中の階で拾う良品の剣、回復薬は3つ
+  function standardGear(f) {
+    const ar = areaOf(f),
+      cap = 2 + 2 * ar;
+    save.hpLv = cap;
+    save.atkLv = cap;
+    save.potions = 3;
+    if (save.store.length < STORE_MAX) save.store.push(save.equip);
+    save.equip = makeWeapon(ar * 10 + 5, 1, "sword");
+    save.equip.aff = [];
+    save.equip.name = `標準の剣（地下${ar * 10 + 1}〜${ar * 10 + 10}階用）`;
+  }
   function stockWeapons() {
     const out = [];
     for (const ty of Object.keys(TYPES)) for (let r = 0; r < 4; r++) out.push(makeWeapon(10, r, ty));
@@ -2346,6 +2395,9 @@ export function startAbyss(root, opts = {}) {
   /* ---------- screens ---------- */
   const ov = $("#ov"),
     panel = $("#panel");
+  // 強化の上限: 初めは2段、エリアのボスを1体倒すごとに +2段（5エリアで12段）
+  const cleared = () => Math.max(save.cleared || 0, ...save.gates.map((g) => Math.floor((g - 1) / 10)));
+  const upCap = () => 2 + 2 * cleared();
   const costHp = () => 30 + save.hpLv * 40,
     costAtk = () => 40 + save.atkLv * 60,
     COST_POT = 25,
@@ -2395,8 +2447,9 @@ export function startAbyss(root, opts = {}) {
     <h2>地上の拠点</h2>
     <p>深く潜るほど金も武器も良くなる。倒れたら、その回に拾った物は墓標に残る。</p>
     <div class="row"><span>持ち帰った金</span><span class="big" style="color:var(--ghost)">${save.bank}</span></div>
-    <div class="row"><span>体力 ${6 + save.hpLv}（+1）</span><button data-a="hp" ${save.bank < costHp() ? "disabled" : ""}>金 ${costHp()}</button></div>
-    <div class="row"><span>攻撃 +${save.atkLv}（+1）</span><button data-a="atk" ${save.bank < costAtk() ? "disabled" : ""}>金 ${costAtk()}</button></div>
+    <div class="row"><span>体力 ハート${6 + save.hpLv}（+1）<small class="cap">強化 ${save.hpLv}／${upCap()}</small></span>${save.hpLv < upCap() ? `<button data-a="hp" ${save.bank < costHp() ? "disabled" : ""}>金 ${costHp()}</button>` : '<span class="capped">上限</span>'}</div>
+    <div class="row"><span>攻撃 +${save.atkLv * ATK_UP}%（+${ATK_UP}%）<small class="cap">強化 ${save.atkLv}／${upCap()}</small></span>${save.atkLv < upCap() ? `<button data-a="atk" ${save.bank < costAtk() ? "disabled" : ""}>金 ${costAtk()}</button>` : '<span class="capped">上限</span>'}</div>
+    ${save.hpLv >= upCap() || save.atkLv >= upCap() ? `<p class="capnote">強化の上限は、エリアのボスを倒すと2段ずつ上がる${cleared() >= AREAS.length ? "（今は最大）" : ""}</p>` : ""}
     <div class="row"><span>回復薬を持っていく（今 ${save.potions}／3）</span><button data-a="pot" ${save.bank < COST_POT || save.potions >= 3 ? "disabled" : ""}>金 ${COST_POT}</button></div>
     <div class="row"><span>最も深く潜った階</span><span>地下 ${save.deepest} 階・${save.runs} 回</span></div>
     <div class="row"><span>今週の深淵</span><span>${weekLabel(weekNow())}・作り直しまで あと${remain()}</span></div>
@@ -2405,18 +2458,21 @@ export function startAbyss(root, opts = {}) {
     ${save.gates.length ? `<div class="btns">${save.gates.map((f) => `<button data-a="dive" data-f="${f}">近道：地下${f}階（${AREAS[areaOf(f)].name}）から</button>`).join("")}</div>` : ""}
     ${
       save.debug
-        ? `<div class="dbg"><div><b>確認用モード：ON</b>（スタート画面の設定で切り替える）</div><div>敵を1撃で倒せる（ボスはダメージ8倍）・移動が2倍・地図（M）が全体を表示・N ですぐ下の階へ・G で無敵の切り替え</div><div class="btns"><span style="align-self:center">マップの週：</span>${[
-            [-1, "先週"],
-            [0, "今週"],
-            [1, "来週"],
-          ]
-            .map(
-              ([v, l]) =>
-                `<button data-a="woff" data-v="${v}" style="${(save.wOff || 0) === v ? "border-color:var(--fire)" : ""}">${l}</button>`,
-            )
-            .join(
-              "",
-            )}</div><div class="btns"><span style="align-self:center">無敵：<b>${save.god ? "ON" : "OFF"}</b></span><button data-a="god">${save.god ? "OFF にする" : "ON にする"}</button></div><div class="btns"><span style="align-self:center">この階から潜る：</span><button data-a="dive" data-f="1">地下1階</button><button data-a="dive" data-f="11">地下11階（水路）</button><button data-a="dive" data-f="21">地下21階（炉）</button><button data-a="dive" data-f="31">地下31階（聖堂）</button><button data-a="dive" data-f="41">地下41階（深淵）</button></div><div class="btns"><button data-a="stock">倉庫を見本の武器19本にする（今の倉庫は消える）</button></div></div>`
+        ? `<div class="dbg"><div><b>確認用モード：ON</b>（スタート画面の設定で切り替える）</div>
+        <div class="cheats">${CHEATS.map(([k, t, d]) => `<button data-a="cheat" data-k="${k}" aria-pressed="${cheat(k)}" title="${d}">${cheat(k) ? "■" : "□"} ${t}</button>`).join("")}</div>
+        <div class="btns"><span style="align-self:center">マップの週：</span>${[
+          [-1, "先週"],
+          [0, "今週"],
+          [1, "来週"],
+        ]
+          .map(
+            ([v, l]) =>
+              `<button data-a="woff" data-v="${v}" style="${(save.wOff || 0) === v ? "border-color:var(--fire)" : ""}">${l}</button>`,
+          )
+          .join("")}</div>
+        <div class="btns"><span style="align-self:center">この階から潜る：</span>${AREAS.map((A, i) => `<button data-a="dive" data-f="${i * 10 + 1}">地下${i * 10 + 1}階（${A.short}）</button>`).join("")}</div>
+        <div class="btns"><span style="align-self:center">標準の強さにそろえる：</span>${AREAS.map((A, i) => `<button data-a="std" data-f="${i * 10 + 1}">${A.short}用</button>`).join("")}</div>
+        <div class="btns"><button data-a="gold">持ち帰った金 +1000</button><button data-a="stock">倉庫を見本の武器19本にする（今の倉庫は消える）</button></div></div>`
         : ""
     }
     <div class="share"><div style="color:var(--ghost)">みんなの深淵（作り例）</div>
@@ -2525,10 +2581,10 @@ export function startAbyss(root, opts = {}) {
     if (!b) return;
     const a = b.dataset.a;
     sfx(500, 0.05, "square", 0.02);
-    if (a === "hp" && save.bank >= costHp()) {
+    if (a === "hp" && save.bank >= costHp() && save.hpLv < upCap()) {
       save.bank -= costHp();
       save.hpLv++;
-    } else if (a === "atk" && save.bank >= costAtk()) {
+    } else if (a === "atk" && save.bank >= costAtk() && save.atkLv < upCap()) {
       save.bank -= costAtk();
       save.atkLv++;
     } else if (a === "pot" && save.bank >= COST_POT && save.potions < 3) {
@@ -2552,8 +2608,12 @@ export function startAbyss(root, opts = {}) {
         storeSel = null;
       }
     } else if (a === "dive") return dive(+(b.dataset.f || 1));
-    else if (a === "god") {
-      save.god = !save.god;
+    else if (a === "cheat") {
+      save.cheats = { ...(save.cheats || DEFAULT_CHEATS), [b.dataset.k]: !cheat(b.dataset.k) };
+    } else if (a === "gold") {
+      save.bank += 1000;
+    } else if (a === "std") {
+      standardGear(+b.dataset.f);
     } else if (a === "woff") {
       save.wOff = +b.dataset.v;
     } else if (a === "stock") {
@@ -2630,11 +2690,11 @@ export function startAbyss(root, opts = {}) {
     if (k === "e") interact();
     if (k === "q") potion();
     if (k === "m") showMap = !showMap;
-    if (save.debug && k === "n") descend();
-    if (save.debug && k === "g") {
-      save.god = !save.god;
+    if (cheat("keys") && k === "n") descend();
+    if (cheat("keys") && k === "g") {
+      save.cheats.god = !save.cheats.god;
       persist();
-      log(save.god ? "無敵：ON" : "無敵：OFF", "#ff9a3a");
+      log(save.cheats.god ? "無敵：ON" : "無敵：OFF", "#ff9a3a");
     }
   });
   on(window, "keyup", (e) => {
@@ -2740,7 +2800,7 @@ export function startAbyss(root, opts = {}) {
       P.vx = P.dx * ST.mv;
       P.vy = P.dy * ST.mv;
     } else {
-      const mv = ST.mv * (save.debug ? 2 : 1) * (P.chill > 0 ? 0.6 : 1),
+      const mv = ST.mv * (cheat("speed") ? 2 : 1) * (P.chill > 0 ? 0.6 : 1),
         tx = len ? ix * mv : 0,
         ty = len ? iy * mv : 0;
       if (onIce) {
@@ -2781,7 +2841,7 @@ export function startAbyss(root, opts = {}) {
           if ((i - ci) ** 2 + (j - cj) ** 2 <= r * r) seen[j][i] = 1;
     }
     if (tileAt(P.x, P.y + 3) === 3 && P.inv <= 0 && P.dashT <= 0 && !god()) {
-      hurt(1 + Math.floor(floor / 8), 0, 0);
+      hurt(1, 0, 0);
       log("溶岩で焼けた", "#ff8a3a");
     }
     if (mode !== "play") return;
@@ -2982,7 +3042,9 @@ export function startAbyss(root, opts = {}) {
         }
       }
       if (Math.abs(vx) > 3 && e.state !== 2) e.face = vx > 0 ? 1 : -1;
-      if (d < e.r + 5 && !(e.z > 4) && P.inv <= 0 && P.dashT <= 0 && mode === "play") hurt(e.dmg, ux, uy);
+      // 触れただけなら1。突進中（ボスは突進の技）だけ、その敵の攻撃力
+      if (d < e.r + 5 && !(e.z > 4) && P.inv <= 0 && P.dashT <= 0 && mode === "play")
+        hurt(e.state === 2 || (b.boss && e.mv === "charge" && e.ph === 1) ? e.dmg : 1, ux, uy);
     }
     reap();
     for (const s of eshots) {
@@ -2990,6 +3052,11 @@ export function startAbyss(root, opts = {}) {
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       if (tileAt(s.x, s.y) === 1) s.l = 0;
+      // 当たったあとの無敵の間に重なった弾は消す（続けて当たり続けないように）。回避中はすり抜ける
+      if (s.l > 0 && P.inv > 0 && P.dashT <= 0 && Math.hypot(s.x - P.x, s.y - (P.y - 4)) < 6) {
+        s.l = 0;
+        burst(s.x, s.y, s.c, 4, 30);
+      }
       if (s.l > 0 && Math.hypot(s.x - P.x, s.y - (P.y - 4)) < 6 && P.inv <= 0 && P.dashT <= 0 && mode === "play") {
         s.l = 0;
         const l = Math.hypot(s.vx, s.vy);
@@ -3543,6 +3610,27 @@ export function startAbyss(root, opts = {}) {
       ctx.fillStyle = `rgba(255,40,40,${hurtT * (calm ? 0.15 : 0.5)})`;
       ctx.fillRect(0, 0, VW, VH);
     }
+    if (cheat("info")) {
+      // 確認用: 敵の体力・攻撃力（突進や技のとき。触れただけなら1）・次の攻撃までの秒数
+      ctx.font = "7px sans-serif";
+      ctx.textAlign = "center";
+      for (const e of foes) {
+        if (e.dead) continue;
+        const x = Math.round(e.x - ox),
+          y = Math.round(e.y - oy - (e.b.boss ? e.b.size * 0.75 : 16));
+        const next = e.b.boss
+          ? `${e.mv} ${Math.max(0, e.wt).toFixed(1)}s`
+          : ["shoot", "lunge", "slam"].includes(e.b.ai)
+            ? `次 ${Math.max(0, e.cd).toFixed(1)}s`
+            : "";
+        const lines = [`HP ${Math.max(0, Math.ceil(e.hp))}/${e.max}`, `攻 ${e.dmg}${next ? ` ${next}` : ""}`];
+        ctx.fillStyle = "rgba(0,0,0,.65)";
+        ctx.fillRect(x - 28, y - 16, 56, 17);
+        ctx.fillStyle = "#ffe08a";
+        lines.forEach((l, i) => ctx.fillText(l, x, y - 9 + i * 8));
+      }
+      ctx.textAlign = "left";
+    }
   }
   const lightR = () =>
     Math.max(56, 100 - floor * 1.5) *
@@ -3629,26 +3717,29 @@ export function startAbyss(root, opts = {}) {
       save.hpLv,
       save.potions,
       save.debug,
-      save.god,
+      JSON.stringify(save.cheats),
       showMap,
     ].join();
     if (k === hudKey) return;
     hudKey = k;
     const mx = playing ? ST.max : calcStats(save.equip).max;
-    $("#hearts").innerHTML = playing
-      ? "♥".repeat(Math.max(0, P.hp)) + "<i>" + "♥".repeat(Math.max(0, mx - P.hp)) + "</i>"
-      : "♥".repeat(mx);
+    // ハートは1つずつ span にして、10個で折り返す（CSS）
+    const hp = playing ? Math.max(0, P.hp) : mx;
+    $("#hearts").innerHTML = "<span>♥</span>".repeat(hp) + '<span class="lost">♥</span>'.repeat(Math.max(0, mx - hp));
     $("#hFloor").textContent = playing ? floor : "-";
     $("#hGold").textContent = playing ? P.gold : 0;
     $("#hPot").textContent = playing ? P.pot : save.potions;
     $("#hBank").textContent = save.bank;
     const dt = $("#dbgTag");
     dt.style.display = save.debug ? "inline" : "none";
-    dt.textContent = save.god ? "確認用モード（無敵）" : "確認用モード";
-    $("#dbgKeys").style.display = save.debug ? "inline" : "none";
+    const on = CHEATS.filter(([k]) => cheat(k)).map((c) => c[3]);
+    dt.textContent = on.length ? `確認用：${on.join("・")}` : "確認用モード";
+    $("#dbgKeys").style.display = cheat("keys") ? "inline" : "none";
     $("#maphint").style.display = showMap && mode === "play" ? "block" : "none";
-    $("#mapTitle").textContent = save.debug ? "全体マップ（確認用・M で閉じる）" : "地図・歩いた所だけ（M で閉じる）";
-    $("#mapFoe").style.display = save.debug ? "inline" : "none";
+    $("#mapTitle").textContent = cheat("fullmap")
+      ? "全体マップ（確認用・M で閉じる）"
+      : "地図・歩いた所だけ（M で閉じる）";
+    $("#mapFoe").style.display = cheat("fullmap") ? "inline" : "none";
     const hw = $("#hW");
     hw.textContent = `${w.name}（攻${w.atk}）`;
     hw.style.color = RCOL[w.rar];
@@ -3675,7 +3766,7 @@ export function startAbyss(root, opts = {}) {
       y0 = Math.round((VH - H) / 2);
     ctx.fillStyle = "rgba(5,3,10,.88)";
     ctx.fillRect(x0 - 4, y0 - 4, W + 8, H + 8);
-    const full = save.debug,
+    const full = cheat("fullmap"),
       sn = (o) => full || (seen[Math.floor(o.y / T)] || [])[Math.floor(o.x / T)];
     const C = { 0: "#4a4258", 2: "#1d5577", 3: "#c2410c" };
     for (let j = 0; j < MH; j++)
@@ -3705,7 +3796,7 @@ export function startAbyss(root, opts = {}) {
     if (Math.floor(time * 4) % 2 === 0) dot(P, "#7be07b", 2);
   }
   function loop(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.min(0.05, (now - last) / 1000) * (cheat("slow") ? 0.5 : 1);
     last = now;
     update(dt);
     draw();
@@ -3727,6 +3818,7 @@ export function startAbyss(root, opts = {}) {
     if (!save.equip || !save.equip.type) save.equip = STARTER;
     if (!Array.isArray(save.store)) save.store = [];
     if (!Array.isArray(save.gates)) save.gates = [];
+    if (save.debug && !save.cheats) save.cheats = { ...DEFAULT_CHEATS, god: save.god !== false };
     ST = calcStats(save.equip);
     P.w = save.equip;
     resize();
@@ -3761,6 +3853,7 @@ export function startAbyss(root, opts = {}) {
     isDebug: () => !!save.debug,
     setDebug(b) {
       save.debug = b;
+      if (b && !save.cheats) save.cheats = { ...DEFAULT_CHEATS, god: save.god !== false };
       if (b && !save.store.length) stockWeapons();
       persist();
       if (mode === "base") showBase();

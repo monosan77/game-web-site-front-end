@@ -68,13 +68,16 @@
   font-weight: 400;
   color: var(--fire);
 }
+/* ハートは10個で折り返して2段にする（最大20個ほど） */
 .abyss #hearts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 10.5em;
+  gap: 0 2px;
   color: var(--blood);
-  letter-spacing: 2px;
-  white-space: nowrap;
+  line-height: 1.1;
 }
-.abyss #hearts i {
-  font-style: normal;
+.abyss #hearts .lost {
   color: #4a3a52;
 }
 .abyss .bank b {
@@ -888,4 +891,34 @@
   50% {
     transform: scaleY(-1);
   }
+}
+
+/* 拠点の強化の上限 */
+.abyss .base .cap {
+  margin-left: 10px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.abyss .base .capped {
+  min-width: 64px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--dim);
+}
+.abyss .base .capnote {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+/* 確認用モードのチートの切り替え */
+.abyss .dbg .cheats {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.abyss .dbg .cheats button[aria-pressed="true"] {
+  border-color: var(--fire);
+  color: var(--fire);
 }
