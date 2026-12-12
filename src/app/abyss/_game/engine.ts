@@ -111,38 +111,83 @@ export function startAbyss(root, opts = {}) {
     });
   const set4 = (c) => ({ n: c, f: flipC(c), w: whiteC(c), wf: flipC(whiteC(c)) });
   const O = "#120d17";
+  // 冒険者（案A フードの探索者）。横・下（手前）・上（奥）の3向き。左は横を裏返す
   const PP = {
     o: O,
-    H: "#2f8f83",
-    L: "#7fe0c8",
-    h: "#1d5e57",
-    s: "#f2c79a",
-    e: "#2a1a12",
-    C: "#3d4f8f",
-    c: "#28336a",
-    B: "#c8a24a",
-    y: "#ffe08a",
+    H: "#3d5a44",
+    L: "#6f9e72",
+    h: "#1c2a22",
+    s: "#e8b98a",
+    e: "#1a1220",
+    C: "#6a5238",
+    c: "#3e2e20",
+    B: "#b08a4a",
+    k: "#55555e",
+    Y: "#ffd36b",
+    y: "#ff8a2a",
+    b: "#3a2c20",
   };
-  const pTop = [
+  const pSide = [
+    "................",
+    "......ooooo.....",
+    ".....oHHHHHo....",
+    "....oHLLHHHHo...",
+    "...oHLHHHhhhho..",
+    "..oHHHHhssssso..",
+    ".oHHHHhssesseo..",
+    ".oHooHhsssssso..",
+    "..o..oHhhhhho...",
+    ".....oCCCCCCo...",
+    "....oCLCCCCCso..",
+    "....oCLCBBBCok..",
+    "....oCCCCCCCoYo.",
+    "....occCCCCcoyo.",
+  ];
+  const pFront = [
     "................",
     "......oooo......",
     ".....oHHHHo.....",
-    "....oHLLHHHo....",
+    "....oHLHHHHo....",
     "...oHLHHHHHHo...",
-    "...oHHssssHHo...",
-    "...oHsessesHo...",
-    "....ohssssho....",
+    "...oHhhhhhhHo...",
+    "...oHhsssshHo...",
+    "...oHhessehHo...",
+    "...oHhsssshHo...",
+    "....oCCCCCCo....",
+    "...oCLCCCCCCo...",
+    "..osLCBBBCCso...",
+    "...oCCCCCCCoYo..",
+    "...occCCCCcoyo..",
+  ];
+  const pBack = [
+    "................",
+    "......oooo......",
+    ".....oHHHHo.....",
+    "....oHLHHHHo....",
+    "...oHLHHHHHHo...",
+    "...oHHHHHHHHo...",
+    "...oHhHHHHhHo...",
+    "...oHhHHHHhHo...",
+    "....ohhhhhho....",
+    "....oCCCCCCo....",
     "...oCCCCCCCCo...",
-    "..oCLCCCCCCcCo..",
-    "..oCLCBBBBByCo..",
-    "..oCCCCCCCCcCo..",
-    "...oCCCCCCcco...",
+    "..osCCCCCCCCso..",
+    "...oCcCCCCcCo...",
     "...occcccccco...",
   ];
-  const PL = [
-    set4(spr([...pTop, "....obbo..obbo..", "....oooo..oooo.."], PP)),
-    set4(spr([...pTop, "...obbo....obbo.", "...oooo....oooo."], PP)),
+  const legS = [
+    [".....obo..obo...", ".....ooo..ooo..."],
+    ["....obo....obo..", "....ooo....ooo.."],
   ];
+  const legF = [
+    ["....obo..obo....", "....ooo..ooo...."],
+    ["....obo..ooo....", "....ooo........."],
+  ];
+  const PL = {
+    s: legS.map((l) => set4(spr([...pSide, ...l], PP))),
+    d: legF.map((l) => set4(spr([...pFront, ...l], PP))),
+    u: legF.map((l) => set4(spr([...pBack, ...l], PP))),
+  };
   const slimeRows = [
     "......oooo......",
     "....ooGGggoo....",
@@ -1124,6 +1169,8 @@ export function startAbyss(root, opts = {}) {
     shake = 0,
     hurtT = 0,
     slash = null,
+    swing = 1,
+    sparks = [],
     bagSel = null,
     storeSel = null;
   const cam = { x: 0, y: 0 };
@@ -1133,6 +1180,7 @@ export function startAbyss(root, opts = {}) {
     r: 5,
     hp: 6,
     face: 1,
+    dir: "s",
     dx: 1,
     dy: 0,
     atkCd: 0,
@@ -1689,6 +1737,7 @@ export function startAbyss(root, opts = {}) {
     parts = [];
     nums = [];
     slash = null;
+    sparks = [];
     P.pend = null;
     cam.x = P.x - VW / 2;
     cam.y = P.y - VH / 2;
@@ -2045,6 +2094,7 @@ export function startAbyss(root, opts = {}) {
     parts = [];
     nums = [];
     slash = null;
+    sparks = [];
     P.pend = null;
     cam.x = P.x - VW / 2;
     cam.y = P.y - VH / 2;
@@ -2077,6 +2127,8 @@ export function startAbyss(root, opts = {}) {
       parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, l: 0.4 + Math.random() * 0.4, c: col, g: 120 });
     }
   }
+  // 縦の成分が大きいときだけ上下の絵にする
+  const faceDir = (x, y) => (Math.abs(y) > Math.abs(x) * 1.2 ? (y > 0 ? "d" : "u") : "s");
   function attack(dx, dy) {
     if (P.atkCd > 0 || mode !== "play") return;
     const l = Math.hypot(dx, dy) || 1;
@@ -2085,13 +2137,15 @@ export function startAbyss(root, opts = {}) {
     P.dx = dx;
     P.dy = dy;
     if (Math.abs(dx) > 0.2) P.face = dx > 0 ? 1 : -1;
+    P.dir = faceDir(dx, dy);
     P.atkCd = ST.cd;
     strike(dx, dy, 1, true);
     if (ST.skill === "double") P.pend = { t: 0.13, dx, dy };
   }
   function strike(dx, dy, mult, primary) {
     const type = ST.type;
-    slash = { t: 0.16, a: Math.atan2(dy, dx), type };
+    swing = -swing;
+    slash = { t: type === "bow" ? 0.14 : 0.16, a: Math.atan2(dy, dx), type, sw: swing };
     const gm = ST.skill === "grave" && tombs.some((t) => Math.hypot(t.x - P.x, t.y - P.y) < 70) ? 1.6 : 1;
     if (type === "bow") {
       shots.push({
@@ -2141,6 +2195,7 @@ export function startAbyss(root, opts = {}) {
     if (cheat("oneshot")) d = e.b.boss ? d * 8 : Math.max(d, Math.ceil(e.hp));
     e.hp -= d;
     e.flash = 0.12;
+    if (proc) sparks.push({ x: e.x - dx * e.r * 0.7, y: e.y - 4 - dy * e.r * 0.7, t: 0.14 });
     const kb = e.b.boss ? 0 : 200 * (1 + ST.knock / 100) * (e.b.big ? 0.3 : 1);
     e.kx = dx * kb;
     e.ky = dy * kb;
@@ -2781,6 +2836,7 @@ export function startAbyss(root, opts = {}) {
       P.dx = ix;
       P.dy = iy;
       if (ix) P.face = ix > 0 ? 1 : -1;
+      P.dir = faceDir(ix, iy);
     }
     P.atkCd -= dt;
     P.inv -= dt;
@@ -3149,6 +3205,8 @@ export function startAbyss(root, opts = {}) {
       slash.t -= dt;
       if (slash.t <= 0) slash = null;
     }
+    for (const k of sparks) k.t -= dt;
+    sparks = sparks.filter((k) => k.t > 0);
     const tx = P.x - VW / 2,
       ty = P.y - VH / 2;
     cam.x += (tx - cam.x) * Math.min(1, dt * 7);
@@ -3194,6 +3252,91 @@ export function startAbyss(root, opts = {}) {
     ctx.beginPath();
     ctx.ellipse(x, y, w, w * 0.35, 0, 0, 6.3);
     ctx.fill();
+  }
+  // 1ドットずつ置く。斜めの武器もぼやけずにドット絵のまま描ける
+  function dot(c, x, y) {
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+  }
+  function drawSpear(x, y, a, k) {
+    // 突き出して（0〜0.3）、止めて、戻す（0.7〜1）。腕を伸ばして槍を持つので、体と槍は離れない
+    const ext = (k < 0.3 ? k / 0.3 : k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3) * 12,
+      c = Math.cos(a),
+      s = Math.sin(a),
+      L = 24,
+      bx = x + c * (3 + ext),
+      by = y + s * (3 + ext);
+    if (k < 0.5)
+      for (const j of [-3, 0, 3])
+        for (let i = 2; i < 9 - Math.abs(j); i++)
+          dot(`rgba(236,228,208,${0.55 - k})`, x - c * i - s * j, y - s * i + c * j);
+    for (let i = 3; i <= 3 + ext; i++) dot(PP.C, x + c * i, y + s * i + 1);
+    for (let i = 0; i < L; i++)
+      dot(
+        i < L - 3 ? (i % 6 === 5 ? "#5e3b20" : "#8a5a32") : i < L - 1 ? "#e8eef8" : "#9aa6ba",
+        bx - c * 4 + c * i,
+        by - s * 4 + s * i,
+      );
+    dot(PP.s, bx, by + 1);
+    const tx = bx + c * (L - 7),
+      ty = by + s * (L - 7);
+    dot("#9aa6ba", tx - s, ty + c);
+    dot("#9aa6ba", tx + s, ty - c);
+  }
+  function drawSword(x, y, a, k, sw) {
+    // 振り始めから今の刃の位置までを、三日月の形の軌跡で残す（先ほど濃い）
+    const a0 = a - 1.3 * sw,
+      span = 2.6 * sw * Math.min(1, k * 1.6),
+      fade = 1 - k * 0.8,
+      N = 6;
+    for (let n = 0; n < N; n++) {
+      const t0 = n / N,
+        t1 = (n + 1) / N,
+        al = t1 * fade,
+        r0 = 15 - t1 * 7;
+      const ring = (ri, ro, col) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(x, y, ro, a0 + span * t0, a0 + span * t1, sw < 0);
+        ctx.arc(x, y, ri, a0 + span * t1, a0 + span * t0, sw > 0);
+        ctx.closePath();
+        ctx.fill();
+      };
+      ring(r0, 17, `rgba(143,211,255,${al * 0.45})`);
+      ring(17, 19.5, `rgba(255,255,255,${al * 0.9})`);
+    }
+    const cur = a0 + span,
+      c = Math.cos(cur),
+      s = Math.sin(cur);
+    for (let i = 3; i < 19; i++)
+      dot(i < 6 ? "#8a5530" : i === 6 ? "#d8b04a" : i === 18 ? "#9aa6b4" : "#dfe6ee", x + c * i, y + s * i);
+    dot("#d8b04a", x + c * 6 - s, y + s * 6 + c);
+    dot("#d8b04a", x + c * 6 + s, y + s * 6 - c);
+  }
+  function drawBow(x, y, a, k) {
+    // 弓を狙う向きに構え、放した弦がはねる（矢はもう飛んでいる）
+    const c = Math.cos(a),
+      s = Math.sin(a),
+      pull = k < 0.3 ? -2 : k < 0.55 ? 1 : 0;
+    for (let t = -1.05; t <= 1.06; t += 0.1)
+      dot(Math.abs(t) > 0.85 ? "#d8b04a" : "#8a5530", x + Math.cos(a + t) * 6, y + Math.sin(a + t) * 6);
+    const e1x = x + Math.cos(a - 1.05) * 6,
+      e1y = y + Math.sin(a - 1.05) * 6,
+      e2x = x + Math.cos(a + 1.05) * 6,
+      e2y = y + Math.sin(a + 1.05) * 6,
+      mx = (e1x + e2x) / 2 - c * pull,
+      my = (e1y + e2y) / 2 - s * pull;
+    for (let t = 0; t <= 1; t += 0.12) {
+      dot("#e8e2cf", e1x + (mx - e1x) * t, e1y + (my - e1y) * t);
+      dot("#e8e2cf", e2x + (mx - e2x) * t, e2y + (my - e2y) * t);
+    }
+  }
+  function drawAtk(atk, x, y) {
+    const k = 1 - atk.t / (atk.type === "bow" ? 0.14 : 0.16),
+      hy = y - 5;
+    if (atk.type === "spear") drawSpear(x, hy, atk.a, k);
+    else if (atk.type === "sword") drawSword(x, hy, atk.a, k, atk.sw);
+    else drawBow(x + Math.cos(atk.a) * 3, hy + Math.sin(atk.a) * 3, atk.a, k);
   }
   function blit(s, x, y, face, white, w = 16, h = 16) {
     const img = white ? (face < 0 ? s.wf : s.w) : face < 0 ? s.f : s.n;
@@ -3526,63 +3669,50 @@ export function startAbyss(root, opts = {}) {
       } else {
         if (mode === "dead") ctx.globalAlpha = 0.4;
         shadow(x, y + 4, 6);
+        const fr = PL[P.dir][P.walk > 0 && Math.floor(P.walk * 8) % 2 ? 1 : 0],
+          atk = mode === "dead" ? null : slash,
+          back = atk && Math.sin(atk.a) < -0.5;
+        // 奥へ向けた攻撃は体のうしろに描く
+        if (back) drawAtk(atk, x, y);
         if (!(P.inv > 0 && Math.floor(time * 14) % 2 === 0)) {
-          blit(PL[P.walk > 0 && Math.floor(P.walk * 8) % 2 ? 1 : 0], x, y, P.face, false);
+          // 攻撃している間は、手に持つ武器の絵を出さない（武器そのものを攻撃の絵で描く）
           const ic = ICON[P.w.type];
-          ctx.drawImage(P.face < 0 ? ic.f : ic.n, Math.round(x - 5 + P.face * 6), Math.round(y - 12), 10, 10);
+          if (!atk && P.dir === "u") ctx.drawImage(ic.n, Math.round(x - 1), Math.round(y - 13), 10, 10);
+          blit(fr, x, y, P.dir === "s" ? P.face : 1, false);
+          if (!atk && P.dir === "s")
+            ctx.drawImage(P.face < 0 ? ic.f : ic.n, Math.round(x - 5 + P.face * 6), Math.round(y - 12), 10, 10);
+          if (!atk && P.dir === "d") ctx.drawImage(ic.n, Math.round(x + 1), Math.round(y - 11), 10, 10);
         }
+        if (atk && !back) drawAtk(atk, x, y);
         ctx.globalAlpha = 1;
       }
     }
     ctx.globalAlpha = 1;
-    if (slash) {
-      const a = slash.a,
-        x = P.x - ox,
-        y = P.y - 4 - oy,
-        k = 1 - slash.t / 0.16;
-      if (slash.type === "spear") {
-        const L = 10 + Math.sin(k * Math.PI) * 30,
-          c = Math.cos(a),
-          s = Math.sin(a);
-        ctx.strokeStyle = "#8a5530";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + c * L, y + s * L);
-        ctx.stroke();
-        ctx.fillStyle = "#f4f8ff";
-        ctx.fillRect(Math.round(x + c * L) - 1, Math.round(y + s * L) - 1, 3, 3);
-        ctx.strokeStyle = `rgba(255,244,214,${0.6 - k * 0.5})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(x + c * 8, y + s * 8);
-        ctx.lineTo(x + c * (L + 6), y + s * (L + 6));
-        ctx.stroke();
-      } else if (slash.type === "sword") {
-        ctx.strokeStyle = `rgba(255,244,214,${1 - k * 0.6})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(x, y, 13 + k * 4, a - 1.1 + k * 0.4, a + 1.1 + k * 0.4);
-        ctx.stroke();
-        ctx.strokeStyle = "rgba(255,200,120,.6)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(x, y, 9 + k * 4, a - 0.8, a + 0.8);
-        ctx.stroke();
-      }
-    }
     for (const s of shots) {
       const l = Math.hypot(s.vx, s.vy),
+        c = s.vx / l,
+        n = s.vy / l,
         x = s.x - ox,
         y = s.y - oy;
-      ctx.strokeStyle = "#e8e2cf";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - (s.vx / l) * 7, y - (s.vy / l) * 7);
-      ctx.stroke();
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+      for (let i = 9; i < 14; i++) dot("rgba(255,244,214,.3)", x - c * i, y - n * i);
+      for (let i = 0; i < 9; i++) dot(i < 2 ? "#e8eef8" : "#c8a070", x - c * i, y - n * i);
+      dot("#9aa6ba", x - c * 2 - n, y - n * 2 + c);
+      dot("#9aa6ba", x - c * 2 + n, y - n * 2 - c);
+      for (const j of [6, 7]) {
+        dot("#d0483c", x - c * j - n, y - n * j + c);
+        dot("#f4f0e0", x - c * j + n, y - n * j - c);
+      }
+    }
+    for (const k of sparks) {
+      const x = Math.round(k.x - ox),
+        y = Math.round(k.y - oy),
+        r = k.t > 0.09 ? 2 : 3;
+      ctx.fillStyle = "#ffe08a";
+      ctx.fillRect(x - r, y, r * 2 + 1, 1);
+      ctx.fillRect(x, y - r, 1, r * 2 + 1);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x - r + 1, y, r * 2 - 1, 1);
+      ctx.fillRect(x, y - r + 1, 1, r * 2 - 1);
     }
     for (const s of eshots) {
       const x = Math.round(s.x - ox),
