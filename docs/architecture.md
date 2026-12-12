@@ -228,7 +228,7 @@ app/contents/[slug]
 - 外枠（`_components/GamePlayView`）がスコア表示・リスタート・一時停止・リザルト・スコア登録を受け持ち、ゲーム本体は `_games/types.ts` の `GameProps`（`onScoreChange` / `onGameOver` / `paused` / `onRankedChange`）だけで外枠とやり取りする
 - ランキングに入らないモードがあるゲームは、そのモードを選んだら `onRankedChange(false)` を呼ぶ。外枠はスコア欄を隠し、ゲームはその間 `onScoreChange`・`onGameOver` を呼ばない。リスタートで `true` に戻る（ミニゴルフのステージから使用）。ゲームの進み具合などをこのブラウザに覚えておくときは、ツールと同じ `_hooks/useStoredState.ts` を使う
 - 時間で進むゲームは `registry.ts` で `pausable: true` にする。外枠が一時停止ボタン・スペースキー・タブ切り替え時の自動停止を受け持ち、ゲーム本体は `paused` の間は時間を進めず操作も受け付けない。スペースをゲームの操作に使う場合は、`pauseKeys` で一時停止のキーと案内のキー名を変える（例: ブロックドロップは P / Esc）
-- 盤面の最大幅は registry の `size` で決める（`compact` 480px / `wide` 画面の高さに収まる範囲で 720px / `full` 1080px）。`full` は横に長い盤面向けで、画面の高さに収めるのはゲーム側で行う（例: 二角取りは、幅と画面の高さから牌の大きさを決め、縦長の画面では行と列を入れかえる）
+- 盤面の最大幅は registry の `size` で決める（`compact` 480px / `wide` 画面の高さに収まる範囲で 720px / `full` 1080px）。`full` は横に長い盤面向けで、画面の高さに収めるのはゲーム側で行う（例: 二角取りは、幅と画面の高さから牌の大きさを決め、縦長の画面では行と列を入れかえる。ひとりビリヤードは、横長の画面で台を横向きに描く）
 - スマホで画面に出す操作ボタンは `_games/HoldButton.tsx` を使う。押した瞬間（`onPress`）と離した瞬間（`onRelease`）を伝え、押しっぱなしの連続移動などはゲーム側で扱う
 - 方向入力（矢印キー / WASD / スワイプ）は `_games/useDirectionControls.ts`、指・マウスの位置での操作（パドルなど）とタップは `_games/usePointerControls.ts`、マス目のゲームでのマスのタップ・マスからのスワイプ・長押し・右クリックは `_games/useGridPointer.ts`、物を持って運んで置く操作（ドラッグ＆ドロップ。指で操作するときは指より上に表示する）は `_games/useDragDrop.ts`、マス目をなぞる操作（線をつなぐ。速く動かして飛ばしたマスも1マスずつ順に伝える）は `_games/useGridTrace.ts` を共通で使う
 - トランプを使うゲームは、カードの番号・マーク・数字・切り混ぜを `_games/playingCards.ts`、カード1枚の見た目（表・裏。大きさは親で決め、文字はカードの幅に合わせて変わる）を `_games/PlayingCard.tsx` で共通にする（ソリティアから使用）

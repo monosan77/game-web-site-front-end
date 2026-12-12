@@ -236,6 +236,25 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "画面の左半分で左、右半分で右のフリッパー ・ 押して離すと打ち出す",
     },
   },
+  billiards: {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/billiards/BilliardsGame").then((mod) => mod.BilliardsGame),
+      {
+        ssr: false,
+      },
+    ),
+    pausable: true,
+    // スペースは強さをためるのに使う
+    pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
+    // 横長の画面では台を横向きにして、幅いっぱいまで広げる
+    size: "full",
+    sound: true,
+    controls: {
+      pointer:
+        "台をクリック・なぞって狙う ・ ← → で回す（Shift で細かく） ・ 下のバーを押して右へ引き離すか、スペースを押して離すと打つ ・ P で一時停止",
+      touch: "台を押してなぞって狙う ・ 両端のボタンで細かく回す ・ 下のバーを押して右へ引き、離すと打つ",
+    },
+  },
   "mini-golf": {
     component: dynamic(() => import("@/app/play/[slug]/_games/miniGolf/MiniGolfGame").then((mod) => mod.MiniGolfGame), {
       ssr: false,
