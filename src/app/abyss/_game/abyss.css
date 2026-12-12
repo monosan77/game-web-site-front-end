@@ -68,17 +68,27 @@
   font-weight: 400;
   color: var(--fire);
 }
-/* ハートは10個で折り返して2段にする（最大20個ほど） */
+/* ハートは横1列・10枠まで。2段目（11個目から）は金のハートを重ね、空いた2段目は金のふちで示す */
 .abyss #hearts {
   display: inline-flex;
-  flex-wrap: wrap;
-  max-width: 10.5em;
-  gap: 0 2px;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
   color: var(--blood);
-  line-height: 1.1;
+}
+.abyss #hearts .gold {
+  color: #ffd36b;
 }
 .abyss #hearts .lost {
   color: #4a3a52;
+}
+.abyss #hearts .cap2 {
+  -webkit-text-stroke: 1px #c9a040;
+}
+.abyss #hearts small {
+  margin-left: 6px;
+  font-size: 13px;
+  color: var(--dim);
 }
 .abyss .bank b {
   color: var(--ghost) !important;

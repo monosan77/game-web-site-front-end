@@ -3729,9 +3729,16 @@ export function startAbyss(root, opts = {}) {
     if (k === hudKey) return;
     hudKey = k;
     const mx = playing ? ST.max : calcStats(save.equip).max;
-    // ハートは1つずつ span にして、10個で折り返す（CSS）
+    // ハートは横1列・10枠まで。11個目からは、1つ目の枠から順に金のハートが重なる（2段目。最大は20なので2段で足りる）。
+    // 減るときは金が右から赤に戻り、そのあと赤が減る。横に「今/最大」を小さく出す
     const hp = playing ? Math.max(0, P.hp) : mx;
-    $("#hearts").innerHTML = "<span>♥</span>".repeat(hp) + '<span class="lost">♥</span>'.repeat(Math.max(0, mx - hp));
+    let hs = "";
+    for (let i = 0; i < Math.min(10, mx); i++) {
+      const two = mx > 10 + i;
+      const cls = hp > 10 + i ? "gold" : hp > i ? (two ? "red cap2" : "red") : two ? "lost cap2" : "lost";
+      hs += `<span class="${cls}">♥</span>`;
+    }
+    $("#hearts").innerHTML = `${hs}<small>${hp}/${mx}</small>`;
     $("#hFloor").textContent = playing ? floor : "-";
     $("#hGold").textContent = playing ? P.gold : 0;
     $("#hPot").textContent = playing ? P.pot : save.potions;
