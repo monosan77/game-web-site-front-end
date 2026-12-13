@@ -34,6 +34,7 @@ export const ABYSS_KEYS = [
   { label: "回復薬", keys: "Q" },
   { label: "道具（地図の巻物・たいまつ・帰還の札）", keys: "1 / 2 / 3" },
   { label: "地図", keys: "M" },
+  { label: "一時停止・設定", keys: "Esc" },
 ] as const;
 
 // 墓標に残す一言の例（定型文を3つ組み合わせる）

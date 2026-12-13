@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dotGothic } from "@/components/abyss/font";
 import { startAbyss } from "./engine";
+import { PauseMenu } from "./PauseMenu";
 import { type AbyssRecord, TitleScreen } from "./TitleScreen";
 import { useAbyssSettings } from "./useAbyssSettings";
 import "./abyss.css";
@@ -37,11 +38,13 @@ export function AbyssGame() {
   const [debug, setDebug] = useState(false);
   const [weekText, setWeekText] = useState("");
   const [fullscreen, setFullscreen] = useState(false);
+  // ゲーム中に Esc で一時停止している
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     if (!rootRef.current) return;
     // 音量と揺れの設定は、下の effect で渡す
-    const ctl = startAbyss(rootRef.current);
+    const ctl = startAbyss(rootRef.current, { onPause: () => setPaused(true) });
     ctlRef.current = ctl;
     setDebug(ctl.isDebug());
     setWeekText(ctl.weekText());
@@ -59,9 +62,10 @@ export function AbyssGame() {
   }, [settings, generation]);
 
   // スタート画面を閉じたあとで入力を受け付ける（「続きから」を押した Enter で、拠点からすぐ潜らないように）
+  // 一時停止のメニューを出している間も、ゲームのキー入力を止める
   useEffect(() => {
-    ctlRef.current?.setInput(!onTitle);
-  }, [onTitle, generation]);
+    ctlRef.current?.setInput(!onTitle && !paused);
+  }, [onTitle, paused, generation]);
 
   useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement !== null);
@@ -70,6 +74,11 @@ export function AbyssGame() {
   }, []);
 
   const start = useCallback(() => setOnTitle(false), []);
+
+  const resume = useCallback(() => {
+    setPaused(false);
+    ctlRef.current?.resume();
+  }, []);
 
   const changeDebug = useCallback((on: boolean) => {
     ctlRef.current?.setDebug(on);
@@ -92,7 +101,7 @@ export function AbyssGame() {
 
   return (
     <div className={`abyss ${dotGothic.variable}`}>
-      <div key={generation} ref={rootRef} id="abyss-app" inert={onTitle}>
+      <div key={generation} ref={rootRef} id="abyss-app" inert={onTitle || paused}>
         <header>
           <h1>
             深淵の墓標<small>開発中・PC推奨</small>
@@ -123,6 +132,7 @@ export function AbyssGame() {
           <ul id="log"></ul>
           <div id="prompt"></div>
           <div id="card"></div>
+          <div id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-q"></div>
           <div id="banner"></div>
           <div id="bossbar">
             <div className="bn"></div>
@@ -168,11 +178,23 @@ export function AbyssGame() {
           <span>
             <kbd>M</kbd> 地図
           </span>
+          <span>
+            <kbd>Esc</kbd> 一時停止・設定
+          </span>
           <span id="dbgKeys" style={{ display: "none", color: "#ff9a3a" }}>
             確認用：<kbd>N</kbd> すぐ下の階へ　<kbd>G</kbd> 無敵
           </span>
         </footer>
       </div>
+      {paused && !onTitle && (
+        <PauseMenu
+          settings={settings}
+          onSettingsChange={updateSettings}
+          fullscreen={fullscreen}
+          onFullscreenChange={changeFullscreen}
+          onResume={resume}
+        />
+      )}
       {onTitle && (
         <TitleScreen
           loaded={loaded}

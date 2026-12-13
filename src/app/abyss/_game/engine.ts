@@ -2750,12 +2750,34 @@ export function startAbyss(root, opts = {}) {
     }
     return best;
   }
+  // ゲームの中の確認（階段を降りる・地上へ戻る）。出している間はゲームを止める。E / Enter ではい、Esc でいいえ
+  let askYes = null;
+  function ask(q, note, yes) {
+    mode = "confirm";
+    for (const k in K) K[k] = false;
+    askYes = yes;
+    const c = $("#confirm");
+    c.innerHTML = `<p class="q" id="confirm-q">${q}</p>${note ? `<p class="n">${note}</p>` : ""}<div class="btns"><button type="button" data-c="yes">はい<kbd>E</kbd></button><button type="button" data-c="no">いいえ<kbd>Esc</kbd></button></div>`;
+    c.style.display = "block";
+    c.querySelector('[data-c="yes"]').focus();
+  }
+  function answer(ok) {
+    if (mode !== "confirm") return;
+    const f = askYes;
+    askYes = null;
+    $("#confirm").style.display = "none";
+    mode = "play";
+    if (ok && f) f();
+  }
   function interact() {
     if (mode !== "play") return;
     const o = nearest();
     if (!o) return;
-    if (o.kind === "stairs") descend();
-    else if (o.kind === "portal") goHome();
+    if (o.kind === "stairs") {
+      if (floor >= MAX_FLOOR) return descend();
+      ask(`地下 ${floor + 1} 階へ降りますか？`, "降りると、この階には戻れない", descend);
+    } else if (o.kind === "portal")
+      ask("地上へ戻りますか？", `今回の分（金 ${P.gold}・武器 ${P.bag.length} 本）を持ち帰って、拠点に戻る`, goHome);
     else if (o.kind === "chest") {
       o.open = true;
       sfx(520, 0.12, "square", 0.03, 300);
@@ -3334,6 +3356,19 @@ export function startAbyss(root, opts = {}) {
       if (k === "i" || k === "Tab" || k === "Escape") closeBag();
       return;
     }
+    if (mode === "confirm") {
+      // ボタンにフォーカスがあるときの Enter はそのボタンを押す（ブラウザに任せる）
+      const onBtn =
+        document.activeElement && document.activeElement.closest && document.activeElement.closest("#confirm button");
+      if (k === "Escape" || k === "n") answer(false);
+      else if (k === "e" || k === "y" || (k === "Enter" && !onBtn)) answer(true);
+      if (k !== "Enter") e.preventDefault();
+      return;
+    }
+    if (mode === "play" && k === "Escape") {
+      pause();
+      return;
+    }
     if (mode !== "play") return;
     if (k === "i" || k === "Tab") {
       bagSel = null;
@@ -3358,7 +3393,19 @@ export function startAbyss(root, opts = {}) {
   });
   on(window, "blur", () => {
     for (const k in K) K[k] = false;
+    // ほかのウィンドウに移ったら止めておく
+    if (inputOn && mode === "play") pause();
   });
+  on($("#confirm"), "click", (e) => {
+    const b = e.target.closest("button");
+    if (b) answer(b.dataset.c === "yes");
+  });
+  // 一時停止。メニュー（設定など）は React 側が出す。resume() で戻る
+  function pause() {
+    mode = "pause";
+    for (const k in K) K[k] = false;
+    if (opts.onPause) opts.onPause();
+  }
   on(cv, "mousedown", (e) => {
     if (!inputOn) return;
     const r = cv.getBoundingClientRect();
@@ -4747,6 +4794,11 @@ export function startAbyss(root, opts = {}) {
     // 常に出す地図: "corner"・"center"・"off"
     setMapMode(m) {
       mapMode = m;
+    },
+    // 一時停止から戻る
+    resume() {
+      if (mode === "pause") mode = "play";
+      for (const k in K) K[k] = false;
     },
     isDebug: () => !!save.debug,
     setDebug(b) {

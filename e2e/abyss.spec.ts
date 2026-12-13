@@ -39,6 +39,26 @@ test("ゲームの画面はスタート画面から始まり、Enter で拠点�
   await expect(start).toHaveCount(0);
 });
 
+test("潜っている間に Esc で一時停止し、設定を開いて、Esc でゲームに戻る", async ({ page }) => {
+  await page.goto("/abyss/play");
+  await page.getByRole("button", { name: /はじめる/ }).click();
+  await expect(page.getByRole("heading", { name: "地上の拠点" })).toBeVisible();
+  await page.getByRole("button", { name: /地下1階から潜る/ }).click();
+  await expect(page.getByRole("heading", { name: "地上の拠点" })).toBeHidden();
+
+  await page.keyboard.press("Escape");
+  const resume = page.getByRole("button", { name: /続ける/ });
+  await expect(resume).toBeFocused();
+  await page.getByRole("button", { name: "設定" }).click();
+  await expect(page.getByLabel("効果音の音量")).toBeVisible();
+
+  // 設定 → メニュー → ゲーム
+  await page.keyboard.press("Escape");
+  await expect(resume).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(resume).toHaveCount(0);
+});
+
 test.describe("スマホの幅", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

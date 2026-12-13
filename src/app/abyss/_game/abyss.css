@@ -352,22 +352,30 @@
   color: var(--fire);
 }
 .abyss #card {
+  /* 拾った物の知らせ。右下に小さく出し、マウスの操作は下のゲームの画面へ通す（照準の邪魔をしない） */
   position: absolute;
-  left: 50%;
-  top: 16px;
-  transform: translateX(-50%);
-  width: min(440px, calc(100% - 32px));
-  background: rgba(12, 14, 22, 0.95);
-  border: 2px solid #3d6f91;
-  padding: 12px 16px;
+  right: 12px;
+  bottom: 12px;
+  width: min(300px, calc(100% - 24px));
+  background: rgba(12, 14, 22, 0.78);
+  border: 2px solid rgba(61, 111, 145, 0.8);
+  padding: 8px 12px;
+  font-size: 13px;
+  pointer-events: none;
   display: none;
+}
+.abyss #card .wcard {
+  padding: 6px 8px;
+}
+.abyss #card .wcard .nm {
+  font-size: 16px;
 }
 .abyss #card .who {
   color: var(--ghost);
   font-size: 14px;
 }
 .abyss #card .msg {
-  font-size: 22px;
+  font-size: 17px;
   margin: 4px 0;
 }
 .abyss #card .loot {
@@ -1094,4 +1102,56 @@
   padding: 2px 8px;
   border-bottom: 1px solid var(--edge);
   text-align: left;
+}
+
+/* ゲームの画面の上に重なる知らせは、マウスの操作を通す */
+.abyss #log,
+.abyss #prompt {
+  pointer-events: none;
+}
+
+/* 階段を降りる・地上へ戻るの確認 */
+.abyss #confirm {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(400px, calc(100% - 32px));
+  padding: 18px 20px;
+  background: rgba(16, 12, 22, 0.95);
+  border: 2px solid var(--fire);
+  text-align: center;
+  display: none;
+}
+.abyss #confirm .q {
+  margin: 0;
+  font-size: 20px;
+}
+.abyss #confirm .n {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--dim);
+}
+.abyss #confirm .btns {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.abyss #confirm button {
+  min-width: 120px;
+}
+.abyss #confirm kbd {
+  margin-left: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--fire);
+}
+
+/* ゲーム中の一時停止（スタート画面の部品を使い、後ろのゲームの画面を透かす） */
+.abyss .abyss-pause {
+  background: rgba(5, 4, 8, 0.72);
+}
+.abyss .abyss-pause-panel {
+  width: min(420px, 100%);
 }

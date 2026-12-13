@@ -105,7 +105,7 @@ export function TitleScreen(props: Props) {
   );
 }
 
-function HowToPanel({ onClose }: { onClose: () => void }) {
+export function HowToPanel({ onClose }: { onClose: () => void }) {
   return (
     <div className="abyss-title-layer">
       <section aria-labelledby="abyss-howto" className="abyss-title-panel">
@@ -131,63 +131,14 @@ function HowToPanel({ onClose }: { onClose: () => void }) {
 
 type ResetStep = "idle" | "confirm" | "final" | "done";
 
-function SettingsPanel({
-  settings,
-  onSettingsChange,
-  debug,
-  onDebugChange,
-  fullscreen,
-  onFullscreenChange,
-  onReset,
-  onClose,
-}: Props & { onClose: () => void }) {
+function SettingsPanel({ debug, onDebugChange, onReset, onClose, ...props }: Props & { onClose: () => void }) {
   const [reset, setReset] = useState<ResetStep>("idle");
 
   return (
     <div className="abyss-title-layer">
       <section aria-labelledby="abyss-settings" className="abyss-title-panel">
         <h2 id="abyss-settings">設定</h2>
-        <div className="row">
-          <label htmlFor="abyss-volume">効果音の音量</label>
-          <div className="volume">
-            <input
-              id="abyss-volume"
-              type="range"
-              min={0}
-              max={100}
-              step={10}
-              value={settings.volume}
-              onChange={(e) => onSettingsChange({ volume: Number(e.target.value) })}
-            />
-            <span>{settings.volume}%</span>
-          </div>
-        </div>
-        <Toggle
-          label="画面の揺れ・光を抑える"
-          note="酔いやすい人向け。ON で背景の動きも止まる"
-          on={settings.calm}
-          onChange={(calm) => onSettingsChange({ calm })}
-        />
-        <div className="row">
-          <div>
-            <div id="abyss-map-label">地図</div>
-            <div className="note">M で大きな地図も開ける</div>
-          </div>
-          <div role="group" aria-labelledby="abyss-map-label" className="btns">
-            {MAP_MODES.map((m) => (
-              <button
-                key={m.value}
-                type="button"
-                className="sw"
-                aria-pressed={settings.mapMode === m.value}
-                onClick={() => onSettingsChange({ mapMode: m.value })}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <Toggle label="全画面で遊ぶ" on={fullscreen} onChange={onFullscreenChange} />
+        <SettingsFields {...props} />
         <Toggle label="確認用モード" note="開発中だけ。本番では出さない" on={debug} onChange={onDebugChange} />
 
         <div className="reset">
@@ -265,10 +216,61 @@ function Toggle({
   );
 }
 
-function BackButton({ onClose }: { onClose: () => void }) {
+export function BackButton({ onClose }: { onClose: () => void }) {
   return (
     <button type="button" className="mi back-btn" onClick={onClose}>
       戻る<span className="key">Esc</span>
     </button>
+  );
+}
+
+type FieldsProps = Pick<Props, "settings" | "onSettingsChange" | "fullscreen" | "onFullscreenChange">;
+
+// 音量・揺れ・地図・全画面の設定。スタート画面の設定と、ゲーム中の一時停止の設定で使う
+export function SettingsFields({ settings, onSettingsChange, fullscreen, onFullscreenChange }: FieldsProps) {
+  return (
+    <>
+      <div className="row">
+        <label htmlFor="abyss-volume">効果音の音量</label>
+        <div className="volume">
+          <input
+            id="abyss-volume"
+            type="range"
+            min={0}
+            max={100}
+            step={10}
+            value={settings.volume}
+            onChange={(e) => onSettingsChange({ volume: Number(e.target.value) })}
+          />
+          <span>{settings.volume}%</span>
+        </div>
+      </div>
+      <Toggle
+        label="画面の揺れ・光を抑える"
+        note="酔いやすい人向け。ON で背景の動きも止まる"
+        on={settings.calm}
+        onChange={(calm) => onSettingsChange({ calm })}
+      />
+      <div className="row">
+        <div>
+          <div id="abyss-map-label">地図</div>
+          <div className="note">M で大きな地図も開ける</div>
+        </div>
+        <div role="group" aria-labelledby="abyss-map-label" className="btns">
+          {MAP_MODES.map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              className="sw"
+              aria-pressed={settings.mapMode === m.value}
+              onClick={() => onSettingsChange({ mapMode: m.value })}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Toggle label="全画面で遊ぶ" on={fullscreen} onChange={onFullscreenChange} />
+    </>
   );
 }
