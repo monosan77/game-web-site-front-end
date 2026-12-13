@@ -1344,20 +1344,29 @@ export function startAbyss(root, opts = {}) {
     ENGR_MAX = 3,
     ENH_BASE = [20, 30, 50, 80, 120];
   const enhCost = (w) => Math.round(ENH_BASE[w.rar] * Math.pow(1.3, w.lv || 0));
+  // 刻印。w は付きやすさ（強い効果ほど小さい）、r は付いたときの幅。伸びるときは幅の4割ほど、max まで。
+  // 「○%で」の効果は、攻撃が当たったときに引く（追撃・落雷・残り火・雷鳴で当てた分では引かない）
   const ENGR = {
-    critD: { t: "会心のダメージ", r: [15, 30] },
-    boss: { t: "ボスへのダメージ", r: [8, 16] },
-    // 倒したとき、この確率でハート1つ回復
-    kheal: { t: "倒すと回復", r: [4, 8] },
-    // 減っているハート1つごとに攻撃力が上がる
-    fury: { t: "背水", r: [4, 7] },
+    atkP: { t: "攻撃力", w: 10, r: [5, 10], max: 40, d: (v) => `攻撃力 +${v}%` },
+    move: { t: "移動の速さ", w: 9, r: [4, 8], max: 30, d: (v) => `移動の速さ +${v}%` },
+    crit: { t: "会心率", w: 9, r: [3, 6], max: 25, d: (v) => `会心率 +${v}%` },
+    critD: { t: "会心のダメージ", w: 8, r: [15, 30], max: 120, d: (v) => `会心のダメージ +${v}%` },
+    boss: { t: "ボスへのダメージ", w: 7, r: [8, 16], max: 60, d: (v) => `ボスへのダメージ +${v}%（中ボスも）` },
+    first: { t: "先制", w: 7, r: [25, 50], max: 150, d: (v) => `体力が満タンの敵へのダメージ +${v}%` },
+    finish: { t: "とどめ", w: 7, r: [20, 40], max: 120, d: (v) => `体力が4分の1以下の敵へのダメージ +${v}%` },
+    fury: { t: "背水", w: 6, r: [4, 7], max: 20, d: (v) => `背水（減ったハート1つごとに攻撃力 +${v}%）` },
+    dash: { t: "身軽", w: 7, r: [10, 20], max: 45, d: (v) => `回避の間隔 −${v}%` },
+    kheal: { t: "倒すと回復", w: 5, r: [4, 8], max: 20, d: (v) => `倒すと ${v}% で体力 +1` },
+    follow: { t: "追撃", w: 5, r: [8, 15], max: 40, d: (v) => `${v}% で追撃（攻撃力の60%）` },
+    thunder: { t: "落雷", w: 4, r: [6, 12], max: 30, d: (v) => `${v}% で近くの敵に雷（攻撃力の120%）` },
+    poison: { t: "毒", w: 6, r: [15, 30], max: 70, d: (v) => `${v}% で毒（3秒・攻撃力の20%ずつ）` },
+    slow: { t: "鈍足", w: 6, r: [15, 30], max: 70, d: (v) => `${v}% で敵を遅くする（2秒）` },
+    weak: { t: "弱体", w: 4, r: [10, 20], max: 50, d: (v) => `${v}% で敵の攻撃 −1（3秒・最低1）` },
+    stun: { t: "気絶", w: 2, r: [4, 8], max: 20, d: (v) => `${v}% で敵を気絶（1秒・ボスには効かない）` },
+    burst: { t: "爆ぜる", w: 3, r: [20, 40], max: 80, d: (v) => `倒した敵が ${v}% で爆ぜる（まわりに攻撃力の80%）` },
+    ward: { t: "守護", w: 2, r: [4, 8], max: 20, d: (v) => `${v}% で受けるダメージを防ぐ` },
   };
-  const engrText = (f) =>
-    f.k === "kheal"
-      ? `倒すと ${f.v}% で体力 +1`
-      : f.k === "fury"
-        ? `背水（減ったハート1つごとに攻撃力 +${f.v}%）`
-        : `${ENGR[f.k].t} +${f.v}%`;
+  const engrText = (f) => ENGR[f.k].d(f.v);
   const wname = (w) => w.name + (w.lv ? ` +${w.lv}` : "");
   const mrf = (a, b) => a + Math.random() * (b - a);
   function enhance(w) {
@@ -1369,8 +1378,10 @@ export function startAbyss(root, opts = {}) {
     for (let n = 0; n < (great ? 2 : 1); n++) {
       const opts = [];
       if (!mile) opts.push(["atk", 50]);
+      // 節目でも、刻印が3つとも上限なら攻撃力を上げる
+      if (mile && en.length >= ENGR_MAX && en.every((f) => f.v >= ENGR[f.k].max)) opts.push(["atk", 1]);
       if (en.length < ENGR_MAX) opts.push(["new", mile ? 60 : 22]);
-      if (en.length) opts.push(["grow", mile ? 40 : 28]);
+      if (en.some((f) => f.v < ENGR[f.k].max)) opts.push(["grow", mile ? 40 : 28]);
       let r = Math.random() * opts.reduce((a, o) => a + o[1], 0),
         k = opts[0][0];
       for (const o of opts)
@@ -1384,15 +1395,22 @@ export function startAbyss(root, opts = {}) {
         w.ea = (w.ea || 0) + g;
         out.push(`攻撃力 +${g}`);
       } else if (k === "new") {
-        const free = Object.keys(ENGR).filter((q) => !en.some((f) => f.k === q)),
-          q = free[(Math.random() * free.length) | 0],
-          d = ENGR[q];
+        const free = Object.keys(ENGR).filter((q) => !en.some((f) => f.k === q));
+        let r2 = Math.random() * free.reduce((a, q) => a + ENGR[q].w, 0),
+          q = free[0];
+        for (const x of free)
+          if ((r2 -= ENGR[x].w) < 0) {
+            q = x;
+            break;
+          }
+        const d = ENGR[q];
         en.push({ k: q, v: Math.round(mrf(d.r[0], d.r[1])) });
         out.push(`刻印「${d.t}」が付いた`);
       } else {
-        const f = en[(Math.random() * en.length) | 0],
+        const can = en.filter((f) => f.v < ENGR[f.k].max),
+          f = can[(Math.random() * can.length) | 0],
           d = ENGR[f.k],
-          g = Math.max(1, Math.round(mrf(d.r[0], d.r[1]) * 0.4));
+          g = Math.max(1, Math.min(d.max - f.v, Math.round(mrf(d.r[0], d.r[1]) * 0.4)));
         f.v += g;
         out.push(`刻印「${d.t}」が伸びた（+${g}）`);
       }
@@ -1413,21 +1431,21 @@ export function startAbyss(root, opts = {}) {
       if (f.k === "slay") slay[f.a] += f.v;
       else a[f.k] += f.v;
     }
-    const e = { critD: 0, boss: 0, kheal: 0, fury: 0 };
+    const e = Object.fromEntries(Object.keys(ENGR).map((k) => [k, 0]));
     for (const f of w.en || []) e[f.k] += f.v;
     const up = (k) => (save[k] || 0) * UPS.find((u) => u.k === k).step;
     return {
       ...a,
       ...e,
       slay,
-      crit: a.crit + up("critLv"),
+      crit: a.crit + e.crit + up("critLv"),
       // 会心は初め2倍。刻印と拠点の強化で伸びる
       critM: 2 + (e.critD + up("critDLv")) / 100,
       // 攻撃の強化は1段で +6%（武器の攻撃力にかける。深い階でも効き目が変わらないように）
-      atk: w.atk * (1 + (a.atkP + save.atkLv * ATK_UP) / 100),
+      atk: w.atk * (1 + (a.atkP + e.atkP + save.atkLv * ATK_UP) / 100),
       cd: TYPES[w.type].cd / (1 + (a.spd + up("spdLv")) / 100),
       max: 6 + save.hpLv + a.hp,
-      mv: 74 * (1 + (a.move + up("moveLv")) / 100),
+      mv: 74 * (1 + (a.move + e.move + up("moveLv")) / 100),
       type: w.type,
       skill: w.skill,
     };
@@ -2276,11 +2294,11 @@ export function startAbyss(root, opts = {}) {
         e.tx = P.x;
         e.ty = P.y;
         const wt = WIND[e.mv] / k;
-        if (e.mv === "leap") warns.push({ x: P.x, y: P.y, r: 38, t: wt, max: wt, dmg: e.dmg, c: "#7cbf5a" });
-        if (e.mv === "slam") warns.push({ x: e.x, y: e.y, r: 52, t: wt, max: wt, dmg: e.dmg, c: "#b08a74" });
+        if (e.mv === "leap") warns.push({ x: P.x, y: P.y, r: 38, t: wt, max: wt, dmg: edmg(e), c: "#7cbf5a" });
+        if (e.mv === "slam") warns.push({ x: e.x, y: e.y, r: 52, t: wt, max: wt, dmg: edmg(e), c: "#b08a74" });
         if (e.mv === "blink") {
           // 消えて、予告の円の所に現れる
-          warns.push({ x: P.x, y: P.y, r: 30, t: wt, max: wt, dmg: e.dmg, c: "#b07ae8" });
+          warns.push({ x: P.x, y: P.y, r: 30, t: wt, max: wt, dmg: edmg(e), c: "#b07ae8" });
           burst(e.x, e.y - 10, "#2e1c48", 16, 70);
         }
         if (e.mv === "icicle")
@@ -2291,7 +2309,7 @@ export function startAbyss(root, opts = {}) {
               r: 18,
               t: wt + i * 0.12,
               max: wt + i * 0.12,
-              dmg: e.dmg,
+              dmg: edmg(e),
               c: "#bfe8ff",
               ice: 1,
             });
@@ -2303,7 +2321,7 @@ export function startAbyss(root, opts = {}) {
               r: 20,
               t: wt,
               max: wt,
-              dmg: e.dmg,
+              dmg: edmg(e),
               c: "#ff8a2a",
               fire: 1,
             });
@@ -2721,6 +2739,8 @@ export function startAbyss(root, opts = {}) {
   function deal(e, base, dx, dy, proc) {
     let d = base * (1 + ST.slay[e.b.a] / 100) * (1 + (ST.fury * Math.max(0, ST.max - P.hp)) / 100);
     if (e.b.boss) d *= 1 + ST.boss / 100;
+    if (ST.first && e.hp >= e.max) d *= 1 + ST.first / 100;
+    if (ST.finish && e.hp <= e.max / 4) d *= 1 + ST.finish / 100;
     const crit = Math.random() * 100 < 5 + ST.crit;
     if (crit) d *= ST.critM;
     d = Math.max(1, Math.round(d));
@@ -2740,6 +2760,7 @@ export function startAbyss(root, opts = {}) {
       nums.push({ x: P.x, y: P.y - 18, t: 0.6, s: "+1", c: "#7be07b" });
     }
     if (!proc) return;
+    engrProc(e, dx, dy);
     if (ST.skill === "fire") {
       e.burn = 2;
       e.bt = 0.5;
@@ -2757,6 +2778,42 @@ export function startAbyss(root, opts = {}) {
       sfx(1400, 0.1, "sawtooth", 0.02, -1000);
     }
   }
+  const chance = (v) => v > 0 && Math.random() * 100 < v;
+  // 攻撃が当たったときの刻印の効果
+  function engrProc(e, dx, dy) {
+    if (chance(ST.poison)) {
+      e.poison = 3;
+      e.pt = 0.5;
+      e.pd = Math.max(1, Math.round(ST.atk * 0.2));
+    }
+    if (chance(ST.slow)) e.slow = 2;
+    if (chance(ST.weak)) e.weak = 3;
+    if (!e.b.boss && chance(ST.stun)) {
+      e.stun = 1;
+      nums.push({ x: e.x, y: e.y - 20, t: 0.5, s: "+", c: "#ffe14a" });
+    }
+    if (chance(ST.follow))
+      setTimeout(() => {
+        if (e.dead || e.hp <= 0 || mode !== "play") return;
+        sparks.push({ x: e.x + R(7) - 3, y: e.y - 6, t: 0.14 });
+        deal(e, ST.atk * 0.6, dx, dy, false);
+        sfx(700, 0.05, "square", 0.03, -300);
+        reap();
+      }, 110);
+    if (chance(ST.thunder)) {
+      const o = foes
+        .filter((f) => !f.dead && f.hp > 0 && Math.hypot(f.x - P.x, f.y - P.y) < 90)
+        .sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))[0];
+      if (o) {
+        bolts.push({ x1: o.x + R(9) - 4, y1: o.y - 70, x2: o.x, y2: o.y - 4, t: 0.22, c: "#fff6a8" });
+        burst(o.x, o.y - 2, "#fff6a8", 10, 90);
+        deal(o, ST.atk * 1.2, 0, 0, false);
+        sfx(1600, 0.14, "sawtooth", 0.03, -1400);
+      }
+    }
+  }
+  // 敵の攻撃力。弱体の刻印がかかっている間は1下がる（最低1）
+  const edmg = (e) => (e.weak > 0 ? Math.max(1, e.dmg - 1) : e.dmg);
   function reap() {
     for (const e of foes)
       if (e.hp <= 0 && !e.dead) {
@@ -2769,6 +2826,13 @@ export function startAbyss(root, opts = {}) {
     if (ST.kheal && Math.random() * 100 < ST.kheal && P.hp < ST.max) {
       P.hp++;
       nums.push({ x: P.x, y: P.y - 18, t: 0.6, s: "+1", c: "#7be07b" });
+    }
+    if (chance(ST.burst) && !e.b.boss) {
+      burst(e.x, e.y - 4, "#ff9a3a", 18, 130);
+      rings.push({ x: e.x, y: e.y, t: 0, T: 0.35, r: 30, c: "#ff9a3a" });
+      sfx(120, 0.2, "sawtooth", 0.05, -60);
+      for (const o of foes)
+        if (o !== e && !o.dead && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) < 32) deal(o, ST.atk * 0.8, 0, 0, false);
     }
     if (e.b.boss) return bossDown(e);
     burst(e.x, e.y - 4, e.b.c, 16, 110);
@@ -2835,7 +2899,12 @@ export function startAbyss(root, opts = {}) {
       "M で開く大きな地図に、歩いていない所と敵も出す（常に出す地図は探索した所だけのまま）",
       "地図",
     ],
-    ["keys", "確認用のキー", "N ですぐ下の階へ・G で無敵の切り替え・L で伝説の武器を落とす", "キー"],
+    [
+      "keys",
+      "確認用のキー",
+      "N ですぐ下の階へ・G で無敵の切り替え・L で伝説の武器を落とす・H で近くに敵を出す",
+      "キー",
+    ],
     ["info", "敵の情報を出す", "敵の上に体力・攻撃力・次の攻撃までの秒数を出す", "情報"],
     ["slow", "ゆっくり（0.5倍）", "敵の攻撃の速さを見るため。全体の時間がゆっくりになる", "ゆっくり"],
   ];
@@ -2850,6 +2919,13 @@ export function startAbyss(root, opts = {}) {
       log("帰還が止まった", "#ff6b6b");
     }
     if (ST.guard && dmg >= 2) dmg -= 1;
+    if (chance(ST.ward)) {
+      // 守護の刻印: ダメージを受けず、短い無敵だけ付く
+      P.inv = 0.5;
+      rings.push({ x: P.x, y: P.y, t: 0, T: 0.35, r: 16, c: "#8fe0c8" });
+      sfx(1200, 0.1, "triangle", 0.04, 400);
+      return;
+    }
     if (god()) {
       // 無敵でも、受けるはずだったダメージを灰色で出す（敵の攻撃力を確かめるため）
       P.inv = 0.3;
@@ -2877,7 +2953,7 @@ export function startAbyss(root, opts = {}) {
   function dash() {
     if (P.dashCd > 0 || P.dashT > 0 || mode !== "play") return;
     P.dashT = 0.17;
-    P.dashCd = 0.75;
+    P.dashCd = 0.75 * (1 - ST.dash / 100);
     sfx(300, 0.08, "triangle", 0.03, 200);
   }
   function potion() {
@@ -3622,6 +3698,16 @@ export function startAbyss(root, opts = {}) {
     if (cheat("keys") && k === "n") descend();
     // 確認用: 足元に伝説の武器を落とす（出たときの演出を見るため）
     if (cheat("keys") && k === "l") dropWeapon(P.x + 14, P.y, makeWeapon(floor, 4));
+    // 確認用: 近くに骸骨を3体出す（刻印の効き目を見るため）
+    if (cheat("keys") && k === "h")
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * 6.28,
+          f = mkFoe("skel", P.x + Math.cos(a) * 40, P.y + Math.sin(a) * 40, floor);
+        if (!solid(f.x, f.y)) {
+          f.aware = true;
+          foes.push(f);
+        }
+      }
     if (cheat("keys") && k === "g") {
       save.cheats.god = !save.cheats.god;
       persist();
@@ -3903,14 +3989,31 @@ export function startAbyss(root, opts = {}) {
       }
     }
     shots = shots.filter((s) => s.l > 0);
+    const rdt = dt;
     for (const e of foes) {
-      e.flash -= dt;
+      // 刻印の状態。毒は固定ダメージ、鈍足は遅く（ボスは少しだけ）、気絶は止まる（ボスにはかからない）
+      if (e.poison > 0) {
+        e.poison -= rdt;
+        e.pt -= rdt;
+        if (Math.random() < rdt * 10)
+          parts.push({ x: e.x + R(7) - 3, y: e.y - 4, vx: 0, vy: -18, l: 0.5, c: "#8be04a", g: 0 });
+        if (e.pt <= 0) {
+          e.pt = 0.5;
+          e.hp -= e.pd;
+          nums.push({ x: e.x, y: e.y - 14, t: 0.5, s: String(e.pd), c: "#8be04a" });
+        }
+      }
+      if (e.slow > 0) e.slow -= rdt;
+      if (e.weak > 0) e.weak -= rdt;
+      if (e.stun > 0) e.stun -= rdt;
+      const dt = rdt * (e.stun > 0 ? 0 : e.slow > 0 ? (e.b.boss ? 0.8 : 0.55) : 1);
+      e.flash -= rdt;
       e.t += dt;
       e.cd -= dt;
       const b = e.b;
       if (e.burn > 0) {
-        e.burn -= dt;
-        e.bt -= dt;
+        e.burn -= rdt;
+        e.bt -= rdt;
         if (Math.random() < dt * 20)
           parts.push({ x: e.x + R(7) - 3, y: e.y - 6, vx: 0, vy: -30, l: 0.4, c: "#ff8a2a", g: 0 });
         if (e.bt <= 0) {
@@ -3993,19 +4096,19 @@ export function startAbyss(root, opts = {}) {
                 vx: (ux * c - uy * s) * 55,
                 vy: (ux * s + uy * c) * 55,
                 l: 2.4,
-                dmg: e.dmg,
+                dmg: edmg(e),
                 c: "#c9e86a",
               });
             }
             sfx(260, 0.15, "triangle", 0.03, -100);
           } else if (b.shot === "ice") {
             e.cd = 1.8;
-            eshots.push({ x: e.x, y: e.y - 6, vx: ux * 90, vy: uy * 90, l: 2, dmg: e.dmg, c: "#bfe8ff", ice: 1 });
+            eshots.push({ x: e.x, y: e.y - 6, vx: ux * 90, vy: uy * 90, l: 2, dmg: edmg(e), c: "#bfe8ff", ice: 1 });
             sfx(900, 0.12, "triangle", 0.025, -500);
           } else if (b.shot === "gaze") {
             e.cd = 2.4;
             for (const sp of [70, 88, 106])
-              eshots.push({ x: e.x, y: e.y - 6, vx: ux * sp, vy: uy * sp, l: 2.2, dmg: e.dmg, c: "#d070ff" });
+              eshots.push({ x: e.x, y: e.y - 6, vx: ux * sp, vy: uy * sp, l: 2.2, dmg: edmg(e), c: "#d070ff" });
             sfx(220, 0.2, "sine", 0.04, 180);
           } else if (b.shot === "shard") {
             e.cd = 2.8;
@@ -4018,7 +4121,7 @@ export function startAbyss(root, opts = {}) {
                 vx: Math.cos(a) * 50,
                 vy: Math.sin(a) * 50,
                 l: 2.6,
-                dmg: e.dmg,
+                dmg: edmg(e),
                 c: "#8fd3ff",
                 ice: 1,
               });
@@ -4026,7 +4129,7 @@ export function startAbyss(root, opts = {}) {
             sfx(1300, 0.15, "triangle", 0.02, -700);
           } else {
             e.cd = 1.9;
-            eshots.push({ x: e.x, y: e.y - 6, vx: ux * 95, vy: uy * 95, l: 2, dmg: e.dmg, c: "#ff8a2a", fire: 1 });
+            eshots.push({ x: e.x, y: e.y - 6, vx: ux * 95, vy: uy * 95, l: 2, dmg: edmg(e), c: "#ff8a2a", fire: 1 });
             sfx(340, 0.12, "sawtooth", 0.025, -150);
           }
           e.flash = 0.08;
@@ -4041,7 +4144,7 @@ export function startAbyss(root, opts = {}) {
             shake = Math.max(shake, 6);
             burst(e.x, e.y + 2, "#b08a74", 22, 120);
             sfx(70, 0.3, "sawtooth", 0.06, -30);
-            if (d < 34 && P.inv <= 0 && P.dashT <= 0) hurt(e.dmg, ux, uy);
+            if (d < 34 && P.inv <= 0 && P.dashT <= 0) hurt(edmg(e), ux, uy);
           }
         } else if (e.aware) {
           if (d < 38 && e.cd <= 0) {
@@ -4052,8 +4155,8 @@ export function startAbyss(root, opts = {}) {
       }
       if (Math.abs(vx) > 3 && e.state !== 2) e.face = vx > 0 ? 1 : -1;
       // 触れただけなら1。突進中（ボスは突進の技）だけ、その敵の攻撃力
-      if (d < e.r + 5 && !(e.z > 4) && P.inv <= 0 && P.dashT <= 0 && mode === "play")
-        hurt(e.state === 2 || (b.boss && e.mv === "charge" && e.ph === 1) ? e.dmg : 1, ux, uy);
+      if (d < e.r + 5 && !(e.z > 4) && !(e.stun > 0) && P.inv <= 0 && P.dashT <= 0 && mode === "play")
+        hurt(e.state === 2 || (b.boss && e.mv === "charge" && e.ph === 1) ? edmg(e) : 1, ux, uy);
     }
     reap();
     for (const s of eshots) {
@@ -4337,6 +4440,25 @@ export function startAbyss(root, opts = {}) {
     else if (atk.type === "sword") drawSword(x, hy, atk.a, k, atk.sw);
     else drawBow(x, hy, atk.a, k);
   }
+  // 刻印の状態の印。気絶は頭の上を回る星、弱体は紫の下向きの印、鈍足は足元の青い線
+  function foeMarks(o, x, y) {
+    const top = y - (o.b.boss ? o.b.size : o.b.big ? 24 : 16) - 1;
+    if (o.stun > 0)
+      for (let i = 0; i < 2; i++) {
+        const a = time * 8 + i * Math.PI;
+        dot("#ffe14a", x + Math.cos(a) * 5, top + Math.sin(a) * 1.5);
+      }
+    if (o.weak > 0) {
+      dot("#c77dff", x - 1, top - 3);
+      dot("#c77dff", x + 1, top - 3);
+      dot("#c77dff", x, top - 2);
+    }
+    if (o.slow > 0) {
+      ctx.fillStyle = "rgba(120,190,255,.8)";
+      ctx.fillRect(Math.round(x - 4), Math.round(y + 5), 3, 1);
+      ctx.fillRect(Math.round(x + 1), Math.round(y + 5), 3, 1);
+    }
+  }
   function blit(s, x, y, face, white, w = 16, h = 16) {
     const img = white ? (face < 0 ? s.wf : s.w) : face < 0 ? s.f : s.n;
     ctx.drawImage(img, Math.round(x - w / 2), Math.round(y - h + 4), w, h);
@@ -4617,6 +4739,7 @@ export function startAbyss(root, opts = {}) {
             o.flash > 0 ||
             (o.state === 1 && Math.floor(time * 16) % 2 === 0) ||
             (b.boss && o.mv !== "walk" && o.ph === 0 && o.wt < 0.3 && Math.floor(time * 16) % 2 === 0);
+        foeMarks(o, x, y);
         if (b.boss) {
           if (o.mv === "charge" && o.ph === 0) {
             ctx.strokeStyle = `rgba(255,60,40,${0.3 + Math.sin(time * 30) * 0.2})`;
@@ -4749,7 +4872,7 @@ export function startAbyss(root, opts = {}) {
       ctx.fillRect(x - 1, y - 1, 2, 2);
     }
     for (const b of bolts) {
-      ctx.strokeStyle = "#bfe8ff";
+      ctx.strokeStyle = b.c || "#bfe8ff";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(b.x1 - ox, b.y1 - oy);
@@ -4821,7 +4944,7 @@ export function startAbyss(root, opts = {}) {
           : ["shoot", "lunge", "slam"].includes(e.b.ai)
             ? `次 ${Math.max(0, e.cd).toFixed(1)}s`
             : "";
-        const lines = [`HP ${Math.max(0, Math.ceil(e.hp))}/${e.max}`, `攻 ${e.dmg}${next ? ` ${next}` : ""}`];
+        const lines = [`HP ${Math.max(0, Math.ceil(e.hp))}/${e.max}`, `攻 ${edmg(e)}${next ? ` ${next}` : ""}`];
         ctx.fillStyle = "rgba(0,0,0,.65)";
         ctx.fillRect(x - 28, y - 16, 56, 17);
         ctx.fillStyle = "#ffe08a";
