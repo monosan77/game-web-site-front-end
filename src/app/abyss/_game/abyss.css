@@ -972,3 +972,16 @@
   margin: 4px 0 0;
   padding-left: 18px;
 }
+
+/* 倉庫を広げる */
+.abyss .base .storeh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+}
+.abyss .base .storeh h3 {
+  margin: 0;
+}

@@ -59,6 +59,8 @@ export function startAbyss(root, opts = {}) {
     hpLv: 0,
     atkLv: 0,
     potions: 0,
+    // 倉庫を広げた段数（storeMax）
+    storeLv: 0,
     // 持ち込みの道具（拠点で買い、次に潜るときに持っていく）
     tools: { map: 0, torch: 0, ret: 0 },
     deepest: 0,
@@ -2420,7 +2422,7 @@ export function startAbyss(root, opts = {}) {
     save.hpLv = cap;
     save.atkLv = cap;
     save.potions = 3;
-    if (save.store.length < STORE_MAX) save.store.push(save.equip);
+    if (save.store.length < storeMax()) save.store.push(save.equip);
     save.equip = makeWeapon(ar * 10 + 5, 1, "sword");
     save.equip.aff = [];
     save.equip.name = `標準の剣（地下${ar * 10 + 1}〜${ar * 10 + 10}階用）`;
@@ -2501,7 +2503,10 @@ export function startAbyss(root, opts = {}) {
   const costHp = () => 30 + save.hpLv * 40,
     costAtk = () => 40 + save.atkLv * 60,
     COST_POT = 25,
-    STORE_MAX = 30;
+    STORE_BASE = 30;
+  // 倉庫を広げる。1段ごとに +10本、3段まで（30→60本）。値段は段ごとに上がる
+  const STORE_UP = [150, 300, 600],
+    storeMax = () => STORE_BASE + 10 * Math.min(STORE_UP.length, save.storeLv || 0);
   // 鍛冶屋の引き直し。値段はレア度で決まり、同じ武器を引き直すたびに半分ずつ上がる（w.rr が回数）
   const FORGE_BASE = [0, 60, 120, 200, 300];
   const forgeCost = (w) => Math.round(FORGE_BASE[w.rar] * (1 + 0.5 * (w.rr || 0)));
@@ -2559,7 +2564,7 @@ export function startAbyss(root, opts = {}) {
       gd += Math.floor((g.gold || 0) / 2);
       for (const w of g.weps || []) {
         wn++;
-        if (save.store.length < STORE_MAX) save.store.push(w);
+        if (save.store.length < storeMax()) save.store.push(w);
         else {
           save.bank += w.value;
           sold++;
@@ -2623,7 +2628,11 @@ export function startAbyss(root, opts = {}) {
     <h3 style="margin-top:0">装備中</h3>${wcard(save.equip)}
     ${forgeBtn(save.equip) ? `<div class="btns">${forgeBtn(save.equip)}</div>` : ""}
     ${forgePanel()}
-    <h3>倉庫（${save.store.length}／${STORE_MAX}）</h3>
+    <div class="storeh"><h3>倉庫（${save.store.length}／${storeMax()}）</h3>${
+      (save.storeLv || 0) < STORE_UP.length
+        ? `<button data-a="storeup" ${save.bank < STORE_UP[save.storeLv || 0] ? "disabled" : ""}>倉庫を広げる（+10本・金 ${STORE_UP[save.storeLv || 0]}）</button>`
+        : '<span class="capped">最大</span>'
+    }</div>
     ${
       save.store.length
         ? `<div class="wlist">${save.store
@@ -2692,7 +2701,7 @@ export function startAbyss(root, opts = {}) {
     save.equip = P.w;
     let sold = 0;
     for (const w of P.bag) {
-      if (save.store.length < STORE_MAX) save.store.push(w);
+      if (save.store.length < storeMax()) save.store.push(w);
       else {
         save.bank += w.value;
         sold++;
@@ -2751,6 +2760,12 @@ export function startAbyss(root, opts = {}) {
         save.store.push(save.equip);
         save.equip = w;
         storeSel = null;
+      }
+    } else if (a === "storeup") {
+      const lv = save.storeLv || 0;
+      if (lv < STORE_UP.length && save.bank >= STORE_UP[lv]) {
+        save.bank -= STORE_UP[lv];
+        save.storeLv = lv + 1;
       }
     } else if (a === "forge") {
       const w = baseW(b.dataset.id);
