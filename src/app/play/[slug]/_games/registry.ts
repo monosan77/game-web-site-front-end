@@ -380,6 +380,19 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "同じ絵柄の2枚を順にタップ",
     },
   },
+  "make-ten": {
+    component: dynamic(() => import("@/app/play/[slug]/_games/makeTen/MakeTenGame").then((mod) => mod.MakeTenGame), {
+      ssr: false,
+    }),
+    // 制限時間のあるゲーム。一時停止中は数字を伏せる
+    pausable: true,
+    size: "full",
+    sound: true,
+    controls: {
+      pointer: "数字をドラッグで四角く囲み、合計が10なら離すと消える ・ スペースで一時停止",
+      touch: "数字を指でなぞって四角く囲み、合計が10なら離すと消える",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {

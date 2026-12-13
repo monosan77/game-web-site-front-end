@@ -167,6 +167,11 @@ import は `@/` から始める（相対パスは使わない）。
   - 線を伸ばす・戻すなどの判断はゲーム側で行う。`onEnter` で受け付けられないマス（壁・となりでないマス）は無視すればよい
   - 線を SVG で描くときは、マスのすき間を `gap` ではなくマスの内側の余白（`p-[3px]`）で作る。マスの中心が `(列 + 0.5) / 列数` にそろい、`viewBox="0 0 列数 行数"` の座標でそのまま結べる
 
+`_games/useGridRect.ts`（10をつくるで追加）:
+
+- `useGridRect({ rows, cols, targetRef, onStart, onChange, onEnd })`: マス目をなぞって四角く囲む操作。押したマスと今のマスを角にした範囲（`{ top, left, bottom, right }`。両端を含む）を、変わるたびに `onChange(rect)` に渡し、離したら `onEnd(rect, canceled)` に渡す。盤面の外まで指を動かしたら、端のマスまでの範囲にする
+  - 横長の画面で行と列を入れかえて表示するときは、範囲の上下と左右を入れかえるだけで、盤面の向きの範囲になる（10をつくるの `swapRect`）
+
 `_games/playingCards.ts` と `_games/PlayingCard.tsx`（ソリティアで追加）:
 
 - カードは 0〜51 の番号（÷13 の商がマーク、余り＋1 が数字）。マークの並びは ♠♥♦♣ で、`isRed`・`rankLabel`・`cardName`（読み上げ用）・`shuffledDeck` がある

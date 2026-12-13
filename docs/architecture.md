@@ -230,7 +230,7 @@ app/contents/[slug]
 - 時間で進むゲームは `registry.ts` で `pausable: true` にする。外枠が一時停止ボタン・スペースキー・タブ切り替え時の自動停止を受け持ち、ゲーム本体は `paused` の間は時間を進めず操作も受け付けない。スペースをゲームの操作に使う場合は、`pauseKeys` で一時停止のキーと案内のキー名を変える（例: ブロックドロップは P / Esc）
 - 盤面の最大幅は registry の `size` で決める（`compact` 480px / `wide` 画面の高さに収まる範囲で 720px / `full` 1080px）。`full` は横に長い盤面向けで、画面の高さに収めるのはゲーム側で行う（例: 二角取りは、幅と画面の高さから牌の大きさを決め、縦長の画面では行と列を入れかえる。ひとりビリヤードは、横長の画面で台を横向きに描く）
 - スマホで画面に出す操作ボタンは `_games/HoldButton.tsx` を使う。押した瞬間（`onPress`）と離した瞬間（`onRelease`）を伝え、押しっぱなしの連続移動などはゲーム側で扱う
-- 方向入力（矢印キー / WASD / スワイプ）は `_games/useDirectionControls.ts`、指・マウスの位置での操作（パドルなど）とタップは `_games/usePointerControls.ts`、マス目のゲームでのマスのタップ・マスからのスワイプ・長押し・右クリックは `_games/useGridPointer.ts`、物を持って運んで置く操作（ドラッグ＆ドロップ。指で操作するときは指より上に表示する）は `_games/useDragDrop.ts`、マス目をなぞる操作（線をつなぐ。速く動かして飛ばしたマスも1マスずつ順に伝える）は `_games/useGridTrace.ts` を共通で使う
+- 方向入力（矢印キー / WASD / スワイプ）は `_games/useDirectionControls.ts`、指・マウスの位置での操作（パドルなど）とタップは `_games/usePointerControls.ts`、マス目のゲームでのマスのタップ・マスからのスワイプ・長押し・右クリックは `_games/useGridPointer.ts`、物を持って運んで置く操作（ドラッグ＆ドロップ。指で操作するときは指より上に表示する）は `_games/useDragDrop.ts`、マス目をなぞる操作（線をつなぐ。速く動かして飛ばしたマスも1マスずつ順に伝える）は `_games/useGridTrace.ts`、マス目をなぞって四角く囲む操作（範囲を選ぶ）は `_games/useGridRect.ts` を共通で使う
 - トランプを使うゲームは、カードの番号・マーク・数字・切り混ぜを `_games/playingCards.ts`、カード1枚の見た目（表・裏。大きさは親で決め、文字はカードの幅に合わせて変わる）を `_games/PlayingCard.tsx` で共通にする（ソリティアから使用）
 - CPU と順番に打つゲームは、CPU の手番を `_games/useCpuTurn.ts`（手番ごとの番号が変わると、少し「考えて」から `think()` の手を `onMove` に渡す。考える時間には計算時間も含める。リスタートで考え中の手を捨てる）、手番の表示（両者の名前・印・石の数などの値と、手番の側の強調・「考え中…」）を `_games/TurnIndicator.tsx` で共通にする（リバーシから使用）。CPU の手番の間に操作を受け付けないのはゲーム側で行う
 - Canvas のゲームの演出（破片・得点の浮き上がり・広がる輪・画面の揺れ）は `_games/canvasEffects.ts` を使う。ルールとは分け、ゲームループで時間を進めて描画の最後に描く（スターシューターから使用。ブロック崩し・ブロックドロップ・エンドレスジャンプは、それぞれの draw.ts に同じような演出を持っている）
@@ -314,6 +314,7 @@ src
 │   │           ├── useGridPointer.ts
 │   │           ├── useDragDrop.ts
 │   │           ├── useGridTrace.ts
+│   │           ├── useGridRect.ts
 │   │           ├── canvasEffects.ts
 │   │           ├── HoldButton.tsx
 │   │           ├── playingCards.ts
