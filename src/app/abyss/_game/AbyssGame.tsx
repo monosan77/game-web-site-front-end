@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dotGothic } from "@/components/abyss/font";
 import { startAbyss } from "./engine";
-import { PauseMenu } from "./PauseMenu";
+import { type AbyssBlessings, PauseMenu } from "./PauseMenu";
 import { type AbyssRecord, TitleScreen } from "./TitleScreen";
 import { useAbyssSettings } from "./useAbyssSettings";
 import "./abyss.css";
@@ -40,12 +40,17 @@ export function AbyssGame() {
   const [fullscreen, setFullscreen] = useState(false);
   // ゲーム中に Esc で一時停止している
   const [paused, setPaused] = useState(false);
+  // 一時停止したときの祝福（一時停止のメニューに出す）
+  const [blessings, setBlessings] = useState<AbyssBlessings | null>(null);
 
   useEffect(() => {
     if (!rootRef.current) return;
     // 音量と揺れの設定は、下の effect で渡す
     const ctl = startAbyss(rootRef.current, {
-      onPause: () => setPaused(true),
+      onPause: () => {
+        setBlessings(ctlRef.current?.blessings() ?? null);
+        setPaused(true);
+      },
       // 拠点の「スタート画面へ」。最も深く潜った階などを読み直してから出す
       onTitle: () => {
         setSave(readRecord());
@@ -131,6 +136,7 @@ export function AbyssGame() {
             <span>
               回復薬 <b id="hPot">0</b>
             </span>
+            <span id="hBless" style={{ display: "none" }}></span>
             <span title="1 地図の巻物・2 たいまつ・3 帰還の札">
               道具 <b id="hTool"></b>
             </span>
@@ -155,7 +161,7 @@ export function AbyssGame() {
           <div id="maphint">
             <span id="mapTitle"></span>　<span style={{ color: "#fff" }}>■階段</span>{" "}
             <span style={{ color: "#8fd3ff" }}>■帰還</span> <span style={{ color: "#ffd36b" }}>■宝箱</span>{" "}
-            <span style={{ color: "#9ac8e8" }}>■墓標</span>{" "}
+            <span style={{ color: "#c9a8ff" }}>■祭壇</span> <span style={{ color: "#9ac8e8" }}>■墓標</span>{" "}
             <span id="mapFoe" style={{ color: "#ff5f5f" }}>
               ■敵
             </span>{" "}
@@ -194,7 +200,8 @@ export function AbyssGame() {
             <kbd>Esc</kbd> 一時停止・設定
           </span>
           <span id="dbgKeys" style={{ display: "none", color: "#ff9a3a" }}>
-            確認用：<kbd>N</kbd> すぐ下の階へ　<kbd>G</kbd> 無敵　<kbd>L</kbd> 伝説を落とす　<kbd>H</kbd> 敵を出す
+            確認用：<kbd>N</kbd> すぐ下の階へ　<kbd>G</kbd> 無敵　<kbd>L</kbd> 伝説を落とす　<kbd>H</kbd> 敵を出す　
+            <kbd>B</kbd> 祭壇を出す
           </span>
         </footer>
       </div>
@@ -206,6 +213,7 @@ export function AbyssGame() {
           onFullscreenChange={changeFullscreen}
           onResume={resume}
           onAbandon={abandon}
+          blessings={blessings}
         />
       )}
       {onTitle && (

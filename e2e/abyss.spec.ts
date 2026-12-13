@@ -99,6 +99,21 @@ test("拠点で武器を強化すると +1 になり、強化の結果が出る"
   await expect(page.locator(".wcard .nm").first()).toHaveText("錆びた剣 +1");
 });
 
+test("潜り始めた階の祭壇で祝福を1つ選ぶと、HUD と一時停止のメニューに出る", async ({ page }) => {
+  await page.goto("/abyss/play");
+  await page.getByRole("button", { name: /はじめる/ }).click();
+  await page.getByRole("button", { name: /地下1階から潜る/ }).click();
+  await expect(page.locator("#prompt")).toContainText("祭壇に祈る");
+  await page.keyboard.press("e");
+  await expect(page.getByRole("heading", { name: "祭壇" })).toBeVisible();
+  await expect(page.locator(".bcard")).toHaveCount(3);
+  await page.keyboard.press("1");
+  await expect(page.locator("#hBless")).toContainText("祝福");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "祝福（1）" }).click();
+  await expect(page.getByRole("heading", { name: "祝福" })).toBeVisible();
+});
+
 test.describe("スマホの幅", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

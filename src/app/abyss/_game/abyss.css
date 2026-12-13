@@ -1223,3 +1223,85 @@
   font-weight: 400;
   color: #ff8a8a;
 }
+
+/* 祭壇で選ぶ祝福のカード */
+.abyss .bcards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 12px 0;
+}
+.abyss .bcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 170px;
+  padding: 12px;
+  border: 2px solid;
+  text-align: left;
+  white-space: normal;
+}
+.abyss .bcard b {
+  font-size: 20px;
+}
+.abyss .bcard small {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.abyss .bcard em {
+  font-style: normal;
+  font-size: 13px;
+}
+.abyss .bcard .bsys {
+  font-size: 14px;
+}
+.abyss .bcard .btier {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 14px;
+}
+.abyss .bcard kbd {
+  margin-top: auto;
+}
+.abyss .bown {
+  color: var(--dim);
+  font-size: 14px;
+}
+#hBless b {
+  margin-left: 4px;
+}
+@media (max-width: 760px) {
+  .abyss .bcards {
+    grid-template-columns: 1fr;
+  }
+}
+/* 一時停止のメニューの祝福の一覧 */
+.abyss-bless-panel {
+  max-width: 560px;
+}
+.abyss-bless-list {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.abyss-bless-list li {
+  display: grid;
+  gap: 2px;
+}
+.abyss-bless-list li.off {
+  opacity: 0.55;
+}
+.abyss-bless-list .sys {
+  font-size: 13px;
+}
+.abyss-bless-list.reso {
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+}

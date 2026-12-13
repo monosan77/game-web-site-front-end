@@ -1367,6 +1367,64 @@ export function startAbyss(root, opts = {}) {
     ward: { t: "守護", w: 2, r: [4, 8], max: 20, d: (v) => `${v}% で受けるダメージを防ぐ` },
   };
   const engrText = (f) => ENGR[f.k].d(f.v);
+  // 祝福: 潜っている間だけ効く強化。祭壇で3つから1つ選ぶ。拠点に戻る・倒れると消える。
+  // 系統（sys）が同じ祝福を2つ持つと「共鳴」が起き、系統ごとのボーナスが付く。tier は 0 小・1 中・2 大
+  const SYS = {
+    fire: { n: "炎", c: "#ff8a3a", r: "燃えている敵へのダメージ +30%" },
+    thunder: { n: "雷", c: "#fff16a", r: "雷に当たった敵が 0.3秒 気絶（ボスには効かない）" },
+    ice: { n: "氷", c: "#9fd8ff", r: "遅い・凍った敵への会心率 +25%" },
+    blood: { n: "血", c: "#ff5f6f", r: "倒すと体力 +1 の確率 +10%" },
+    wind: { n: "風", c: "#8fe0a0", r: "回避のあと 0.5秒、攻撃の速さ +50%" },
+    greed: { n: "欲", c: "#ffd36b", r: "拾う金 +30%" },
+    weapon: { n: "武器", c: "#d9d4c7" },
+    any: { n: "共通", c: "#d9d4c7" },
+  };
+  const BLESS = [
+    { k: "hidane", sys: "fire", tier: 0, t: "火種", d: "当てると15%で燃やす（2秒）" },
+    { k: "enshou", sys: "fire", tier: 1, t: "延焼", d: "燃えている敵が倒れると、まわりの敵に燃え移る" },
+    { k: "ashiato", sys: "fire", tier: 1, t: "炎の足跡", d: "回避した跡に、1秒間炎が残る" },
+    { k: "gouka", sys: "fire", tier: 2, t: "業火", d: "燃えるダメージが2倍、燃える時間 +2秒" },
+    { k: "taiden", sys: "thunder", tier: 0, t: "帯電", d: "5回当てるごとに、近くの敵に雷（攻撃力の100%）" },
+    { k: "edawakare", sys: "thunder", tier: 1, t: "枝分かれ", d: "雷がもう1体に飛ぶ（攻撃力の60%）" },
+    { k: "seidenki", sys: "thunder", tier: 1, t: "静電気", d: "回避中にすり抜けた敵に雷（攻撃力の80%）" },
+    {
+      k: "shimo",
+      sys: "ice",
+      tier: 0,
+      t: "霜の刃",
+      d: "当てると20%で遅くする（2秒）。遅い敵にもう一度かかると1秒凍る",
+    },
+    { k: "yoroi", sys: "ice", tier: 1, t: "氷の鎧", d: "ダメージを受けると、まわりの敵が1秒凍る" },
+    { k: "saihyou", sys: "ice", tier: 2, t: "砕氷", d: "凍った敵に当てると砕けて大ダメージ（攻撃力の300%）" },
+    { k: "keiyaku", sys: "blood", tier: 1, t: "血の契約", d: "最大ハート −2、攻撃力 +35%" },
+    { k: "kyousen", sys: "blood", tier: 1, t: "狂戦士", d: "ハートが2以下のとき、攻撃の速さ +40%" },
+    { k: "fukutsu", sys: "blood", tier: 2, t: "不屈", d: "1回だけ、倒れずにハート1で耐える" },
+    { k: "shippuu", sys: "wind", tier: 0, t: "疾風", d: "移動の速さ +15%" },
+    { k: "nidan", sys: "wind", tier: 1, t: "二段回避", d: "回避を2回続けて出せる" },
+    { k: "zanzou", sys: "wind", tier: 2, t: "残像", d: "回避した場所に分身が残り、1.5秒まわりの敵を引きつける" },
+    { k: "kane", sys: "greed", tier: 0, t: "金の匂い", d: "拾う金 +25%" },
+    { k: "takara", sys: "greed", tier: 1, t: "宝の地図", d: "次の階から、宝箱 +1" },
+    { k: "hakaasari", sys: "greed", tier: 1, t: "墓あさり", d: "墓標の遺品の金が2倍" },
+    {
+      k: "zangeki",
+      sys: "weapon",
+      tier: 1,
+      t: "飛ぶ斬撃",
+      d: "剣を振ると、短い斬撃が前に飛ぶ（攻撃力の60%・貫く）",
+      only: "sword",
+    },
+    { k: "nagayari", sys: "weapon", tier: 1, t: "長槍", d: "槍の届く距離 +40%、ダメージ +15%", only: "spear" },
+    { k: "sanbon", sys: "weapon", tier: 1, t: "三本の矢", d: "矢が3本に広がる（左右の矢は攻撃力の60%）", only: "bow" },
+    { k: "megumi", sys: "any", tier: 0, t: "階の恵み", d: "次の階へ降りるたびに体力 +1" },
+    { k: "kusushi", sys: "any", tier: 0, t: "薬師", d: "回復薬の回復 +1、回復薬 +1" },
+  ];
+  const BL = Object.fromEntries(BLESS.map((b) => [b.k, b]));
+  const TIER = ["小", "中", "大"],
+    TCOL = ["#d9d4c7", "#5aa9ff", "#ffa62b"];
+  // 持っていて、今の武器で効く祝福か（武器だけの祝福は、その武器を持っているときだけ効く）
+  const has = (k) => P.bl.includes(k) && (!BL[k].only || BL[k].only === P.w.type);
+  const sysN = (sy) => P.bl.filter((k) => BL[k].sys === sy && has(k)).length;
+  const res = (sy) => sy !== "weapon" && sy !== "any" && sysN(sy) >= 2;
   const wname = (w) => w.name + (w.lv ? ` +${w.lv}` : "");
   const mrf = (a, b) => a + Math.random() * (b - a);
   function enhance(w) {
@@ -1434,6 +1492,11 @@ export function startAbyss(root, opts = {}) {
     const e = Object.fromEntries(Object.keys(ENGR).map((k) => [k, 0]));
     for (const f of w.en || []) e[f.k] += f.v;
     const up = (k) => (save[k] || 0) * UPS.find((u) => u.k === k).step;
+    // 祝福は潜っている間だけ（拠点では P.bl は空）
+    const bAtk = has("keiyaku") ? 1.35 : 1,
+      bMax = (has("keiyaku") ? 2 : 0) + (P.mpen || 0);
+    a.gold += (has("kane") ? 25 : 0) + (res("greed") ? 30 : 0);
+    e.kheal += res("blood") ? 10 : 0;
     return {
       ...a,
       ...e,
@@ -1442,10 +1505,10 @@ export function startAbyss(root, opts = {}) {
       // 会心は初め2倍。刻印と拠点の強化で伸びる
       critM: 2 + (e.critD + up("critDLv")) / 100,
       // 攻撃の強化は1段で +6%（武器の攻撃力にかける。深い階でも効き目が変わらないように）
-      atk: w.atk * (1 + (a.atkP + e.atkP + save.atkLv * ATK_UP) / 100),
+      atk: w.atk * (1 + (a.atkP + e.atkP + save.atkLv * ATK_UP) / 100) * bAtk,
       cd: TYPES[w.type].cd / (1 + (a.spd + up("spdLv")) / 100),
-      max: 6 + save.hpLv + a.hp,
-      mv: 74 * (1 + (a.move + e.move + up("moveLv")) / 100),
+      max: Math.max(1, 6 + save.hpLv + a.hp - bMax),
+      mv: 74 * (1 + (a.move + e.move + up("moveLv")) / 100) * (has("shippuu") ? 1.15 : 1),
       type: w.type,
       skill: w.skill,
     };
@@ -1682,6 +1745,10 @@ export function startAbyss(root, opts = {}) {
     slash = null,
     swing = 1,
     sparks = [],
+    // 祭壇・炎の足跡・残像の分身
+    altars = [],
+    flames = [],
+    decoy = null,
     // 足元に広がる光の輪（装備したとき・秘宝や伝説が出たとき）。t が負の間は出さない（遅れて出す）
     rings = [],
     // 伝説の武器が出たときの金色の光（画面全体）
@@ -1719,6 +1786,16 @@ export function startAbyss(root, opts = {}) {
     w: STARTER,
     bag: [],
     pend: null,
+    // 祝福（キーの並び）・代償の祭壇で減らした最大ハート・帯電の数・不屈を使ったか・回避のあとの速さ・二段回避の残り
+    bl: [],
+    mpen: 0,
+    hits: 0,
+    fuku: false,
+    haste: 0,
+    dch: 0,
+    rr: 0,
+    zapped: [],
+    ft: 0,
   };
   const iceAt = (x, y) => {
     if (!ice) return false;
@@ -1737,6 +1814,16 @@ export function startAbyss(root, opts = {}) {
   };
   const blocked = (x, y, r, f) =>
     solid(x - r, y - r, f) || solid(x + r, y - r, f) || solid(x - r, y + r, f) || solid(x + r, y + r, f);
+  // (x, y) から距離 r ほどの、ふつうの床の場所（見つからなければ (x, y)）
+  function nearSpot(x, y, r) {
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * 6.28 + 0.4,
+        px = x + Math.cos(a) * r,
+        py = y + Math.sin(a) * r;
+      if (tileAt(px, py) === 0 && !blocked(px, py, 6)) return { x: Math.round(px), y: Math.round(py) };
+    }
+    return { x, y };
+  }
   // 冒険者が立てない・立つとダメージを受ける床（水・穴・溶岩）
   const hazAt = (x, y) => {
     const t = tileAt(x, y);
@@ -2450,6 +2537,8 @@ export function startAbyss(root, opts = {}) {
     for (const [x, y] of door) map[y][x] = 0;
     if (floor < MAX_FLOOR) stairs = { kind: "stairs", x: 30 * T + 8, y: 18 * T + 8 };
     else setTimeout(() => banner("深淵はまだ続いている", "この先は準備中"), 2600);
+    // ボスの祭壇（良い祝福が出やすい）
+    altars.push({ kind: "altar", tier: "boss", ...nearSpot(30 * T + 8, 18 * T + 8, 34) });
     dropWeapon(
       e.x + 10,
       e.y,
@@ -2479,6 +2568,9 @@ export function startAbyss(root, opts = {}) {
     boss = null;
     door = null;
     fmod = null;
+    altars = [];
+    flames = [];
+    decoy = null;
     if (isBoss(n)) return bossGen(n, A);
     fmod = rnd() < 0.4 ? MODS[R(MODS.length)] : null;
     let d = null,
@@ -2638,10 +2730,20 @@ export function startAbyss(root, opts = {}) {
         });
     }
     chests = [];
-    for (let k = 0; k < 1 + (R(3) === 0 ? 1 : 0) + (fmod && fmod.k === "chest" ? 2 : 0); k++) {
+    for (
+      let k = 0;
+      k < 1 + (R(3) === 0 ? 1 : 0) + (fmod && fmod.k === "chest" ? 2 : 0) + (has("takara") ? 1 : 0);
+      k++
+    ) {
       const p = spot(10);
       chests.push({ kind: "chest", x: p.x, y: p.y, open: false });
     }
+    // 祭壇: 潜り始めた階は必ず（すぐ近くに）、ほかの階は40%。代償の祭壇は地下3階から12%
+    if (firstAltar) {
+      firstAltar = false;
+      altars.push({ kind: "altar", tier: "normal", ...nearSpot(P.x, P.y, 18) });
+    } else if (Math.random() < 0.4) altars.push({ kind: "altar", tier: "normal", ...spot(8) });
+    if (n >= 3 && Math.random() < 0.12) altars.push({ kind: "altar", tier: "curse", ...spot(8) });
     items = [];
     shots = [];
     eshots = [];
@@ -2700,7 +2802,7 @@ export function startAbyss(root, opts = {}) {
     P.dy = dy;
     if (Math.abs(dx) > 0.2) P.face = dx > 0 ? 1 : -1;
     P.dir = faceDir(dx, dy);
-    P.atkCd = ST.cd;
+    P.atkCd = ST.cd / (has("kyousen") && P.hp <= 2 ? 1.4 : 1) / (P.haste > 0 ? 1.5 : 1);
     strike(dx, dy, 1, true);
     if (ST.skill === "double") P.pend = { t: 0.13, dx, dy };
   }
@@ -2712,9 +2814,29 @@ export function startAbyss(root, opts = {}) {
     if (type === "bow") {
       // 弦を引く間（NOCK_T 秒）をおいてから矢を放つ。連射の間隔は変わらない
       nocks.push({ t: NOCK_T, dx, dy, m: mult * gm });
+      if (has("sanbon"))
+        for (const a of [-0.22, 0.22]) {
+          const c = Math.cos(a),
+            s = Math.sin(a);
+          nocks.push({ t: NOCK_T, dx: dx * c - dy * s, dy: dx * s + dy * c, m: mult * gm * 0.6 });
+        }
       sfx(300, 0.05, "triangle", 0.015, 200);
       return;
     }
+    if (type === "sword" && has("zangeki"))
+      shots.push({
+        x: P.x,
+        y: P.y - 4,
+        vx: dx * 190,
+        vy: dy * 190,
+        l: 0.32,
+        m: mult * gm * 0.6,
+        pierce: true,
+        hit: [],
+        wave: 1,
+      });
+    const reach = has("nagayari") ? 62 : 44;
+    if (has("nagayari")) mult *= 1.15;
     sfx(type === "spear" ? 420 : 620, 0.06, "square", 0.025, -380);
     let hit = false;
     for (const e of foes) {
@@ -2727,7 +2849,7 @@ export function startAbyss(root, opts = {}) {
           ? (() => {
               const along = vx * dx + vy * dy,
                 perp = Math.abs(vx * dy - vy * dx);
-              return along > -4 && along < 44 && perp < 9 + e.r;
+              return along > -4 && along < reach && perp < 9 + e.r;
             })()
           : d < 22 + e.r && (d < 11 || (vx * dx + vy * dy) / d > 0.2);
       if (ok) {
@@ -2746,7 +2868,8 @@ export function startAbyss(root, opts = {}) {
     if (e.b.boss) d *= 1 + ST.boss / 100;
     if (ST.first && e.hp >= e.max) d *= 1 + ST.first / 100;
     if (ST.finish && e.hp <= e.max / 4) d *= 1 + ST.finish / 100;
-    const crit = Math.random() * 100 < 5 + ST.crit;
+    if (e.burn > 0 && res("fire")) d *= 1.3;
+    const crit = Math.random() * 100 < 5 + ST.crit + (res("ice") && (e.slow > 0 || e.frz > 0) ? 25 : 0);
     if (crit) d *= ST.critM;
     d = Math.max(1, Math.round(d));
     if (cheat("oneshot")) d = e.b.boss ? d * 8 : Math.max(d, Math.ceil(e.hp));
@@ -2766,11 +2889,8 @@ export function startAbyss(root, opts = {}) {
     }
     if (!proc) return;
     engrProc(e, dx, dy);
-    if (ST.skill === "fire") {
-      e.burn = 2;
-      e.bt = 0.5;
-      e.bd = Math.max(1, Math.round(ST.atk * 0.25));
-    }
+    blessProc(e);
+    if (ST.skill === "fire") ignite(e, 2);
     if (ST.skill === "chain") {
       foes
         .filter((o) => o !== e && !o.dead && Math.hypot(o.x - e.x, o.y - e.y) < 60)
@@ -2809,12 +2929,57 @@ export function startAbyss(root, opts = {}) {
       const o = foes
         .filter((f) => !f.dead && f.hp > 0 && Math.hypot(f.x - P.x, f.y - P.y) < 90)
         .sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))[0];
-      if (o) {
-        bolts.push({ x1: o.x + R(9) - 4, y1: o.y - 70, x2: o.x, y2: o.y - 4, t: 0.22, c: "#fff6a8" });
-        burst(o.x, o.y - 2, "#fff6a8", 10, 90);
-        deal(o, ST.atk * 1.2, 0, 0, false);
-        sfx(1600, 0.14, "sawtooth", 0.03, -1400);
-      }
+      if (o) zap(o, 1.2, null);
+    }
+  }
+  // 燃やす（残り火・火種・延焼・炎の足跡）。業火で時間とダメージが増える
+  function ignite(e, t) {
+    const g = has("gouka");
+    e.burn = Math.max(e.burn || 0, t + (g ? 2 : 0));
+    if (!(e.bt > 0)) e.bt = 0.5;
+    e.bd = Math.max(1, Math.round(ST.atk * 0.25 * (g ? 2 : 1)));
+  }
+  // 凍らせる。ふつうの敵は止まり、ボスは遅くなるだけ
+  function freeze(e, t) {
+    e.frz = Math.max(e.frz || 0, t);
+    if (e.b.boss) e.slow = Math.max(e.slow || 0, t);
+    else e.stun = Math.max(e.stun || 0, t);
+  }
+  // 雷（落雷の刻印・帯電・静電気）。from が null なら空から落ちる。枝分かれでもう1体へ、雷の共鳴で気絶
+  function zap(e, mult, from) {
+    const hit = (o, m, fx, fy) => {
+      bolts.push({ x1: fx, y1: fy, x2: o.x, y2: o.y - 4, t: 0.22, c: "#fff6a8" });
+      burst(o.x, o.y - 2, "#fff6a8", 8, 80);
+      deal(o, ST.atk * m, 0, 0, false);
+      if (res("thunder") && !o.b.boss) o.stun = Math.max(o.stun || 0, 0.3);
+    };
+    hit(e, mult, from ? from.x : e.x + R(9) - 4, from ? from.y : e.y - 70);
+    if (has("edawakare")) {
+      const o = foes
+        .filter((f) => f !== e && !f.dead && f.hp > 0 && Math.hypot(f.x - e.x, f.y - e.y) < 60)
+        .sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))[0];
+      if (o) hit(o, 0.6, e.x, e.y - 4);
+    }
+    sfx(1600, 0.14, "sawtooth", 0.03, -1400);
+  }
+  // 攻撃が当たったときの祝福の効果
+  function blessProc(e) {
+    if (has("hidane") && chance(15)) ignite(e, 2);
+    if (has("saihyou") && e.frz > 0) {
+      e.frz = 0;
+      if (!e.b.boss) e.stun = 0;
+      burst(e.x, e.y - 6, "#d8f4ff", 18, 120);
+      sfx(1800, 0.12, "square", 0.04, -1200);
+      deal(e, ST.atk * 3, 0, 0, false);
+    } else if (has("shimo") && chance(20)) {
+      if (e.slow > 0) freeze(e, 1);
+      e.slow = Math.max(e.slow || 0, 2);
+    }
+    if (has("taiden") && ++P.hits % 5 === 0) {
+      const o = foes
+        .filter((f) => !f.dead && f.hp > 0 && Math.hypot(f.x - P.x, f.y - P.y) < 90)
+        .sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y))[0];
+      if (o) zap(o, 1, null);
     }
   }
   // 敵の攻撃力。弱体の刻印がかかっている間は1下がる（最低1）
@@ -2828,6 +2993,12 @@ export function startAbyss(root, opts = {}) {
     foes = foes.filter((e) => !e.dead);
   }
   function kill(e) {
+    if (e.burn > 0 && has("enshou"))
+      for (const o of foes)
+        if (o !== e && !o.dead && Math.hypot(o.x - e.x, o.y - e.y) < 36) {
+          ignite(o, 2);
+          burst(o.x, o.y - 4, "#ff8a3a", 6, 60);
+        }
     if (ST.kheal && Math.random() * 100 < ST.kheal && P.hp < ST.max) {
       P.hp++;
       nums.push({ x: P.x, y: P.y - 18, t: 0.6, s: "+1", c: "#7be07b" });
@@ -2907,7 +3078,7 @@ export function startAbyss(root, opts = {}) {
     [
       "keys",
       "確認用のキー",
-      "N ですぐ下の階へ・G で無敵の切り替え・L で伝説の武器を落とす・H で近くに敵を出す",
+      "N ですぐ下の階へ・G で無敵の切り替え・L で伝説の武器を落とす・H で近くに敵を出す・B で近くに祭壇を出す",
       "キー",
     ],
     ["info", "敵の情報を出す", "敵の上に体力・攻撃力・次の攻撃までの秒数を出す", "情報"],
@@ -2931,6 +3102,10 @@ export function startAbyss(root, opts = {}) {
       sfx(1200, 0.1, "triangle", 0.04, 400);
       return;
     }
+    if (has("yoroi")) {
+      rings.push({ x: P.x, y: P.y, t: 0, T: 0.4, r: 40, c: "#9fd8ff" });
+      for (const o of foes) if (!o.dead && Math.hypot(o.x - P.x, o.y - P.y) < 40) freeze(o, 1);
+    }
     if (god()) {
       // 無敵でも、受けるはずだったダメージを灰色で出す（敵の攻撃力を確かめるため）
       P.inv = 0.3;
@@ -2941,6 +3116,18 @@ export function startAbyss(root, opts = {}) {
     const full = P.hp >= ST.max;
     P.hp -= dmg;
     if (full && P.hp <= 0) P.hp = 1;
+    if (P.hp <= 0 && has("fukutsu") && !P.fuku) {
+      // 不屈: 1回だけハート1で耐える
+      P.fuku = true;
+      P.hp = 1;
+      P.inv = 2;
+      glowT = 0.6;
+      rings.push({ x: P.x, y: P.y, t: 0, T: 0.6, r: 34, c: "#ff5f6f" });
+      banner("不屈", "ハート1で踏みとどまった");
+      log("祝福「不屈」でハート1で耐えた", "#ff5f6f");
+      sfx(160, 0.5, "sawtooth", 0.05, 200);
+      return;
+    }
     P.inv = 1 * (1 + ST.ifr / 100);
     P.kx = ux * 190;
     P.ky = uy * 190;
@@ -2956,7 +3143,19 @@ export function startAbyss(root, opts = {}) {
     }
   }
   function dash() {
-    if (P.dashCd > 0 || P.dashT > 0 || mode !== "play") return;
+    if (P.dashT > 0 || mode !== "play") return;
+    if (P.dashCd > 0) {
+      // 二段回避: 間隔の途中でも、もう1回だけ出せる
+      if (!(has("nidan") && P.dch > 0)) return;
+      P.dch = 0;
+    } else P.dch = has("nidan") ? 1 : 0;
+    P.zapped = [];
+    P.ft = 0;
+    if (has("zanzou")) {
+      decoy = { x: P.x, y: P.y, t: 1.5, face: P.face, dir: P.dir };
+      for (const o of foes) if (!o.b.boss && !o.dead && Math.hypot(o.x - P.x, o.y - P.y) < 90) o.lure = 1.5;
+    }
+    if (res("wind")) P.haste = 0.5;
     P.dashT = 0.17;
     P.dashCd = 0.75 * (1 - ST.dash / 100);
     sfx(300, 0.08, "triangle", 0.03, 200);
@@ -2965,10 +3164,11 @@ export function startAbyss(root, opts = {}) {
     if (mode !== "play" || P.pot <= 0 || P.hp >= ST.max) return;
     P.pot--;
     if (bossRec && bossOn) bossRec.pot++;
-    P.hp = Math.min(ST.max, P.hp + 3);
+    const hv = 3 + (has("kusushi") ? 1 : 0);
+    P.hp = Math.min(ST.max, P.hp + hv);
     burst(P.x, P.y - 6, "#ff8fb0", 12, 50);
     sfx(520, 0.25, "triangle", 0.05, 400);
-    log("回復薬を飲んだ（体力 +3）");
+    log(`回復薬を飲んだ（体力 +${hv}）`);
   }
   function useTool(k) {
     if (mode !== "play") return;
@@ -2999,7 +3199,7 @@ export function startAbyss(root, opts = {}) {
   function nearest() {
     let best = null,
       bd = 20;
-    for (const o of [stairs, portal, ...tombs, ...chests.filter((c) => !c.open)]) {
+    for (const o of [stairs, portal, ...tombs, ...chests.filter((c) => !c.open), ...altars.filter((a) => !a.used)]) {
       if (!o) continue;
       const d = Math.hypot(o.x - P.x, o.y - P.y);
       if (d < bd) {
@@ -3037,6 +3237,7 @@ export function startAbyss(root, opts = {}) {
       ask(`地下 ${floor + 1} 階へ降りますか？`, "降りると、この階には戻れない", descend);
     } else if (o.kind === "portal")
       ask("地上へ戻りますか？", `今回の分（金 ${P.gold}・武器 ${P.bag.length} 本）を持ち帰って、拠点に戻る`, goHome);
+    else if (o.kind === "altar") openAltar(o);
     else if (o.kind === "chest") {
       o.open = true;
       sfx(520, 0.12, "square", 0.03, 300);
@@ -3057,6 +3258,10 @@ export function startAbyss(root, opts = {}) {
     floor++;
     const old = area;
     genFloor(floor);
+    if (has("megumi") && P.hp < ST.max) {
+      P.hp++;
+      log("祝福「階の恵み」で体力 +1", "#7be07b");
+    }
     if (areaOf(floor) !== areaOf(floor - 1) && !save.gates.includes(floor)) {
       save.gates.push(floor);
       save.gates.sort((a, b) => a - b);
@@ -3112,8 +3317,9 @@ export function startAbyss(root, opts = {}) {
       const L = t.loot || {};
       const got = [];
       if (L.gold) {
-        P.gold += L.gold;
-        got.push(`金 ${L.gold}`);
+        const g = L.gold * (has("hakaasari") ? 2 : 1);
+        P.gold += g;
+        got.push(`金 ${g}`);
       }
       if (L.potion) {
         P.pot += L.potion;
@@ -3270,6 +3476,9 @@ export function startAbyss(root, opts = {}) {
   function showBase() {
     rollover();
     mode = "base";
+    // 祝福は潜っている間だけ
+    P.bl = [];
+    P.mpen = 0;
     $("#card").style.display = "none";
     $("#prompt").style.display = "none";
     const sel = save.store.find((w) => w.id === storeSel);
@@ -3388,6 +3597,80 @@ export function startAbyss(root, opts = {}) {
     ov.classList.add("on");
     hud();
   }
+  // 祭壇で出す3つ。格の出やすさ（小・中・大）は祭壇で変わる。代償の祭壇は大だけ（足りなければ中）
+  const TIER_W = { normal: [60, 32, 8], boss: [20, 50, 30], curse: [0, 1, 100] };
+  function rollBless(tier) {
+    const pool = BLESS.filter((b) => !P.bl.includes(b.k) && (!b.only || b.only === P.w.type)),
+      out = [];
+    while (out.length < 3 && pool.length) {
+      const w = pool.map((b) => TIER_W[tier][b.tier]);
+      let r = Math.random() * w.reduce((a, b) => a + b, 0),
+        i = 0;
+      while (i < pool.length - 1 && (r -= w[i]) >= 0) i++;
+      out.push(pool.splice(i, 1)[0].k);
+    }
+    return out;
+  }
+  const rrCost = () => 50 * Math.pow(2, P.rr);
+  let altar = null;
+  function openAltar(o) {
+    if (o.tier === "curse" && ST.max <= 2) return log("体力の器が小さすぎて、代償を払えない", "#ff6b6b");
+    altar = o;
+    if (!o.opts) o.opts = rollBless(o.tier);
+    if (!o.opts.length) {
+      o.used = true;
+      return log("もう授かれる祝福がない", "#a397ad");
+    }
+    for (const k in K) K[k] = false;
+    showAltar();
+  }
+  const blessCard = (k, i) => {
+    const b = BL[k],
+      sy = SYS[b.sys],
+      reso = b.sys !== "weapon" && b.sys !== "any" && sysN(b.sys) === 1;
+    return `<button class="bcard" data-a="bpick" data-k="${k}" style="border-color:${TCOL[b.tier]}"><span class="bsys" style="color:${sy.c}">${sy.n}</span><span class="btier" style="color:${TCOL[b.tier]}">${TIER[b.tier]}</span><b>${b.t}</b><small>${b.d}</small>${reso ? `<em style="color:${sy.c}">共鳴：${sy.r}</em>` : ""}<kbd>${i + 1}</kbd></button>`;
+  };
+  function showAltar() {
+    mode = "bless";
+    const o = altar,
+      c = rrCost();
+    panel.innerHTML = `<h2>${o.tier === "curse" ? '<span style="color:#ff5f6f">代償の祭壇</span>' : o.tier === "boss" ? '<span style="color:#ffa62b">ボスの祭壇</span>' : "祭壇"}</h2>
+  <p>${o.tier === "curse" ? '選ぶと、この回のあいだ<b style="color:#ff5f6f">最大ハートが1つ減る</b>。' : ""}祝福を1つ選ぶ。潜っている間だけ効き、地上に戻る・倒れると消える。同じ系統を2つ集めると共鳴する。</p>
+  <div class="bcards">${o.opts.map(blessCard).join("")}</div>
+  <div class="btns"><button data-a="breroll" ${P.gold < c ? "disabled" : ""}>引き直す（所持金 ${c}・今 ${P.gold}）</button><button data-a="bleave">今は選ばない（Esc）</button></div>
+  ${P.bl.length ? `<p class="bown">持っている祝福：${P.bl.map((k) => `<span style="color:${SYS[BL[k].sys].c}">${BL[k].t}</span>`).join("・")}</p>` : ""}`;
+    ov.classList.add("on");
+    const f = panel.querySelector(".bcard");
+    if (f) f.focus();
+  }
+  function closeAltar() {
+    ov.classList.remove("on");
+    mode = "play";
+    altar = null;
+  }
+  function pickBless(k) {
+    const o = altar;
+    if (!o || !o.opts.includes(k)) return;
+    const sy = BL[k].sys,
+      before = res(sy);
+    P.bl.push(k);
+    o.used = true;
+    if (o.tier === "curse") P.mpen++;
+    if (k === "kusushi") P.pot++;
+    applyWeapon(P.w);
+    closeAltar();
+    const c = SYS[sy].c;
+    rings.push({ x: P.x, y: P.y, t: 0, T: 0.6, r: 30, c });
+    for (let i = 0; i < 18; i++)
+      parts.push({ x: P.x + R(15) - 7, y: P.y - R(6), vx: 0, vy: -30 - Math.random() * 40, l: 0.7, c, g: 0 });
+    [660, 880, 1320].forEach((f, i) => setTimeout(() => sfx(f, 0.14, "triangle", 0.045), i * 80));
+    log(`祝福「${BL[k].t}」を授かった`, c);
+    if (!before && res(sy)) {
+      banner(`<span style="color:${c}">共鳴：${SYS[sy].n}</span>`, SYS[sy].r);
+      log(`共鳴：${SYS[sy].n}（${SYS[sy].r}）`, c);
+      glowT = 0.4;
+    }
+  }
   function showBag() {
     mode = "bag";
     const sel = P.bag.find((w) => w.id === bagSel);
@@ -3418,6 +3701,7 @@ export function startAbyss(root, opts = {}) {
     ST = calcStats(w);
     P.hp = Math.max(1, Math.min(ST.max, Math.round(ratio * ST.max)));
   }
+  let firstAltar = false;
   function dive(sf = 1) {
     forge = null;
     runWeek = weekNow() + (save.debug ? save.wOff || 0 : 0);
@@ -3435,6 +3719,10 @@ export function startAbyss(root, opts = {}) {
     P.gold = 0;
     P.inv = 0;
     P.dashT = 0;
+    Object.assign(P, { bl: [], mpen: 0, hits: 0, fuku: false, haste: 0, dch: 0, rr: 0 });
+    ST = calcStats(P.w);
+    P.hp = ST.max;
+    firstAltar = true;
     persist();
     floor = sf;
     genFloor(sf);
@@ -3615,7 +3903,17 @@ export function startAbyss(root, opts = {}) {
       }
       return showBag();
     } else if (a === "bclose") return closeBag();
-    else if (a === "ep") {
+    else if (a === "bpick") return pickBless(b.dataset.k);
+    else if (a === "bleave") return closeAltar();
+    else if (a === "breroll") {
+      if (altar && P.gold >= rrCost()) {
+        P.gold -= rrCost();
+        P.rr++;
+        altar.opts = rollBless(altar.tier);
+        sfx(300, 0.12, "triangle", 0.04, 500);
+      }
+      return showAltar();
+    } else if (a === "ep") {
       ep[+b.dataset.k] = +b.dataset.i;
       return renderDead();
     } else if (a === "grave") {
@@ -3675,6 +3973,11 @@ export function startAbyss(root, opts = {}) {
       if (k === "i" || k === "Tab" || k === "Escape") closeBag();
       return;
     }
+    if (mode === "bless") {
+      if (k === "Escape") closeAltar();
+      else if (altar && "123".includes(k) && altar.opts[+k - 1]) pickBless(altar.opts[+k - 1]);
+      return;
+    }
     if (mode === "confirm") {
       // ボタンにフォーカスがあるときの Enter はそのボタンを押す（ブラウザに任せる）
       const onBtn =
@@ -3703,6 +4006,8 @@ export function startAbyss(root, opts = {}) {
     if (cheat("keys") && k === "n") descend();
     // 確認用: 足元に伝説の武器を落とす（出たときの演出を見るため）
     if (cheat("keys") && k === "l") dropWeapon(P.x + 14, P.y, makeWeapon(floor, 4));
+    // 確認用: すぐ近くに祭壇を出す（祝福を試すため）
+    if (cheat("keys") && k === "b") altars.push({ kind: "altar", tier: "normal", ...nearSpot(P.x, P.y, 14) });
     // 確認用: 近くに骸骨を3体出す（刻印の効き目を見るため）
     if (cheat("keys") && k === "h")
       for (let i = 0; i < 3; i++) {
@@ -3842,6 +4147,14 @@ export function startAbyss(root, opts = {}) {
     P.atkCd -= dt;
     P.inv -= dt;
     P.dashCd -= dt;
+    P.haste -= dt;
+    // 炎の足跡: 触れた敵を燃やす。残像: 時間が来たら消える
+    for (const f of flames) {
+      f.t -= dt;
+      for (const o of foes) if (!o.dead && Math.hypot(o.x - f.x, o.y - f.y) < o.r + 4) ignite(o, 2);
+    }
+    flames = flames.filter((f) => f.t > 0);
+    if (decoy && (decoy.t -= dt) <= 0) decoy = null;
     if (P.pend) {
       P.pend.t -= dt;
       if (P.pend.t <= 0) {
@@ -3879,6 +4192,16 @@ export function startAbyss(root, opts = {}) {
       P.dashT -= dt;
       move(P, P.dx * 240 * dt, P.dy * 240 * dt);
       parts.push({ x: P.x + R(5) - 2, y: P.y + 5, vx: 0, vy: -6, l: 0.3, c: "#6b5d7a", g: 0 });
+      if (has("ashiato") && (P.ft -= dt) <= 0) {
+        P.ft = 0.03;
+        flames.push({ x: P.x, y: P.y + 2, t: 1 });
+      }
+      if (has("seidenki"))
+        for (const o of foes)
+          if (!o.dead && !P.zapped.includes(o) && Math.hypot(o.x - P.x, o.y - P.y) < o.r + 9) {
+            P.zapped.push(o);
+            zap(o, 0.8, { x: P.x, y: P.y - 4 });
+          }
       // 氷の上では、回避のあとも勢いが残る
       P.vx = P.dx * ST.mv;
       P.vy = P.dy * ST.mv;
@@ -4013,6 +4336,8 @@ export function startAbyss(root, opts = {}) {
       if (e.slow > 0) e.slow -= rdt;
       if (e.weak > 0) e.weak -= rdt;
       if (e.stun > 0) e.stun -= rdt;
+      if (e.frz > 0) e.frz -= rdt;
+      if (e.lure > 0) e.lure -= rdt;
       const dt = rdt * (e.stun > 0 ? 0 : e.slow > 0 ? (e.b.boss ? 0.8 : 0.55) : 1);
       e.flash -= rdt;
       e.t += dt;
@@ -4028,6 +4353,14 @@ export function startAbyss(root, opts = {}) {
           e.hp -= e.bd;
           nums.push({ x: e.x, y: e.y - 14, t: 0.5, s: String(e.bd), c: "#ff9a3a" });
         }
+      }
+      if (decoy && e.lure > 0) {
+        // 残像に引きつけられている間は、分身のほうへ歩くだけ（攻撃しない）
+        const lx = decoy.x - e.x,
+          ly = decoy.y - e.y,
+          ld = Math.hypot(lx, ly) || 1;
+        if (ld > 8 && !(e.stun > 0)) move(e, (lx / ld) * e.spd * dt, (ly / ld) * e.spd * dt);
+        continue;
       }
       const vx = P.x - e.x,
         vy = P.y - e.y,
@@ -4241,9 +4574,13 @@ export function startAbyss(root, opts = {}) {
           ? `<kbd>E</kbd> 金 ${P.gold}・武器 ${P.bag.length} 本を持ったまま 地下${floor + 1}階へ`
           : o.kind === "portal"
             ? `<kbd>E</kbd> 地上へ帰る（金 ${P.gold}・武器 ${P.bag.length} 本を持ち帰る）`
-            : o.kind === "chest"
-              ? "<kbd>E</kbd> 宝箱を開ける"
-              : "<kbd>E</kbd> 墓標を調べる";
+            : o.kind === "altar"
+              ? o.tier === "curse"
+                ? "<kbd>E</kbd> 代償の祭壇に祈る（最大ハート −1 で大きな祝福）"
+                : `<kbd>E</kbd> ${o.tier === "boss" ? "ボスの" : ""}祭壇に祈る（祝福を選ぶ）`
+              : o.kind === "chest"
+                ? "<kbd>E</kbd> 宝箱を開ける"
+                : "<kbd>E</kbd> 墓標を調べる";
     } else pr.style.display = "none";
   }
   function updFx(dt) {
@@ -4322,7 +4659,7 @@ export function startAbyss(root, opts = {}) {
   }
   function drawSpear(x, y, a, k) {
     // 突き出して（0〜0.3）、止めて、戻す（0.7〜1）。腕を伸ばして槍を持つので、体と槍は離れない
-    const ext = (k < 0.3 ? k / 0.3 : k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3) * 12,
+    const ext = (k < 0.3 ? k / 0.3 : k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3) * (has("nagayari") ? 24 : 12),
       c = Math.cos(a),
       s = Math.sin(a),
       L = 24,
@@ -4450,6 +4787,30 @@ export function startAbyss(root, opts = {}) {
     else if (atk.type === "sword") drawSword(x, hy, atk.a, k, atk.sw);
     else drawBow(x, hy, atk.a, k);
   }
+  // 祭壇: 石の台と、上に浮かぶ光の玉（ふつうは白青・ボスは金・代償は赤）。使ったら玉が消える
+  const ALT_C = { normal: "#bfe0ff", boss: "#ffd36b", curse: "#ff5f6f" };
+  function drawAltar(o, x, y) {
+    x = Math.round(x);
+    y = Math.round(y);
+    shadow(x, y + 4, 8);
+    ctx.fillStyle = "#3a3448";
+    ctx.fillRect(x - 7, y - 2, 14, 6);
+    ctx.fillStyle = "#5a5268";
+    ctx.fillRect(x - 6, y - 6, 12, 4);
+    ctx.fillRect(x - 4, y - 2, 8, 5);
+    ctx.fillStyle = "#7a7090";
+    ctx.fillRect(x - 6, y - 6, 12, 1);
+    ctx.fillStyle = o.tier === "curse" ? "#6a2030" : "#2a2438";
+    ctx.fillRect(x - 2, y - 1, 4, 3);
+    if (o.used) return;
+    const c = ALT_C[o.tier],
+      b = Math.round(Math.sin(time * 3) * 1.5);
+    ctx.fillStyle = c;
+    ctx.fillRect(x - 2, y - 13 + b, 5, 5);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x - 1, y - 12 + b, 2, 2);
+    if (Math.random() < 0.15) parts.push({ x: o.x + R(9) - 4, y: o.y - 10, vx: 0, vy: -20, l: 0.6, c, g: 0 });
+  }
   // 刻印の状態の印。気絶は頭の上を回る星、弱体は紫の下向きの印、鈍足は足元の青い線
   function foeMarks(o, x, y) {
     const top = y - (o.b.boss ? o.b.size : o.b.big ? 24 : 16) - 1;
@@ -4458,6 +4819,10 @@ export function startAbyss(root, opts = {}) {
         const a = time * 8 + i * Math.PI;
         dot("#ffe14a", x + Math.cos(a) * 5, top + Math.sin(a) * 1.5);
       }
+    if (o.frz > 0) {
+      ctx.fillStyle = "rgba(170,220,255,.38)";
+      ctx.fillRect(Math.round(x - 6), Math.round(top + 3), 12, Math.round(y - top));
+    }
     if (o.weak > 0) {
       dot("#c77dff", x - 1, top - 3);
       dot("#c77dff", x + 1, top - 3);
@@ -4718,6 +5083,8 @@ export function startAbyss(root, opts = {}) {
     const list = [
       ...tombs.map((o) => ({ o, k: "t" })),
       ...chests.map((o) => ({ o, k: "h" })),
+      ...altars.map((o) => ({ o, k: "a" })),
+      ...(decoy ? [{ o: decoy, k: "d" }] : []),
       ...coins.map((o) => ({ o, k: "c" })),
       ...foes.map((o) => ({ o, k: "e" })),
       { o: P, k: "p" },
@@ -4732,6 +5099,13 @@ export function startAbyss(root, opts = {}) {
           ctx.fillStyle = o.own ? "#ffb347" : "#8fd3ff";
           ctx.fillRect(Math.round(x), Math.round(y - 16 + Math.sin(time * 3 + o.x) * 2), 2, 2);
         }
+      } else if (k === "a") {
+        drawAltar(o, x, y);
+      } else if (k === "d") {
+        // 残像の分身（半透明で点滅）
+        ctx.globalAlpha = 0.35 + Math.sin(time * 20) * 0.15;
+        blit(PLS[skinOf().k][o.dir][0], x, y, o.dir === "s" ? o.face : 1, false);
+        ctx.globalAlpha = 1;
       } else if (k === "h") {
         shadow(x, y + 4, 7);
         ctx.drawImage(o.open ? CHO : CH, Math.round(x - 8), Math.round(y - 12));
@@ -4853,6 +5227,16 @@ export function startAbyss(root, opts = {}) {
         x = s.x - ox,
         y = s.y - oy;
       const wp = WPS[P.w.rar];
+      if (s.wave) {
+        // 飛ぶ斬撃: 進む向きに開いた三日月
+        const a = Math.atan2(n, c);
+        ctx.strokeStyle = `rgba(${wp.tr},${Math.min(1, s.l * 4)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x - c * 4, y - n * 4, 7, a - 1.1, a + 1.1);
+        ctx.stroke();
+        continue;
+      }
       for (let i = 9; i < 14; i++) dot(`rgba(${wp.tr},${P.w.rar >= 2 ? 0.55 : 0.3})`, x - c * i, y - n * i);
       for (let i = 0; i < 9; i++) dot(i < 2 ? wp.s : "#c8a070", x - c * i, y - n * i);
       dot("#9aa6ba", x - c * 2 - n, y - n * 2 + c);
@@ -4893,6 +5277,17 @@ export function startAbyss(root, opts = {}) {
       ctx.lineTo(b.x2 - ox, b.y2 - oy);
       ctx.stroke();
     }
+    for (const f of flames) {
+      const x = Math.round(f.x - ox),
+        y = Math.round(f.y - oy),
+        h = 1 + (((time * 20 + f.x) % 3) | 0);
+      ctx.globalAlpha = Math.min(1, f.t * 2);
+      ctx.fillStyle = "#ff6a1a";
+      ctx.fillRect(x - 1, y - h, 3, h);
+      ctx.fillStyle = "#ffd36b";
+      ctx.fillRect(x, y - h + 1, 1, h - 1 || 1);
+    }
+    ctx.globalAlpha = 1;
     for (const g of rings) {
       if (g.t < 0) continue;
       const k = g.t / g.T;
@@ -4995,6 +5390,7 @@ export function startAbyss(root, opts = {}) {
     L(P.x, P.y - 4, lr, 1, true);
     for (const t of torches) L(t.x, t.y + 6, 62 + Math.sin(time * 11 + t.p) * 3, 0.95);
     if (portal) L(portal.x, portal.y, 46, 0.9);
+    for (const a of altars) if (!a.used) L(a.x, a.y - 10, 30, 0.8);
     for (const t of tombs) if (!t.taken) L(t.x, t.y - 4, 24, 0.55);
     for (const c of coins) L(c.x, c.y, 9, 0.4);
     for (const it of items) L(it.x, it.y - 6, [16, 16, 30, 40, 56][it.w.rar], it.w.rar >= 4 ? 0.9 : 0.7);
@@ -5019,6 +5415,7 @@ export function startAbyss(root, opts = {}) {
     for (const t of torches) G(t.x, t.y, 44, A.glow);
     G(P.x, P.y - 4, 70, "rgba(255,190,110,.07)");
     if (portal) G(portal.x, portal.y, 40, "rgba(100,180,255,.25)");
+    for (const a of altars) if (!a.used) G(a.x, a.y - 10, 26, ALT_C[a.tier] + "44");
     for (const t of tombs) if (!t.taken) G(t.x, t.y - 6, 22, t.own ? "rgba(255,150,60,.25)" : "rgba(110,190,255,.22)");
     for (const it of items)
       if (it.w.rar >= 1) G(it.x, it.y - 6, it.w.rar >= 4 ? 44 : 24, RCOL[it.w.rar] + (it.w.rar >= 4 ? "88" : "55"));
@@ -5074,6 +5471,7 @@ export function startAbyss(root, opts = {}) {
       save.debug,
       JSON.stringify(save.cheats),
       showMap,
+      P.bl.join("."),
     ].join();
     if (k === hudKey) return;
     hudKey = k;
@@ -5104,6 +5502,16 @@ export function startAbyss(root, opts = {}) {
       ? "全体マップ（確認用・M で閉じる）"
       : "地図・歩いた所だけ（M で閉じる）";
     $("#mapFoe").style.display = cheat("fullmap") ? "inline" : "none";
+    // 祝福は系統ごとの数。共鳴している系統は太字
+    const bs = $("#hBless"),
+      sys = [...new Set(P.bl.map((k) => BL[k].sys))];
+    bs.style.display = playing && P.bl.length ? "inline" : "none";
+    bs.innerHTML = `祝福 ${sys
+      .map(
+        (sy) =>
+          `<b style="color:${SYS[sy].c};font-weight:${res(sy) ? 700 : 400}">${SYS[sy].n}${sysN(sy) || P.bl.filter((k) => BL[k].sys === sy).length}</b>`,
+      )
+      .join(" ")}`;
     const hw = $("#hW");
     hw.textContent = `${wname(w)}（攻${w.atk}）`;
     hw.style.color = RCOL[w.rar];
@@ -5170,6 +5578,7 @@ export function startAbyss(root, opts = {}) {
     };
     for (const t of tombs) if (sn(t)) dot(t, "#9ac8e8");
     for (const c of chests) if (!c.open && sn(c)) dot(c, "#ffd36b", 1.5);
+    for (const a of altars) if (!a.used && sn(a)) dot(a, "#c9a8ff", 1.5);
     for (const it of items) if (sn(it)) dot(it, RCOL[it.w.rar]);
     if (full) for (const e of foes) dot(e, "#ff5f5f");
     if (stairs && sn(stairs)) dot(stairs, "#ffffff", 2);
@@ -5262,6 +5671,24 @@ export function startAbyss(root, opts = {}) {
       persist();
       homeNote = "潜るのをやめて拠点に戻った。この回に拾った物は持ち帰れなかった。";
       showBase();
+    },
+    // 一時停止のメニューに出す、持っている祝福と共鳴
+    blessings() {
+      return {
+        list: P.bl.map((k) => ({
+          k,
+          name: BL[k].t,
+          desc: BL[k].d,
+          tier: TIER[BL[k].tier],
+          sys: SYS[BL[k].sys].n,
+          color: SYS[BL[k].sys].c,
+          active: has(k),
+        })),
+        reso: Object.keys(SYS)
+          .filter((sy) => res(sy))
+          .map((sy) => ({ sys: SYS[sy].n, color: SYS[sy].c, desc: SYS[sy].r })),
+        penalty: P.mpen,
+      };
     },
     // 一時停止から戻る
     resume() {
