@@ -1737,6 +1737,11 @@ export function startAbyss(root, opts = {}) {
   };
   const blocked = (x, y, r, f) =>
     solid(x - r, y - r, f) || solid(x + r, y - r, f) || solid(x - r, y + r, f) || solid(x + r, y + r, f);
+  // 冒険者が立てない・立つとダメージを受ける床（水・穴・溶岩）
+  const hazAt = (x, y) => {
+    const t = tileAt(x, y);
+    return t === 2 || t === 3;
+  };
   function move(e, dx, dy) {
     const f = e.fly;
     if (!blocked(e.x + dx, e.y, e.r, f)) e.x += dx;
@@ -4076,15 +4081,18 @@ export function startAbyss(root, opts = {}) {
           } else move(e, ux * e.spd * dt, uy * e.spd * dt);
         }
       } else if (b.ai === "shoot") {
+        // 撃つ敵は、冒険者が立てない水・穴・溶岩の上には入らない（一方的に撃たれないように）。
+        // 押されて入ってしまったら、撃たずに冒険者のほうへ出てくる
+        const onHaz = hazAt(e.x, e.y);
         if (b.spd && e.aware) {
-          const want = d > 95 ? 1 : d < 60 ? -1 : 0;
-          move(
-            e,
-            (ux * want * e.spd + Math.cos(e.t * 2) * 20) * dt,
-            (uy * want * e.spd + Math.sin(e.t * 2.4) * 20) * dt,
-          );
+          // 近づくのはふつうの速さ。離れるのは近すぎるときだけ、ゆっくり（近い武器でも追いつけるように）
+          const want = onHaz ? 1 : d > 90 ? 1 : d < 40 ? -0.35 : 0,
+            mx = (ux * want * e.spd + Math.cos(e.t * 2) * 12) * dt,
+            my = (uy * want * e.spd + Math.sin(e.t * 2.4) * 12) * dt;
+          if (onHaz || !hazAt(e.x + mx, e.y)) move(e, mx, 0);
+          if (onHaz || !hazAt(e.x, e.y + my)) move(e, 0, my);
         }
-        if (e.aware && d < 140 && e.cd <= 0) {
+        if (e.aware && !onHaz && d < 140 && e.cd <= 0) {
           if (b.shot === "spore") {
             e.cd = 2.4;
             for (const a of [-0.35, 0, 0.35]) {
