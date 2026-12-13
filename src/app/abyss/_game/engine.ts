@@ -1600,11 +1600,13 @@ export function startAbyss(root, opts = {}) {
       px(g, "#7a1f2a", 11, 9, 1, 4);
     }),
   );
+  // ボスの体力は「標準の強さ」（確認用モードの同じ名前のボタン）の剣で、当て続けられるのが3割として約1分になるように決めた。
+  // 標準の剣の1発は会心込みで約 6・11・18・25・35（エリア順）、0.3秒に1回 → 1秒に約 6・12・19・26・37
   const BOSS = [
     {
       name: "骨の王",
       s: SKB,
-      hp: 120,
+      hp: 380,
       size: 32,
       r: 11,
       dmg: 3,
@@ -1617,7 +1619,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "沼の大ガエル",
       s: TD,
-      hp: 230,
+      hp: 700,
       size: 44,
       r: 13,
       dmg: 3,
@@ -1630,7 +1632,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "炉の巨人",
       s: GM,
-      hp: 380,
+      hp: 1130,
       size: 44,
       r: 14,
       dmg: 3,
@@ -1644,7 +1646,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "氷の大司教",
       s: BISHOP,
-      hp: 560,
+      hp: 1580,
       size: 44,
       r: 13,
       dmg: 3,
@@ -1658,7 +1660,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "深淵の眼",
       s: EYE,
-      hp: 760,
+      hp: 2200,
       size: 44,
       r: 13,
       dmg: 3,
@@ -1681,12 +1683,12 @@ export function startAbyss(root, opts = {}) {
     blink: 0.8,
     dark: 0.7,
   };
-  // 各エリアの5階目に中ボス、10階目にボス
+  // 各エリアの5階目に中ボス、10階目にボス。中ボスの体力は、同じ考え方で約30秒
   const MID = [
     {
       name: "墓守の骸骨",
       s: SK,
-      hp: 60,
+      hp: 190,
       size: 24,
       r: 8,
       dmg: 2,
@@ -1700,7 +1702,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "大毒スライム",
       s: PSL,
-      hp: 110,
+      hp: 350,
       size: 32,
       r: 10,
       dmg: 2,
@@ -1714,7 +1716,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "火トカゲの長",
       s: LZ,
-      hp: 170,
+      hp: 570,
       size: 32,
       r: 10,
       dmg: 2,
@@ -1729,7 +1731,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "凍てつく騎士",
       s: SKI,
-      hp: 240,
+      hp: 790,
       size: 30,
       r: 10,
       dmg: 2,
@@ -1744,7 +1746,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "影の騎士",
       s: SHADEK,
-      hp: 330,
+      hp: 1100,
       size: 30,
       r: 10,
       dmg: 2,
@@ -1771,6 +1773,8 @@ export function startAbyss(root, opts = {}) {
     // たいまつを灯している（その階のあいだ）
     torchOn = false,
     bossOn = false,
+    // ボス戦の記録（確認用モードで、数値を合わせるために使う）
+    bossRec = null,
     boss = null,
     door = null,
     fmod = null;
@@ -2240,7 +2244,28 @@ export function startAbyss(root, opts = {}) {
       e.z = 0;
     }
   }
+  // ボス戦が終わったら、かかった時間・受けたダメージ・使った回復薬を残す（新しい順に12件）
+  function logBoss(e, won) {
+    if (!bossRec) return;
+    save.bossLog = [
+      {
+        name: e.b.name,
+        floor,
+        won,
+        sec: Math.round(time - bossRec.t),
+        hurt: bossRec.hurt,
+        pot: bossRec.pot,
+        hp: `${Math.max(0, P.hp)}/${ST.max}`,
+        w: `${TYPES[P.w.type].n} 攻${P.w.atk}`,
+        left: won ? 0 : Math.round((e.hp / e.max) * 100),
+        god: cheat("god") || cheat("oneshot"),
+      },
+      ...(save.bossLog || []),
+    ].slice(0, 12);
+    bossRec = null;
+  }
   function bossDown(e) {
+    logBoss(e, true);
     bossOn = false;
     if (!e.b.mid) {
       save.cleared = Math.max(save.cleared || 0, Math.floor(floor / 10));
@@ -2640,6 +2665,7 @@ export function startAbyss(root, opts = {}) {
   const cheat = (k) => !!(save.debug && save.cheats && save.cheats[k]);
   const god = () => cheat("god");
   function hurt(dmg, ux, uy) {
+    if (bossRec && bossOn) bossRec.hurt += ST.guard && dmg >= 2 ? dmg - 1 : dmg;
     if (P.ret > 0) {
       // 帰還の札は攻撃を受けると止まる（札は戻らない）
       P.ret = 0;
@@ -2679,6 +2705,7 @@ export function startAbyss(root, opts = {}) {
   function potion() {
     if (mode !== "play" || P.pot <= 0 || P.hp >= ST.max) return;
     P.pot--;
+    if (bossRec && bossOn) bossRec.pot++;
     P.hp = Math.min(ST.max, P.hp + 3);
     burst(P.x, P.y - 6, "#ff8fb0", 12, 50);
     sfx(520, 0.25, "triangle", 0.05, 400);
@@ -2966,6 +2993,16 @@ export function startAbyss(root, opts = {}) {
           .join("")}</div>
         <div class="btns"><span style="align-self:center">この階から潜る：</span>${AREAS.map((A, i) => `<button data-a="dive" data-f="${i * 10 + 1}">地下${i * 10 + 1}階（${A.short}）</button>`).join("")}</div>
         <div class="btns"><span style="align-self:center">標準の強さにそろえる：</span>${AREAS.map((A, i) => `<button data-a="std" data-f="${i * 10 + 1}">${A.short}用</button>`).join("")}</div>
+        ${
+          (save.bossLog || []).length
+            ? `<div class="blog"><b>ボス戦の記録</b>（新しい順。受けたダメージは無敵でも数える）<table><thead><tr><th>ボス</th><th>結果</th><th>時間</th><th>受けた</th><th>回復薬</th><th>残り体力</th><th>武器</th></tr></thead><tbody>${save.bossLog
+                .map(
+                  (r) =>
+                    `<tr><td>${r.name}（${r.floor}階）</td><td>${r.won ? "倒した" : `負け（残り${r.left}%）`}${r.god ? "・チート" : ""}</td><td>${r.sec}秒</td><td>${r.hurt}</td><td>${r.pot}</td><td>${r.hp}</td><td>${r.w}</td></tr>`,
+                )
+                .join("")}</tbody></table><button data-a="blogclear">記録を消す</button></div>`
+            : ""
+        }
         <div class="btns"><button data-a="gold">持ち帰った金 +1000</button><button data-a="stock">倉庫を見本の武器19本にする（今の倉庫は消える）</button></div></div>`
         : ""
     }
@@ -3110,6 +3147,7 @@ export function startAbyss(root, opts = {}) {
   }
   let ep = [0, 0, 0];
   function die() {
+    if (bossOn && boss && !boss.dead) logBoss(boss, false);
     mode = "dead";
     save.deepest = Math.max(save.deepest, floor);
     save.equip = P.w;
@@ -3210,6 +3248,8 @@ export function startAbyss(root, opts = {}) {
     } else if (a === "dive") return dive(+(b.dataset.f || 1));
     else if (a === "cheat") {
       save.cheats = { ...(save.cheats || DEFAULT_CHEATS), [b.dataset.k]: !cheat(b.dataset.k) };
+    } else if (a === "blogclear") {
+      save.bossLog = [];
     } else if (a === "gold") {
       save.bank += 1000;
     } else if (a === "std") {
@@ -3484,6 +3524,7 @@ export function startAbyss(root, opts = {}) {
     if (mode !== "play") return;
     if (boss && !bossOn && !boss.dead && door && P.x > 19.5 * T) {
       bossOn = true;
+      bossRec = { t: time, hurt: 0, pot: 0 };
       boss.aware = true;
       for (const [x, y] of door) map[y][x] = 1;
       banner(boss.b.name, "扉が閉ざされた");

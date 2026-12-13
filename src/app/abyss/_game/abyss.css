@@ -1077,3 +1077,21 @@
     align-content: start;
   }
 }
+
+/* 確認用モードのボス戦の記録 */
+.abyss .dbg .blog {
+  margin-top: 10px;
+  overflow-x: auto;
+}
+.abyss .dbg .blog table {
+  margin: 6px 0;
+  border-collapse: collapse;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.abyss .dbg .blog th,
+.abyss .dbg .blog td {
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--edge);
+  text-align: left;
+}
