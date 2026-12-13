@@ -201,7 +201,7 @@ export function AbyssGame() {
           </span>
           <span id="dbgKeys" style={{ display: "none", color: "#ff9a3a" }}>
             確認用：<kbd>N</kbd> すぐ下の階へ　<kbd>G</kbd> 無敵　<kbd>L</kbd> 伝説を落とす　<kbd>H</kbd> 敵を出す　
-            <kbd>B</kbd> 祭壇を出す
+            <kbd>B</kbd> 祭壇を出す　<kbd>U</kbd> エリートを出す
           </span>
         </footer>
       </div>

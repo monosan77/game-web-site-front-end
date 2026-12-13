@@ -2212,6 +2212,85 @@ export function startAbyss(root, opts = {}) {
       bd: 0,
     };
   }
+  // エリート: 色付きの光をまとった強い敵。体力4倍・少し大きく、特性を1つ（地下11階から2つ）持つ。
+  // 倒すと希少以上の武器が必ず出て、金も多い。ときどき祭壇も出る
+  const FOE_N = {
+    slime: "スライム",
+    bat: "コウモリ",
+    skel: "骸骨",
+    pslime: "毒スライム",
+    toad: "カエル",
+    shroom: "キノコ",
+    wisp: "火の玉",
+    lizard: "火トカゲ",
+    golem: "岩の巨人",
+    wraith: "氷の亡霊",
+    fskel: "雪の骸骨",
+    crystal: "氷の結晶",
+    shade: "影",
+    eye: "目玉",
+  };
+  const ELITE = {
+    fast: { n: "素早い", c: "#8fe0a0", d: "動きが速い", ok: (b) => b.spd > 0 },
+    hard: { n: "硬い", c: "#cfc6b0", d: "ふっ飛ばず、受けるダメージ −20%" },
+    bomb: { n: "爆ぜる", c: "#ff5f3a", d: "倒れると、予告の円のあと爆発する" },
+    shooter: { n: "弾を撃つ", c: "#d070ff", d: "離れていても弾を撃ってくる", ok: (b) => b.ai !== "shoot" },
+    summon: { n: "群れを呼ぶ", c: "#c9a8ff", d: "ときどき仲間を2体呼ぶ（3体まで）" },
+    guard: { n: "守りの", c: "#8fd3ff", d: "まわりの敵が受けるダメージ −40%" },
+    fire: { n: "燃える", c: "#ff9a3a", d: "攻撃されると、まわりに炎を噴く（予告の円のあと）" },
+    flee: { n: "臆病な", c: "#ffe08a", d: "体力が減ると逃げ、逃げている間に少し回復する", ok: (b) => b.spd > 0 },
+  };
+  const elC = (e) => ELITE[e.elite[0]].c;
+  const elHas = (e, k) => !!(e.elite && e.elite.includes(k));
+  function makeElite(e, n) {
+    const keys = Object.keys(ELITE).filter((k) => !ELITE[k].ok || ELITE[k].ok(e.b)),
+      tr = [];
+    for (let i = 0; i < (n >= 11 ? 2 : 1); i++) tr.push(keys.splice(R(keys.length), 1)[0]);
+    e.elite = tr;
+    e.ename = tr.map((k) => ELITE[k].n).join("・") + (FOE_N[e.type] || "魔物");
+    e.hp = e.max = Math.round(e.max * 4);
+    e.gold *= 5;
+    e.r += 1;
+    if (tr.includes("fast")) e.spd *= 1.5;
+    e.ecd = 1.5;
+    e.scd = 3;
+    e.fcd = 0;
+  }
+  // エリートの特性の動き（敵の動きのあとに呼ぶ）
+  function eliteAct(e, dt, d, ux, uy) {
+    if (!e.spotted && e.aware) {
+      e.spotted = true;
+      log(`エリート「${e.ename}」がいる`, elC(e));
+      sfx(140, 0.3, "sawtooth", 0.03, 80);
+    }
+    if (elHas(e, "shooter") && e.aware && d < 130 && (e.ecd -= dt) <= 0) {
+      e.ecd = 2.2;
+      eshots.push({ x: e.x, y: e.y - 6, vx: ux * 85, vy: uy * 85, l: 2, dmg: 1, c: ELITE.shooter.c });
+      sfx(260, 0.1, "triangle", 0.025, -100);
+    }
+    if (elHas(e, "summon") && e.aware && (e.scd -= dt) <= 0) {
+      e.scd = 6;
+      const alive = foes.filter((o) => o.sum === e && !o.dead).length;
+      for (let i = 0; i < Math.min(2, 3 - alive); i++) {
+        const p = nearSpot(e.x, e.y, 18 + i * 6),
+          m = mkFoe(e.type, p.x, p.y, floor);
+        m.sum = e;
+        m.aware = true;
+        foes.push(m);
+        burst(p.x, p.y - 4, ELITE.summon.c, 10, 60);
+      }
+      if (alive < 3) {
+        rings.push({ x: e.x, y: e.y, t: 0, T: 0.5, r: 26, c: ELITE.summon.c });
+        sfx(200, 0.3, "sine", 0.04, 200);
+      }
+    }
+    if (elHas(e, "flee") && !e.fled && e.hp < e.max * 0.3) {
+      e.fled = true;
+      e.fleeT = 3;
+      log(`${e.ename}が逃げだした`, ELITE.flee.c);
+    }
+    if (e.fcd > 0) e.fcd -= dt;
+  }
   function bossGen(n, A) {
     map = Array.from({ length: MH }, () => Array(MW).fill(1));
     const rect = (x, y, w, h, v = 0) => {
@@ -2716,6 +2795,12 @@ export function startAbyss(root, opts = {}) {
       foes.push(mkFoe(pick(pool), p.x, p.y, n));
     }
     if (fmod && fmod.k === "fast") for (const f of foes) f.spd *= 1.3;
+    // エリートは地下2階から。1体目は55%、地下6階からは35%でもう1体
+    if (n >= 2) {
+      const cand = foes.filter((f) => !f.b.small && !f.b.lurk);
+      let ne = (Math.random() < 0.55 ? 1 : 0) + (n >= 6 && Math.random() < 0.35 ? 1 : 0);
+      for (; ne > 0 && cand.length; ne--) makeElite(cand.splice(R(cand.length), 1)[0], n);
+    }
     coins = [];
     for (let k = 0; k < 3 + R(3); k++) {
       const p = spot(5);
@@ -2869,6 +2954,12 @@ export function startAbyss(root, opts = {}) {
     if (ST.first && e.hp >= e.max) d *= 1 + ST.first / 100;
     if (ST.finish && e.hp <= e.max / 4) d *= 1 + ST.finish / 100;
     if (e.burn > 0 && res("fire")) d *= 1.3;
+    if (elHas(e, "hard")) d *= 0.8;
+    if (
+      !elHas(e, "guard") &&
+      foes.some((o) => o !== e && elHas(o, "guard") && !o.dead && Math.hypot(o.x - e.x, o.y - e.y) < 50)
+    )
+      d *= 0.6;
     const crit = Math.random() * 100 < 5 + ST.crit + (res("ice") && (e.slow > 0 || e.frz > 0) ? 25 : 0);
     if (crit) d *= ST.critM;
     d = Math.max(1, Math.round(d));
@@ -2876,7 +2967,7 @@ export function startAbyss(root, opts = {}) {
     e.hp -= d;
     e.flash = 0.12;
     if (proc) sparks.push({ x: e.x - dx * e.r * 0.7, y: e.y - 4 - dy * e.r * 0.7, t: 0.14 });
-    const kb = e.b.boss ? 0 : 200 * (1 + ST.knock / 100) * (e.b.big ? 0.3 : 1);
+    const kb = e.b.boss || elHas(e, "hard") ? 0 : 200 * (1 + ST.knock / 100) * (e.b.big ? 0.3 : 1);
     e.kx = dx * kb;
     e.ky = dy * kb;
     if (e.b.ai !== "slam" && !e.b.boss) e.state = 0;
@@ -2886,6 +2977,10 @@ export function startAbyss(root, opts = {}) {
     if (ST.leech && Math.random() * 100 < ST.leech && P.hp < ST.max) {
       P.hp++;
       nums.push({ x: P.x, y: P.y - 18, t: 0.6, s: "+1", c: "#7be07b" });
+    }
+    if (elHas(e, "fire") && e.fcd <= 0 && Math.random() < 0.35) {
+      e.fcd = 1.2;
+      warns.push({ x: e.x, y: e.y, r: 28, t: 0.55, max: 0.55, dmg: 1, c: ELITE.fire.c, fire: 1 });
     }
     if (!proc) return;
     engrProc(e, dx, dy);
@@ -3025,7 +3120,15 @@ export function startAbyss(root, opts = {}) {
         t: 0,
       });
     }
-    if (Math.random() < (e.b.big ? 0.16 : 0.06)) dropWeapon(e.x, e.y, makeWeapon(floor, rollRar(floor)));
+    if (e.elite) {
+      // エリート: 希少以上の武器が必ず出る。4分の1で祭壇
+      dropWeapon(e.x, e.y, makeWeapon(floor, Math.max(2, rollRar(floor, 1))));
+      burst(e.x, e.y - 6, elC(e), 24, 140);
+      rings.push({ x: e.x, y: e.y, t: 0, T: 0.5, r: 30, c: elC(e) });
+      log(`エリート「${e.ename}」を倒した`, elC(e));
+      if (Math.random() < 0.25) altars.push({ kind: "altar", tier: "normal", ...nearSpot(e.x, e.y, 16) });
+      if (elHas(e, "bomb")) warns.push({ x: e.x, y: e.y, r: 34, t: 0.8, max: 0.8, dmg: 2, c: ELITE.bomb.c, fire: 1 });
+    } else if (Math.random() < (e.b.big ? 0.16 : 0.06)) dropWeapon(e.x, e.y, makeWeapon(floor, rollRar(floor)));
     if (e.b.split)
       for (let k = 0; k < 2; k++) {
         const m = mkFoe("mini", e.x + (k ? 6 : -6), e.y, floor);
@@ -3078,7 +3181,7 @@ export function startAbyss(root, opts = {}) {
     [
       "keys",
       "確認用のキー",
-      "N ですぐ下の階へ・G で無敵の切り替え・L で伝説の武器を落とす・H で近くに敵を出す・B で近くに祭壇を出す",
+      "N ですぐ下の階へ・G で無敵の切り替え・L で伝説の武器を落とす・H で近くに敵を出す・B で近くに祭壇を出す・U で近くにエリートを出す",
       "キー",
     ],
     ["info", "敵の情報を出す", "敵の上に体力・攻撃力・次の攻撃までの秒数を出す", "情報"],
@@ -4006,6 +4109,15 @@ export function startAbyss(root, opts = {}) {
     if (cheat("keys") && k === "n") descend();
     // 確認用: 足元に伝説の武器を落とす（出たときの演出を見るため）
     if (cheat("keys") && k === "l") dropWeapon(P.x + 14, P.y, makeWeapon(floor, 4));
+    // 確認用: 近くにエリートを1体出す
+    if (cheat("keys") && k === "u") {
+      const pool = AREAS[area].pool.filter((t) => !FOE[t].lurk),
+        p = nearSpot(P.x, P.y, 50),
+        f = mkFoe(pick(pool), p.x, p.y, floor);
+      makeElite(f, floor);
+      f.aware = true;
+      foes.push(f);
+    }
     // 確認用: すぐ近くに祭壇を出す（祝福を試すため）
     if (cheat("keys") && k === "b") altars.push({ kind: "altar", tier: "normal", ...nearSpot(P.x, P.y, 14) });
     // 確認用: 近くに骸骨を3体出す（刻印の効き目を見るため）
@@ -4369,7 +4481,14 @@ export function startAbyss(root, opts = {}) {
         uy = vy / d;
       if (d < 115) e.aware = true;
       else if (d > 230) e.aware = false;
-      if (e.kx || e.ky) {
+      if (e.fleeT > 0) {
+        // 臆病: 3秒逃げ、その間に少し回復する
+        e.fleeT -= dt;
+        move(e, -ux * e.spd * 1.4 * dt, -uy * e.spd * 1.4 * dt);
+        e.hp = Math.min(e.max, e.hp + e.max * 0.03 * dt);
+        if (Math.random() < dt * 8)
+          parts.push({ x: e.x + R(7) - 3, y: e.y - 4, vx: 0, vy: -10, l: 0.4, c: ELITE.flee.c, g: 0 });
+      } else if (e.kx || e.ky) {
         move(e, e.kx * dt, e.ky * dt);
         const f = Math.pow(0.0004, dt);
         e.kx *= f;
@@ -4496,6 +4615,7 @@ export function startAbyss(root, opts = {}) {
           } else move(e, ux * e.spd * dt, uy * e.spd * dt);
         }
       }
+      if (e.elite) eliteAct(e, dt, d, ux, uy);
       if (Math.abs(vx) > 3 && e.state !== 2) e.face = vx > 0 ? 1 : -1;
       // 触れただけなら1。突進中（ボスは突進の技）だけ、その敵の攻撃力
       if (d < e.r + 5 && !(e.z > 4) && !(e.stun > 0) && P.inv <= 0 && P.dashT <= 0 && mode === "play")
@@ -4819,6 +4939,12 @@ export function startAbyss(root, opts = {}) {
         const a = time * 8 + i * Math.PI;
         dot("#ffe14a", x + Math.cos(a) * 5, top + Math.sin(a) * 1.5);
       }
+    if (!o.elite && foes.some((g) => elHas(g, "guard") && !g.dead && Math.hypot(g.x - o.x, g.y - o.y) < 50)) {
+      // 守りのエリートに守られている印（青い小さな盾）
+      ctx.fillStyle = ELITE.guard.c;
+      ctx.fillRect(Math.round(x + 5), Math.round(top + 2), 3, 2);
+      ctx.fillRect(Math.round(x + 6), Math.round(top + 4), 1, 1);
+    }
     if (o.frz > 0) {
       ctx.fillStyle = "rgba(170,220,255,.38)";
       ctx.fillRect(Math.round(x - 6), Math.round(top + 3), 12, Math.round(y - top));
@@ -5124,6 +5250,22 @@ export function startAbyss(root, opts = {}) {
             (o.state === 1 && Math.floor(time * 16) % 2 === 0) ||
             (b.boss && o.mv !== "walk" && o.ph === 0 && o.wt < 0.3 && Math.floor(time * 16) % 2 === 0);
         foeMarks(o, x, y);
+        if (o.elite) {
+          // エリート: 足元に特性の色の輪がゆっくり脈打ち、体を1.3倍で描く
+          const c = elC(o);
+          ctx.strokeStyle = c;
+          ctx.globalAlpha = 0.5 + Math.sin(time * 5) * 0.25;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.ellipse(x, y + 4, 10, 4, 0, 0, 6.3);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+          if (Math.random() < 0.2) parts.push({ x: o.x + R(13) - 6, y: o.y - R(14), vx: 0, vy: -14, l: 0.5, c, g: 0 });
+          ctx.save();
+          ctx.translate(x, y + 4);
+          ctx.scale(1.3, 1.3);
+          ctx.translate(-x, -(y + 4));
+        }
         if (b.boss) {
           if (o.mv === "charge" && o.ph === 0) {
             ctx.strokeStyle = `rgba(255,60,40,${0.3 + Math.sin(time * 30) * 0.2})`;
@@ -5184,6 +5326,17 @@ export function startAbyss(root, opts = {}) {
         } else {
           shadow(x, y + 4, 6);
           blit(b.s, x, y, o.face, wh);
+        }
+        if (o.elite) {
+          ctx.restore();
+          // 頭の上の体力の帯（特性の色）
+          const top = Math.round(y - (b.big ? 24 : 16) * 1.3 - 4),
+            w = 16,
+            f = Math.max(0, o.hp / o.max);
+          ctx.fillStyle = "rgba(0,0,0,.7)";
+          ctx.fillRect(Math.round(x - w / 2) - 1, top - 1, w + 2, 4);
+          ctx.fillStyle = elC(o);
+          ctx.fillRect(Math.round(x - w / 2), top, Math.round(w * f), 2);
         }
       } else {
         if (mode === "dead") ctx.globalAlpha = 0.4;
@@ -5416,6 +5569,7 @@ export function startAbyss(root, opts = {}) {
     G(P.x, P.y - 4, 70, "rgba(255,190,110,.07)");
     if (portal) G(portal.x, portal.y, 40, "rgba(100,180,255,.25)");
     for (const a of altars) if (!a.used) G(a.x, a.y - 10, 26, ALT_C[a.tier] + "44");
+    for (const e of foes) if (e.elite && !e.dead) G(e.x, e.y - 8, 30, elC(e) + "44");
     for (const t of tombs) if (!t.taken) G(t.x, t.y - 6, 22, t.own ? "rgba(255,150,60,.25)" : "rgba(110,190,255,.22)");
     for (const it of items)
       if (it.w.rar >= 1) G(it.x, it.y - 6, it.w.rar >= 4 ? 44 : 24, RCOL[it.w.rar] + (it.w.rar >= 4 ? "88" : "55"));
@@ -5581,6 +5735,7 @@ export function startAbyss(root, opts = {}) {
     for (const a of altars) if (!a.used && sn(a)) dot(a, "#c9a8ff", 1.5);
     for (const it of items) if (sn(it)) dot(it, RCOL[it.w.rar]);
     if (full) for (const e of foes) dot(e, "#ff5f5f");
+    for (const e of foes) if (e.elite && (e.spotted || full)) dot(e, elC(e), 1.8);
     if (stairs && sn(stairs)) dot(stairs, "#ffffff", 2);
     if (sn(portal)) dot(portal, "#8fd3ff", 2);
     // 常に出す地図では、自分の点を点滅させない（目が疲れないように）
