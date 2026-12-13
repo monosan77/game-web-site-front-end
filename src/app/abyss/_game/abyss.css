@@ -932,3 +932,24 @@
   border-color: var(--fire);
   color: var(--fire);
 }
+
+/* 拠点の持ち込みの道具 */
+.abyss .base .tools-h {
+  margin: 14px 0 4px;
+  font-size: 14px;
+}
+.abyss .base .row kbd {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid #5a4e66;
+  font-size: 11px;
+}
+.abyss .base .tdesc {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+}
+.abyss .base .trow button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

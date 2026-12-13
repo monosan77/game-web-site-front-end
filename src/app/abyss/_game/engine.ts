@@ -59,6 +59,8 @@ export function startAbyss(root, opts = {}) {
     hpLv: 0,
     atkLv: 0,
     potions: 0,
+    // 持ち込みの道具（拠点で買い、次に潜るときに持っていく）
+    tools: { map: 0, torch: 0, ret: 0 },
     deepest: 0,
     runs: 0,
     graves: [],
@@ -1412,6 +1414,8 @@ export function startAbyss(root, opts = {}) {
   // gloom: 深淵の眼の「闇」で、自分の明かりが狭くなっている残り時間
   let warns = [],
     gloom = 0,
+    // たいまつを灯している（その階のあいだ）
+    torchOn = false,
     bossOn = false,
     boss = null,
     door = null,
@@ -1916,6 +1920,8 @@ export function startAbyss(root, opts = {}) {
     eshots = [];
   }
   function genFloor(n) {
+    torchOn = false;
+    P.ret = 0;
     area = areaOf(n);
     gloom = 0;
     const A = AREAS[area];
@@ -2280,6 +2286,11 @@ export function startAbyss(root, opts = {}) {
   const cheat = (k) => !!(save.debug && save.cheats && save.cheats[k]);
   const god = () => cheat("god");
   function hurt(dmg, ux, uy) {
+    if (P.ret > 0) {
+      // 帰還の札は攻撃を受けると止まる（札は戻らない）
+      P.ret = 0;
+      log("帰還が止まった", "#ff6b6b");
+    }
     if (ST.guard && dmg >= 2) dmg -= 1;
     if (god()) {
       // 無敵でも、受けるはずだったダメージを灰色で出す（敵の攻撃力を確かめるため）
@@ -2318,6 +2329,32 @@ export function startAbyss(root, opts = {}) {
     burst(P.x, P.y - 6, "#ff8fb0", 12, 50);
     sfx(520, 0.25, "triangle", 0.05, 400);
     log("回復薬を飲んだ（体力 +3）");
+  }
+  function useTool(k) {
+    if (mode !== "play") return;
+    const d = TOOLS.find((t) => t.k === k);
+    if (!P.tools[k]) {
+      log(`${d.name}を持っていない`, "#a397ad");
+      return;
+    }
+    if (k === "map") {
+      for (const row of seen) row.fill(1);
+      log("地図の巻物を広げた。この階の地図がすべて見える", "#8fd3ff");
+      sfx(700, 0.2, "triangle", 0.04, 300);
+    } else if (k === "torch") {
+      if (torchOn) return log("たいまつはもう灯っている", "#a397ad");
+      torchOn = true;
+      burst(P.x, P.y - 8, "#ffb347", 12, 40);
+      log("たいまつを灯した。この階のあいだ明かりが広がる", "#ffb347");
+      sfx(240, 0.3, "sawtooth", 0.03, 120);
+    } else {
+      if (P.ret > 0) return;
+      if (boss && bossOn && !boss.dead) return log("ボスと戦っている間は帰還の札を使えない", "#ff6b6b");
+      P.ret = RET_T;
+      log("帰還の札を唱えはじめた（攻撃を受けると止まる）", "#8fd3ff");
+      sfx(520, 0.4, "sine", 0.04, 300);
+    }
+    P.tools[k]--;
   }
   function nearest() {
     let best = null,
@@ -2461,6 +2498,22 @@ export function startAbyss(root, opts = {}) {
     costAtk = () => 40 + save.atkLv * 60,
     COST_POT = 25,
     STORE_MAX = 30;
+  // 持ち込みの道具。合わせて TOOL_MAX 個まで。生きて帰れば使わなかった分は拠点に戻り、倒れると失う
+  const TOOLS = [
+    { k: "map", key: "1", name: "地図の巻物", short: "地図", cost: 40, desc: "この階の地図がすべて見える" },
+    { k: "torch", key: "2", name: "たいまつ", short: "灯", cost: 30, desc: "この階のあいだ、明かりが広がる（+30%）" },
+    {
+      k: "ret",
+      key: "3",
+      name: "帰還の札",
+      short: "札",
+      cost: 80,
+      desc: "2秒唱えると、拾った物を持って地上へ戻る。攻撃を受けると止まる。ボスと戦っている間は使えない",
+    },
+  ];
+  const TOOL_MAX = 3,
+    RET_T = 2;
+  const toolCount = (t) => TOOLS.reduce((n, d) => n + (t[d.k] || 0), 0);
   const feed = Array.from({ length: 4 }, () => {
     const n = pick(NAMES);
     return pick([
@@ -2510,6 +2563,9 @@ export function startAbyss(root, opts = {}) {
     <div class="row"><span>攻撃 +${save.atkLv * ATK_UP}%（+${ATK_UP}%）<small class="cap">強化 ${save.atkLv}／${upCap()}</small></span>${save.atkLv < upCap() ? `<button data-a="atk" ${save.bank < costAtk() ? "disabled" : ""}>金 ${costAtk()}</button>` : '<span class="capped">上限</span>'}</div>
     ${save.hpLv >= upCap() || save.atkLv >= upCap() ? `<p class="capnote">強化の上限は、エリアのボスを倒すと2段ずつ上がる${cleared() >= AREAS.length ? "（今は最大）" : ""}</p>` : ""}
     <div class="row"><span>回復薬を持っていく（今 ${save.potions}／3）</span><button data-a="pot" ${save.bank < COST_POT || save.potions >= 3 ? "disabled" : ""}>金 ${COST_POT}</button></div>
+    <h3 class="tools-h">持ち込みの道具（合わせて ${toolCount(save.tools)}／${TOOL_MAX}）</h3>
+    ${TOOLS.map((d) => `<div class="row trow"><span>${d.name}<kbd>${d.key}</kbd> ×${save.tools[d.k]}<small class="tdesc">${d.desc}</small></span><button data-a="tool" data-k="${d.k}" ${save.bank < d.cost || toolCount(save.tools) >= TOOL_MAX ? "disabled" : ""}>金 ${d.cost}</button></div>`).join("")}
+    <p class="capnote">生きて帰れば、使わなかった道具は戻る。倒れると失う</p>
     <div class="row"><span>最も深く潜った階</span><span>地下 ${save.deepest} 階・${save.runs} 回</span></div>
     <div class="row"><span>今週の深淵</span><span>${weekLabel(weekNow())}・作り直しまで あと${remain()}</span></div>
     ${homeNote ? `<p style="color:var(--ghost);margin-top:8px">${homeNote}</p>` : ""}
@@ -2588,6 +2644,9 @@ export function startAbyss(root, opts = {}) {
     P.hp = ST.max;
     P.pot = save.potions;
     save.potions = 0;
+    P.tools = { ...save.tools };
+    save.tools = { map: 0, torch: 0, ret: 0 };
+    P.ret = 0;
     P.gold = 0;
     P.inv = 0;
     P.dashT = 0;
@@ -2600,6 +2659,8 @@ export function startAbyss(root, opts = {}) {
   }
   function goHome() {
     mode = "home";
+    P.ret = 0;
+    for (const d of TOOLS) save.tools[d.k] += (P.tools && P.tools[d.k]) || 0;
     save.bank += P.gold;
     save.deepest = Math.max(save.deepest, floor);
     save.equip = P.w;
@@ -2646,6 +2707,12 @@ export function startAbyss(root, opts = {}) {
     } else if (a === "atk" && save.bank >= costAtk() && save.atkLv < upCap()) {
       save.bank -= costAtk();
       save.atkLv++;
+    } else if (a === "tool") {
+      const d = TOOLS.find((t) => t.k === b.dataset.k);
+      if (d && save.bank >= d.cost && toolCount(save.tools) < TOOL_MAX) {
+        save.bank -= d.cost;
+        save.tools[d.k]++;
+      }
     } else if (a === "pot" && save.bank >= COST_POT && save.potions < 3) {
       save.bank -= COST_POT;
       save.potions++;
@@ -2748,6 +2815,7 @@ export function startAbyss(root, opts = {}) {
     if (k === "Shift" || k === "k") dash();
     if (k === "e") interact();
     if (k === "q") potion();
+    for (const d of TOOLS) if (k === d.key) useTool(d.k);
     if (k === "m") showMap = !showMap;
     if (cheat("keys") && k === "n") descend();
     if (cheat("keys") && k === "g") {
@@ -2849,6 +2917,26 @@ export function startAbyss(root, opts = {}) {
     }
     P.chill = Math.max(0, P.chill - dt);
     gloom = Math.max(0, gloom - dt);
+    if (P.ret > 0) {
+      P.ret -= dt;
+      if (Math.random() < dt * 30) {
+        const a = Math.random() * 6.28;
+        parts.push({
+          x: P.x + Math.cos(a) * 10,
+          y: P.y - 4 + Math.sin(a) * 6,
+          vx: 0,
+          vy: -30,
+          l: 0.5,
+          c: "#8fd3ff",
+          g: 0,
+        });
+      }
+      if (P.ret <= 0) {
+        P.ret = 0;
+        goHome();
+        return;
+      }
+    }
     if (P.chill > 0 && Math.random() < dt * 12)
       parts.push({ x: P.x + R(9) - 4, y: P.y - 4 - R(8), vx: 0, vy: 10, l: 0.5, c: "#bfe8ff", g: 0 });
     const onIce = iceAt(P.x, P.y + 3);
@@ -3758,6 +3846,14 @@ export function startAbyss(root, opts = {}) {
           if (!atk && P.dir === "d") ctx.drawImage(ic.n, Math.round(x + 1), Math.round(y - 11), 10, 10);
         }
         if (atk && !back) drawAtk(atk, x, y);
+        if (P.ret > 0) {
+          // 帰還の札を唱えている間、頭の上に進み具合の輪
+          ctx.strokeStyle = "#8fd3ff";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(x, y - 18, 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - P.ret / RET_T));
+          ctx.stroke();
+        }
         ctx.globalAlpha = 1;
       }
     }
@@ -3861,6 +3957,7 @@ export function startAbyss(root, opts = {}) {
     (fmod && fmod.k === "dark" ? 0.75 : 1) *
     (AREAS[area].lightK || 1) *
     (gloom > 0 ? 0.6 : 1) *
+    (torchOn ? 1.3 : 1) *
     (1 + (ST.light || 0) / 100);
   function light(ox, oy, A, i0, i1, j0, j1) {
     dg.globalCompositeOperation = "source-over";
@@ -3944,6 +4041,7 @@ export function startAbyss(root, opts = {}) {
       w.id,
       save.hpLv,
       save.potions,
+      JSON.stringify(playing ? P.tools : save.tools),
       save.debug,
       JSON.stringify(save.cheats),
       showMap,
@@ -3964,6 +4062,8 @@ export function startAbyss(root, opts = {}) {
     $("#hFloor").textContent = playing ? floor : "-";
     $("#hGold").textContent = playing ? P.gold : 0;
     $("#hPot").textContent = playing ? P.pot : save.potions;
+    const tl = (playing && P.tools) || save.tools;
+    $("#hTool").textContent = TOOLS.map((d) => `${d.short}${tl[d.k] || 0}`).join("・");
     $("#hBank").textContent = save.bank;
     const dt = $("#dbgTag");
     dt.style.display = save.debug ? "inline" : "none";
@@ -4075,6 +4175,7 @@ export function startAbyss(root, opts = {}) {
     if (!save.equip || !save.equip.type) save.equip = STARTER;
     if (!Array.isArray(save.store)) save.store = [];
     if (!Array.isArray(save.gates)) save.gates = [];
+    save.tools = { map: 0, torch: 0, ret: 0, ...(save.tools || {}) };
     if (save.debug && !save.cheats) save.cheats = { ...DEFAULT_CHEATS, god: save.god !== false };
     ST = calcStats(save.equip);
     P.w = save.equip;

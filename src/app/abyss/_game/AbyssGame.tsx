@@ -110,6 +110,9 @@ export function AbyssGame() {
             <span>
               回復薬 <b id="hPot">0</b>
             </span>
+            <span title="1 地図の巻物・2 たいまつ・3 帰還の札">
+              道具 <b id="hTool"></b>
+            </span>
             <span className="bank">
               持ち帰った金 <b id="hBank">0</b>
             </span>
@@ -158,6 +161,9 @@ export function AbyssGame() {
           </span>
           <span>
             <kbd>Q</kbd> 回復薬
+          </span>
+          <span>
+            <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> 道具
           </span>
           <span>
             <kbd>M</kbd> 地図

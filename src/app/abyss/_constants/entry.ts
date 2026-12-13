@@ -32,6 +32,7 @@ export const ABYSS_KEYS = [
   { label: "調べる・階段・帰還", keys: "E" },
   { label: "持ち物", keys: "I / Tab" },
   { label: "回復薬", keys: "Q" },
+  { label: "道具（地図の巻物・たいまつ・帰還の札）", keys: "1 / 2 / 3" },
   { label: "地図", keys: "M" },
 ] as const;
 
