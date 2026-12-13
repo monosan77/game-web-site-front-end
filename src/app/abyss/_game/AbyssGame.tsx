@@ -44,7 +44,14 @@ export function AbyssGame() {
   useEffect(() => {
     if (!rootRef.current) return;
     // 音量と揺れの設定は、下の effect で渡す
-    const ctl = startAbyss(rootRef.current, { onPause: () => setPaused(true) });
+    const ctl = startAbyss(rootRef.current, {
+      onPause: () => setPaused(true),
+      // 拠点の「スタート画面へ」。最も深く潜った階などを読み直してから出す
+      onTitle: () => {
+        setSave(readRecord());
+        setOnTitle(true);
+      },
+    });
     ctlRef.current = ctl;
     setDebug(ctl.isDebug());
     setWeekText(ctl.weekText());

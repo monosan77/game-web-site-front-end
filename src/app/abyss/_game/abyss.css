@@ -1040,6 +1040,17 @@
   gap: 10px;
   color: var(--dim);
 }
+.abyss .basehead .baseside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.abyss .basehead .totitle {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
 .abyss .btabs {
   display: flex;
   flex-wrap: wrap;

@@ -2,6 +2,7 @@
 // @ts-nocheck -- 試作（doc-repo/06-games/abyss/prototype.html）から、見た目と動きを変えないようにほぼそのまま移した。型付けと分割は次の段階で行う
 // 深淵の墓標のゲーム本体。root の中の決まった id の要素（AbyssGame.tsx が出す）を使って動く。
 // opts: { volume: 0〜100, calm: 画面の揺れ・光を抑えるか }。初めはキー入力を受け付けない（スタート画面の間）。
+// onPause: Esc などで一時停止したとき。onTitle: 拠点の「スタート画面へ」を押したとき
 // 戻り値の stop を呼ぶと、描画の繰り返し・キー入力・大きさの監視を止める。ほかはスタート画面の設定から呼ぶ
 export function startAbyss(root, opts = {}) {
   let mapMode = opts.mapMode || "corner",
@@ -3092,7 +3093,7 @@ export function startAbyss(root, opts = {}) {
     }).join("")}</div>
   </div>`,
     };
-    panel.innerHTML = `<div class="basehead"><h2>地上の拠点</h2><div class="bankbox">持ち帰った金 <span class="big" style="color:var(--ghost)">${save.bank}</span></div></div>
+    panel.innerHTML = `<div class="basehead"><h2>地上の拠点</h2><div class="baseside"><div class="bankbox">持ち帰った金 <span class="big" style="color:var(--ghost)">${save.bank}</span></div>${opts.onTitle ? '<button class="totitle" data-a="title">スタート画面へ</button>' : ""}</div></div>
   <div class="btabs" role="tablist" aria-label="拠点">${BASE_TABS.map(
     ([k, t]) =>
       `<button role="tab" id="btab-${k}" aria-selected="${baseTab === k}" aria-controls="bpanel" tabindex="${baseTab === k ? 0 : -1}" data-a="btab" data-t="${k}">${t}${k === "weapon" ? `<small>${save.store.length}</small>` : ""}</button>`,
@@ -3216,6 +3217,11 @@ export function startAbyss(root, opts = {}) {
         save.equip = w;
         storeSel = null;
       }
+    } else if (a === "title") {
+      // 拠点では失う物がないので、確かめずにスタート画面へ戻る
+      persist();
+      if (opts.onTitle) opts.onTitle();
+      return;
     } else if (a === "btab") {
       baseTab = b.dataset.t;
       showBase();

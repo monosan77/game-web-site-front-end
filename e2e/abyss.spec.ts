@@ -74,6 +74,19 @@ test("一時停止から拠点に戻るときは、拾った物がなくなる�
   await expect(page.getByRole("heading", { name: "地上の拠点" })).toBeVisible();
 });
 
+test("拠点の「スタート画面へ」でスタート画面に戻り、「続きから」で拠点に戻る", async ({ page }) => {
+  await page.goto("/abyss/play");
+  await page.getByRole("button", { name: /はじめる/ }).click();
+  await page.getByRole("button", { name: "スタート画面へ" }).click();
+
+  // 拠点で保存しているので「続きから」になる
+  const cont = page.getByRole("button", { name: /続きから/ });
+  await expect(cont).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "地上の拠点" })).toBeVisible();
+  await expect(cont).toHaveCount(0);
+});
+
 test.describe("スマホの幅", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
