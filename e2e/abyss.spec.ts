@@ -59,6 +59,21 @@ test("潜っている間に Esc で一時停止し、設定を開いて、Esc �
   await expect(resume).toHaveCount(0);
 });
 
+test("一時停止から拠点に戻るときは、拾った物がなくなることを確かめてから戻る", async ({ page }) => {
+  await page.goto("/abyss/play");
+  await page.getByRole("button", { name: /はじめる/ }).click();
+  await page.getByRole("button", { name: /地下1階から潜る/ }).click();
+  await expect(page.getByRole("heading", { name: "地上の拠点" })).toBeHidden();
+
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "拠点に戻る" }).click();
+  await expect(page.getByRole("heading", { name: "拠点に戻りますか？" })).toBeVisible();
+  // うっかり Enter で戻らないよう「やめる」が選ばれている
+  await expect(page.getByRole("button", { name: /やめる/ })).toBeFocused();
+  await page.getByRole("button", { name: "なくして拠点に戻る" }).click();
+  await expect(page.getByRole("heading", { name: "地上の拠点" })).toBeVisible();
+});
+
 test.describe("スマホの幅", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

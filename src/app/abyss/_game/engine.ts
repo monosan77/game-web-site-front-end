@@ -4795,6 +4795,23 @@ export function startAbyss(root, opts = {}) {
     setMapMode(m) {
       mapMode = m;
     },
+    // 一時停止から拠点に戻る（あきらめる）。この回に拾った金と武器、持ち込んだ道具はなくなる。墓標は建たない。
+    // 装備中の武器は手元に残る（倒れたときと同じ）
+    abandon() {
+      if (mode !== "pause") return;
+      save.deepest = Math.max(save.deepest, floor);
+      save.equip = P.w;
+      P.gold = 0;
+      P.bag = [];
+      P.tools = { map: 0, torch: 0, ret: 0 };
+      P.ret = 0;
+      bossOn = false;
+      bossRec = null;
+      $("#card").style.display = "none";
+      persist();
+      homeNote = "潜るのをやめて拠点に戻った。この回に拾った物は持ち帰れなかった。";
+      showBase();
+    },
     // 一時停止から戻る
     resume() {
       if (mode === "pause") mode = "play";

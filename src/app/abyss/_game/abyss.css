@@ -1155,3 +1155,20 @@
 .abyss .abyss-pause-panel {
   width: min(420px, 100%);
 }
+/* 一時停止の「拠点に戻る」（拾った物がなくなるので赤） */
+.abyss .abyss-pause .mi.danger {
+  color: #ff8a8a;
+}
+.abyss .abyss-pause .mi.danger.solid {
+  border: 2px solid var(--blood);
+  justify-content: center;
+}
+.abyss .abyss-pause .mi.danger.solid:hover,
+.abyss .abyss-pause .mi.danger.solid:focus-visible {
+  background: var(--blood);
+  color: var(--bg);
+}
+.abyss .abyss-pause .warn {
+  font-weight: 400;
+  color: #ff8a8a;
+}

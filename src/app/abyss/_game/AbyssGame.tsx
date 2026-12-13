@@ -80,6 +80,11 @@ export function AbyssGame() {
     ctlRef.current?.resume();
   }, []);
 
+  const abandon = useCallback(() => {
+    ctlRef.current?.abandon();
+    setPaused(false);
+  }, []);
+
   const changeDebug = useCallback((on: boolean) => {
     ctlRef.current?.setDebug(on);
     setDebug(on);
@@ -193,6 +198,7 @@ export function AbyssGame() {
           fullscreen={fullscreen}
           onFullscreenChange={changeFullscreen}
           onResume={resume}
+          onAbandon={abandon}
         />
       )}
       {onTitle && (
