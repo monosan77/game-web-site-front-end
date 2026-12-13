@@ -62,6 +62,10 @@ export function startAbyss(root, opts = {}) {
     // 着ているスキンと、持っているスキン
     skin: "hood",
     skins: ["hood"],
+    // 自分の墓標の形と、持っている形。買った言葉の組
+    graveStyle: "stone",
+    graveStyles: ["stone"],
+    words: [],
     // 倉庫を広げた段数（storeMax）
     storeLv: 0,
     // 持ち込みの道具（拠点で買い、次に潜るときに持っていく）
@@ -803,6 +807,83 @@ export function startAbyss(root, opts = {}) {
   const TOMBP = { o: O, S: "#6c6878", L: "#9a95a8", D: "#48445a", k: "#2a2633", m: "#4f7a45" };
   const TB = spr(tombRows, TOMBP, 2),
     TBOWN = spr(tombRows, { ...TOMBP, S: "#7a6a5c", L: "#b09a80", D: "#55463c" }, 2);
+  // 自分の墓標の形（拠点で金で買って選ぶ）。ほかの人の墓標はいつも石の墓標
+  const GRAVES = [
+    { k: "stone", name: "石の墓標", cost: 0, desc: "はじめの形", s: TBOWN },
+    {
+      k: "cross",
+      name: "木の十字",
+      cost: 120,
+      desc: "木を組んだ十字",
+      s: spr(
+        [
+          "......oooo......",
+          "......oWLo......",
+          "...ooooWLoooo...",
+          "...oWWWWLWWWo...",
+          "...ooooWLoooo...",
+          "......oWLo......",
+          "......oWLo......",
+          "......oWDo......",
+          "......oWDo......",
+          "...mmmoWDommm...",
+          "..oooooooooooo..",
+          "..okkkkkkkkkko..",
+        ],
+        { o: O, W: "#8a5a32", L: "#b07a48", D: "#5e3b20", k: "#2a2633", m: "#4f7a45" },
+        2,
+      ),
+    },
+    {
+      k: "blade",
+      name: "剣の墓標",
+      cost: 200,
+      desc: "地面に突き立てた剣",
+      s: spr(
+        [
+          ".......oo.......",
+          "......oGGo......",
+          "......oHHo......",
+          "....oGGGGGGo....",
+          "......oSLo......",
+          "......oSLo......",
+          "......oSLo......",
+          "......oSLo......",
+          "...ooddSLddoo...",
+          "..oddddddddddo..",
+          "..oooooooooooo..",
+          "..okkkkkkkkkko..",
+        ],
+        { o: O, G: "#d8b04a", H: "#8a5530", S: "#9aa6b4", L: "#e8eef8", d: "#5a4636", k: "#2a2633" },
+        2,
+      ),
+    },
+    {
+      k: "crystal",
+      name: "水晶の墓標",
+      cost: 300,
+      desc: "青く澄んだ水晶",
+      s: spr(
+        [
+          ".......oo.......",
+          "......oCLo......",
+          ".....oCCLLo.....",
+          ".....oCCLLo.....",
+          "....oCCCLLDo....",
+          "....oCCCLLDo....",
+          "....oCCCLDDo....",
+          "....oCCCLDDo....",
+          ".....oCCLDo.....",
+          "...ommoCDommo...",
+          "..oooooooooooo..",
+          "..okkkkkkkkkko..",
+        ],
+        { o: O, C: "#5fb0e8", L: "#d8f4ff", D: "#2f6ea8", k: "#2a2633", m: "#4f7a45" },
+        2,
+      ),
+    },
+  ];
+  const graveOf = (k) => (GRAVES.find((g) => g.k === k) || GRAVES[0]).s;
   const WP = { o: O, s: "#dfe6ee", S: "#9aa6b4", h: "#8a5530", g: "#d8b04a", w: "#e8e2cf" };
   const ICON = {
     sword: set4(
@@ -1272,6 +1353,43 @@ export function startAbyss(root, opts = {}) {
     ],
     MC = ["注意", "あり", "逃げろ", "がんばれ", "戻れ", "最高", "無理"];
   const fakeMsg = () => `${pick(MA)}　${pick(MB)}　${pick(MC)}`;
+  // 墓に刻む言葉を増やす（拠点で金で買う）。買った組の言葉が、それぞれの列の後ろに足される
+  const WORDS = [
+    {
+      k: "guide",
+      name: "道案内の言葉",
+      cost: 80,
+      w: [
+        ["左の部屋", "宝箱の横", "水辺", "溶岩の先"],
+        ["近道", "ボス", "中ボス", "隠し部屋"],
+        ["急げ", "おすすめ", "ひとりで行くな"],
+      ],
+    },
+    {
+      k: "heart",
+      name: "気持ちの言葉",
+      cost: 80,
+      w: [
+        ["今日も", "あの日", "最後に"],
+        ["油断", "欲張り", "いい武器", "仲間"],
+        ["ありがとう", "悔しい", "また来る", "笑ってくれ"],
+      ],
+    },
+    {
+      k: "abyss",
+      name: "深淵の言葉",
+      cost: 150,
+      w: [
+        ["闇の底", "氷の聖堂", "深淵"],
+        ["深淵の眼", "影の騎士", "光"],
+        ["見るな", "信じろ", "眠れ"],
+      ],
+    },
+  ];
+  const words = (i) => [
+    ...[MA, MB, MC][i],
+    ...WORDS.filter((p) => (save.words || []).includes(p.k)).flatMap((p) => p.w[i]),
+  ];
 
   /* ---------- enemies ---------- */
   const FOE = {
@@ -2809,6 +2927,7 @@ export function startAbyss(root, opts = {}) {
   // 拠点に出すスキンの絵（下向き・止まった形）
   const skinImgs = {};
   const skinImg = (k) => (skinImgs[k] ||= PLS[k].d[0].n.toDataURL());
+  const graveImg = (k) => (skinImgs["g-" + k] ||= graveOf(k).toDataURL());
   function showBase() {
     rollover();
     mode = "base";
@@ -2882,6 +3001,17 @@ export function startAbyss(root, opts = {}) {
         : '<div class="empty">まだ何もない。ダンジョンで拾った武器は、持ち帰るとここに入る。</div>'
     }
     ${sel ? `<h3>選んだ武器（装備中と比べて）</h3>${wcard(sel, save.equip)}<div class="btns"><button data-a="sequip">装備する</button><button data-a="ssell">売る（金 ${sel.value}）</button>${forgeBtn(sel)}</div>` : ""}
+    <h3>墓標の形</h3>
+    <div class="skins">${GRAVES.map((g) => {
+      const own = save.graveStyles.includes(g.k),
+        on = save.graveStyle === g.k;
+      return `<div class="skin${on ? " on" : ""}"><img src="${graveImg(g.k)}" alt="" width="48" height="48"><div><b>${g.name}</b><small>${g.desc}</small></div>${on ? '<span class="capped">使っている</span>' : `<button data-a="gstyle" data-k="${g.k}" ${!own && save.bank < g.cost ? "disabled" : ""}>${own ? "使う" : `金 ${g.cost}`}</button>`}</div>`;
+    }).join("")}</div>
+    <h3>墓に刻む言葉を増やす</h3>
+    <div class="skins">${WORDS.map((p) => {
+      const own = save.words.includes(p.k);
+      return `<div class="skin"><div><b>${p.name}</b><small>${p.w.map((l) => l.join("・")).join("／")}</small></div>${own ? '<span class="capped">持っている</span>' : `<button data-a="words" data-k="${p.k}" ${save.bank < p.cost ? "disabled" : ""}>金 ${p.cost}</button>`}</div>`;
+    }).join("")}</div>
   </div></div>`;
     ov.classList.add("on");
     hud();
@@ -2965,8 +3095,8 @@ export function startAbyss(root, opts = {}) {
     const chips = (arr, k) =>
       `<div class="chips">${arr.map((w, i) => `<button data-a="ep" data-k="${k}" data-i="${i}" class="${ep[k] === i ? "sel" : ""}">${w}</button>`).join("")}</div>`;
     panel.innerHTML = `<h2>地下 ${floor} 階で力尽きた</h2><p>持っていた金 <b style="color:var(--fire)">${P.gold}</b> と、拾った武器 <b style="color:var(--fire)">${P.bag.length} 本</b> は、ここに建つ墓標に残る。装備中の <span style="color:${RCOL[P.w.rar]}">${P.w.name}</span> は手元に残る。次にこの階まで来れば取り戻せる。本番では、ほかの人が先に拾うかもしれない。</p>
-  <h3>墓標に残す一言</h3>${chips(MA, 0)}${chips(MB, 1)}${chips(MC, 2)}
-  <div class="epitaph">「${MA[ep[0]]}　${MB[ep[1]]}　${MC[ep[2]]}」</div>
+  <h3>墓標に残す一言</h3>${chips(words(0), 0)}${chips(words(1), 1)}${chips(words(2), 2)}
+  <div class="epitaph">「${words(0)[ep[0]]}　${words(1)[ep[1]]}　${words(2)[ep[2]]}」</div>
   <button class="go" data-a="grave">墓標を残して地上へ</button>`;
     ov.classList.add("on");
   }
@@ -3007,6 +3137,19 @@ export function startAbyss(root, opts = {}) {
         save.skins.push(sk.k);
       }
       if (sk && save.skins.includes(sk.k)) save.skin = sk.k;
+    } else if (a === "gstyle") {
+      const g = GRAVES.find((x) => x.k === b.dataset.k);
+      if (g && !save.graveStyles.includes(g.k) && save.bank >= g.cost) {
+        save.bank -= g.cost;
+        save.graveStyles.push(g.k);
+      }
+      if (g && save.graveStyles.includes(g.k)) save.graveStyle = g.k;
+    } else if (a === "words") {
+      const p = WORDS.find((x) => x.k === b.dataset.k);
+      if (p && !save.words.includes(p.k) && save.bank >= p.cost) {
+        save.bank -= p.cost;
+        save.words.push(p.k);
+      }
     } else if (a === "storeup") {
       const lv = save.storeLv || 0;
       if (lv < STORE_UP.length && save.bank >= STORE_UP[lv]) {
@@ -3071,7 +3214,8 @@ export function startAbyss(root, opts = {}) {
         y: P.y,
         gold: P.gold,
         weps: P.bag,
-        msg: `${MA[ep[0]]}　${MB[ep[1]]}　${MC[ep[2]]}`,
+        msg: `${words(0)[ep[0]]}　${words(1)[ep[1]]}　${words(2)[ep[2]]}`,
+        style: save.graveStyle,
       });
       save.graves = save.graves.slice(-5);
       persist();
@@ -4040,7 +4184,7 @@ export function startAbyss(root, opts = {}) {
         y = o.y - oy;
       ctx.globalAlpha = 1;
       if (k === "t") {
-        ctx.drawImage(o.own ? TBOWN : TB, Math.round(x - 8), Math.round(y - 12));
+        ctx.drawImage(o.own ? graveOf(o.own.style) : TB, Math.round(x - 8), Math.round(y - 12));
         if (!o.taken) {
           ctx.fillStyle = o.own ? "#ffb347" : "#8fd3ff";
           ctx.fillRect(Math.round(x), Math.round(y - 16 + Math.sin(time * 3 + o.x) * 2), 2, 2);
@@ -4479,6 +4623,9 @@ export function startAbyss(root, opts = {}) {
     save.tools = { map: 0, torch: 0, ret: 0, ...(save.tools || {}) };
     if (!Array.isArray(save.skins)) save.skins = ["hood"];
     if (!save.skins.includes(save.skin)) save.skin = "hood";
+    if (!Array.isArray(save.graveStyles)) save.graveStyles = ["stone"];
+    if (!save.graveStyles.includes(save.graveStyle)) save.graveStyle = "stone";
+    if (!Array.isArray(save.words)) save.words = [];
     if (save.debug && !save.cheats) save.cheats = { ...DEFAULT_CHEATS, god: save.god !== false };
     ST = calcStats(save.equip);
     P.w = save.equip;
