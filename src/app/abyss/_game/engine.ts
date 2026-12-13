@@ -2928,35 +2928,28 @@ export function startAbyss(root, opts = {}) {
   const skinImgs = {};
   const skinImg = (k) => (skinImgs[k] ||= PLS[k].d[0].n.toDataURL());
   const graveImg = (k) => (skinImgs["g-" + k] ||= graveOf(k).toDataURL());
+  // 拠点の画面のタブ。いま開いているものを覚えておき、戻ってきたときも同じタブを出す
+  const BASE_TABS = [
+    ["dive", "潜る"],
+    ["up", "強化・道具"],
+    ["weapon", "武器・倉庫"],
+    ["look", "見た目"],
+  ];
+  let baseTab = "dive";
   function showBase() {
     rollover();
     mode = "base";
     $("#card").style.display = "none";
     $("#prompt").style.display = "none";
     const sel = save.store.find((w) => w.id === storeSel);
-    panel.innerHTML = `<div class="base">
-  <div>
-    <h2>地上の拠点</h2>
+    const tabs = {
+      dive: `<div>
     <p>深く潜るほど金も武器も良くなる。倒れたら、その回に拾った物は墓標に残る。</p>
-    <div class="row"><span>持ち帰った金</span><span class="big" style="color:var(--ghost)">${save.bank}</span></div>
-    <div class="row"><span>体力 ハート${6 + save.hpLv}（+1）<small class="cap">強化 ${save.hpLv}／${upCap()}</small></span>${save.hpLv < upCap() ? `<button data-a="hp" ${save.bank < costHp() ? "disabled" : ""}>金 ${costHp()}</button>` : '<span class="capped">上限</span>'}</div>
-    <div class="row"><span>攻撃 +${save.atkLv * ATK_UP}%（+${ATK_UP}%）<small class="cap">強化 ${save.atkLv}／${upCap()}</small></span>${save.atkLv < upCap() ? `<button data-a="atk" ${save.bank < costAtk() ? "disabled" : ""}>金 ${costAtk()}</button>` : '<span class="capped">上限</span>'}</div>
-    ${save.hpLv >= upCap() || save.atkLv >= upCap() ? `<p class="capnote">強化の上限は、エリアのボスを倒すと2段ずつ上がる${cleared() >= AREAS.length ? "（今は最大）" : ""}</p>` : ""}
-    <div class="row"><span>回復薬を持っていく（今 ${save.potions}／3）</span><button data-a="pot" ${save.bank < COST_POT || save.potions >= 3 ? "disabled" : ""}>金 ${COST_POT}</button></div>
-    <h3 class="tools-h">持ち込みの道具（合わせて ${toolCount(save.tools)}／${TOOL_MAX}）</h3>
-    ${TOOLS.map((d) => `<div class="row trow"><span>${d.name}<kbd>${d.key}</kbd> ×${save.tools[d.k]}<small class="tdesc">${d.desc}</small></span><button data-a="tool" data-k="${d.k}" ${save.bank < d.cost || toolCount(save.tools) >= TOOL_MAX ? "disabled" : ""}>金 ${d.cost}</button></div>`).join("")}
-    <p class="capnote">生きて帰れば、使わなかった道具は戻る。倒れると失う</p>
-    <h3 class="tools-h">スキン（冒険者の見た目）</h3>
-    <div class="skins">${SKINS.map((sk) => {
-      const own = save.skins.includes(sk.k),
-        on = save.skin === sk.k;
-      return `<div class="skin${on ? " on" : ""}"><img src="${skinImg(sk.k)}" alt="" width="48" height="48"><div><b>${sk.name}</b><small>${sk.desc}</small></div>${on ? '<span class="capped">着ている</span>' : `<button data-a="skin" data-k="${sk.k}" ${!own && save.bank < sk.cost ? "disabled" : ""}>${own ? "着る" : `金 ${sk.cost}`}</button>`}</div>`;
-    }).join("")}</div>
+    <button class="go" data-a="dive">地下1階から潜る（Enter）</button>
+    ${save.gates.length ? `<div class="btns">${save.gates.map((f) => `<button data-a="dive" data-f="${f}">近道：地下${f}階（${AREAS[areaOf(f)].name}）から</button>`).join("")}</div>` : ""}
     <div class="row"><span>最も深く潜った階</span><span>地下 ${save.deepest} 階・${save.runs} 回</span></div>
     <div class="row"><span>今週の深淵</span><span>${weekLabel(weekNow())}・作り直しまで あと${remain()}</span></div>
     ${homeNote ? `<p style="color:var(--ghost);margin-top:8px">${homeNote}</p>` : ""}
-    <button class="go" data-a="dive">地下1階から潜る（Enter）</button>
-    ${save.gates.length ? `<div class="btns">${save.gates.map((f) => `<button data-a="dive" data-f="${f}">近道：地下${f}階（${AREAS[areaOf(f)].name}）から</button>`).join("")}</div>` : ""}
     ${
       save.debug
         ? `<div class="dbg"><div><b>確認用モード：ON</b>（スタート画面の設定で切り替える）</div>
@@ -2976,17 +2969,33 @@ export function startAbyss(root, opts = {}) {
         <div class="btns"><button data-a="gold">持ち帰った金 +1000</button><button data-a="stock">倉庫を見本の武器19本にする（今の倉庫は消える）</button></div></div>`
         : ""
     }
+  </div>
+  <div>
     <div class="share"><div style="color:var(--ghost)">みんなの深淵（作り例）</div>
       <div>深淵の主「骨の王」 地下10階</div><div class="meter"><div style="width:18%"></div></div>
       <div style="display:flex;justify-content:space-between"><span>残り体力 18%</span><span>今日の挑戦者 214人</span></div>
       <ul class="feed">${feed.map((f) => `<li>${f}</li>`).join("")}</ul>
       <div class="note">この欄と、ほかの人の墓標は本番のイメージを見せる作り例です。あなたの墓標と武器は、このブラウザの中に本当に残ります。</div></div>
+  </div>`,
+      up: `<div>
+    <h3 style="margin-top:0">強化</h3>
+    <div class="row"><span>体力 ハート${6 + save.hpLv}（+1）<small class="cap">強化 ${save.hpLv}／${upCap()}</small></span>${save.hpLv < upCap() ? `<button data-a="hp" ${save.bank < costHp() ? "disabled" : ""}>金 ${costHp()}</button>` : '<span class="capped">上限</span>'}</div>
+    <div class="row"><span>攻撃 +${save.atkLv * ATK_UP}%（+${ATK_UP}%）<small class="cap">強化 ${save.atkLv}／${upCap()}</small></span>${save.atkLv < upCap() ? `<button data-a="atk" ${save.bank < costAtk() ? "disabled" : ""}>金 ${costAtk()}</button>` : '<span class="capped">上限</span>'}</div>
+    ${save.hpLv >= upCap() || save.atkLv >= upCap() ? `<p class="capnote">強化の上限は、エリアのボスを倒すと2段ずつ上がる${cleared() >= AREAS.length ? "（今は最大）" : ""}</p>` : ""}
+    <div class="row"><span>回復薬を持っていく（今 ${save.potions}／3）</span><button data-a="pot" ${save.bank < COST_POT || save.potions >= 3 ? "disabled" : ""}>金 ${COST_POT}</button></div>
   </div>
   <div>
+    <h3 style="margin-top:0">持ち込みの道具（合わせて ${toolCount(save.tools)}／${TOOL_MAX}）</h3>
+    ${TOOLS.map((d) => `<div class="row trow"><span>${d.name}<kbd>${d.key}</kbd> ×${save.tools[d.k]}<small class="tdesc">${d.desc}</small></span><button data-a="tool" data-k="${d.k}" ${save.bank < d.cost || toolCount(save.tools) >= TOOL_MAX ? "disabled" : ""}>金 ${d.cost}</button></div>`).join("")}
+    <p class="capnote">生きて帰れば、使わなかった道具は戻る。倒れると失う</p>
+  </div>`,
+      weapon: `<div>
     <h3 style="margin-top:0">装備中</h3>${wcard(save.equip)}
     ${forgeBtn(save.equip) ? `<div class="btns">${forgeBtn(save.equip)}</div>` : ""}
     ${forgePanel()}
-    <div class="storeh"><h3>倉庫（${save.store.length}／${storeMax()}）</h3>${
+  </div>
+  <div>
+    <div class="storeh" style="margin-top:0"><h3>倉庫（${save.store.length}／${storeMax()}）</h3>${
       (save.storeLv || 0) < STORE_UP.length
         ? `<button data-a="storeup" ${save.bank < STORE_UP[save.storeLv || 0] ? "disabled" : ""}>倉庫を広げる（+10本・金 ${STORE_UP[save.storeLv || 0]}）</button>`
         : '<span class="capped">最大</span>'
@@ -3001,7 +3010,17 @@ export function startAbyss(root, opts = {}) {
         : '<div class="empty">まだ何もない。ダンジョンで拾った武器は、持ち帰るとここに入る。</div>'
     }
     ${sel ? `<h3>選んだ武器（装備中と比べて）</h3>${wcard(sel, save.equip)}<div class="btns"><button data-a="sequip">装備する</button><button data-a="ssell">売る（金 ${sel.value}）</button>${forgeBtn(sel)}</div>` : ""}
-    <h3>墓標の形</h3>
+  </div>`,
+      look: `<div>
+    <h3 style="margin-top:0">スキン（冒険者の見た目）</h3>
+    <div class="skins">${SKINS.map((sk) => {
+      const own = save.skins.includes(sk.k),
+        on = save.skin === sk.k;
+      return `<div class="skin${on ? " on" : ""}"><img src="${skinImg(sk.k)}" alt="" width="48" height="48"><div><b>${sk.name}</b><small>${sk.desc}</small></div>${on ? '<span class="capped">着ている</span>' : `<button data-a="skin" data-k="${sk.k}" ${!own && save.bank < sk.cost ? "disabled" : ""}>${own ? "着る" : `金 ${sk.cost}`}</button>`}</div>`;
+    }).join("")}</div>
+  </div>
+  <div>
+    <h3 style="margin-top:0">墓標の形</h3>
     <div class="skins">${GRAVES.map((g) => {
       const own = save.graveStyles.includes(g.k),
         on = save.graveStyle === g.k;
@@ -3012,7 +3031,14 @@ export function startAbyss(root, opts = {}) {
       const own = save.words.includes(p.k);
       return `<div class="skin"><div><b>${p.name}</b><small>${p.w.map((l) => l.join("・")).join("／")}</small></div>${own ? '<span class="capped">持っている</span>' : `<button data-a="words" data-k="${p.k}" ${save.bank < p.cost ? "disabled" : ""}>金 ${p.cost}</button>`}</div>`;
     }).join("")}</div>
-  </div></div>`;
+  </div>`,
+    };
+    panel.innerHTML = `<div class="basehead"><h2>地上の拠点</h2><div class="bankbox">持ち帰った金 <span class="big" style="color:var(--ghost)">${save.bank}</span></div></div>
+  <div class="btabs" role="tablist" aria-label="拠点">${BASE_TABS.map(
+    ([k, t]) =>
+      `<button role="tab" id="btab-${k}" aria-selected="${baseTab === k}" aria-controls="bpanel" tabindex="${baseTab === k ? 0 : -1}" data-a="btab" data-t="${k}">${t}${k === "weapon" ? `<small>${save.store.length}</small>` : ""}</button>`,
+  ).join("")}</div>
+  <div class="base" id="bpanel" role="tabpanel" aria-labelledby="btab-${baseTab}">${tabs[baseTab]}</div>`;
     ov.classList.add("on");
     hud();
   }
@@ -3130,6 +3156,11 @@ export function startAbyss(root, opts = {}) {
         save.equip = w;
         storeSel = null;
       }
+    } else if (a === "btab") {
+      baseTab = b.dataset.t;
+      showBase();
+      $(`#btab-${baseTab}`).focus();
+      return;
     } else if (a === "skin") {
       const sk = SKINS.find((x) => x.k === b.dataset.k);
       if (sk && !save.skins.includes(sk.k) && save.bank >= sk.cost) {
@@ -3240,10 +3271,24 @@ export function startAbyss(root, opts = {}) {
       return;
     }
     K[k] = true;
-    if (mode === "base" && k === "Enter") {
-      e.preventDefault();
-      dive();
-      return;
+    if (mode === "base") {
+      const fo = document.activeElement;
+      // タブは左右の矢印で切り替える
+      if (fo && fo.getAttribute("role") === "tab" && (k === "ArrowLeft" || k === "ArrowRight")) {
+        e.preventDefault();
+        const i = BASE_TABS.findIndex(([t]) => t === baseTab),
+          n = BASE_TABS.length;
+        baseTab = BASE_TABS[(i + (k === "ArrowRight" ? 1 : n - 1)) % n][0];
+        showBase();
+        $(`#btab-${baseTab}`).focus();
+        return;
+      }
+      // ボタンにフォーカスがあるときの Enter はそのボタンを押す。それ以外の Enter で潜る
+      if (k === "Enter" && !(fo && fo.closest && fo.closest("#panel button"))) {
+        e.preventDefault();
+        dive();
+        return;
+      }
     }
     if (mode === "bag") {
       if (k === "i" || k === "Tab" || k === "Escape") closeBag();

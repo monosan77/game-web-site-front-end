@@ -1017,3 +1017,63 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+/* 拠点のタブ */
+.abyss .basehead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.abyss .basehead .bankbox {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--dim);
+}
+.abyss .btabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 12px 0 16px;
+  border-bottom: 2px solid var(--edge);
+}
+.abyss .btabs button {
+  min-height: 44px;
+  padding: 0 16px;
+  margin-bottom: -2px;
+  border: 2px solid transparent;
+  border-bottom-color: var(--edge);
+  background: none;
+  box-shadow: none;
+  color: var(--dim);
+  font-size: 16px;
+}
+.abyss .btabs button small {
+  margin-left: 6px;
+  font-size: 12px;
+}
+.abyss .btabs button:hover:not(:disabled) {
+  background: none;
+  border-color: transparent;
+  border-bottom-color: var(--edge);
+  color: var(--ink);
+}
+.abyss .btabs button[aria-selected="true"]:hover:not(:disabled),
+.abyss .btabs button[aria-selected="true"] {
+  border-color: var(--edge);
+  border-bottom-color: var(--panel);
+  color: var(--fire);
+}
+.abyss .btabs button:focus-visible {
+  outline: 2px solid var(--ghost);
+  outline-offset: -4px;
+}
+/* タブを切り替えても枠の高さが変わらず、タブの位置が動かないように（いちばん長い「見た目」に合わせる） */
+@media (min-width: 761px) {
+  .abyss #bpanel {
+    min-height: 560px;
+    align-content: start;
+  }
+}
