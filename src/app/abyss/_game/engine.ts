@@ -3897,7 +3897,9 @@ export function startAbyss(root, opts = {}) {
         P.vx = tx;
         P.vy = ty;
       }
-      if (Math.abs(P.vx) + Math.abs(P.vy) < 3) P.vx = P.vy = 0;
+      // 止まりかけの小さな速さを0にするのは、何も押していないときだけ。押している間にも0にすると、
+      // 氷の上で止まった状態から1コマ目の加速（約3未満）が毎回消えて、動き出せなくなる
+      if (!len && Math.abs(P.vx) + Math.abs(P.vy) < 3) P.vx = P.vy = 0;
       if (P.vx || P.vy) {
         const bx = P.x,
           by = P.y;
