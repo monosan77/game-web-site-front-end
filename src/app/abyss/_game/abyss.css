@@ -953,3 +953,22 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+/* 鍛冶屋の引き直し */
+.abyss .base .forge {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--fire);
+}
+.abyss .base .forge h3 {
+  margin: 0 0 6px;
+}
+.abyss .base .forge .fcols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.abyss .base .forge ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}

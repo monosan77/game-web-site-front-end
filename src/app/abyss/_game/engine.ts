@@ -914,14 +914,12 @@ export function startAbyss(root, opts = {}) {
     }
     return 0;
   }
-  function makeWeapon(n, rar, ftype, fskill) {
-    const type = ftype || pick(Object.keys(TYPES)),
-      ty = TYPES[type];
-    const atk = Math.max(1, Math.round(ty.base * (1 + n * 0.12) * [1, 1.12, 1.25, 1.42, 1.6][rar] * rf(0.85, 1.15)));
+  // 付加効果を引く。数と強さはレア度で決まる（階には左右されない）。鍛冶屋の引き直しでも使う
+  function rollAff(rar) {
     const keys = Object.keys(AFX)
       .sort(() => rnd() - 0.5)
       .slice(0, Math.min(3, rar));
-    const aff = keys.map((k) => {
+    return keys.map((k) => {
       const a = AFX[k],
         m = 1 + rar * 0.15;
       let v = k === "guard" ? 1 : a.int ? (rar >= 3 ? 2 : 1) : Math.round(rf(a.r[0], a.r[1]) * m);
@@ -929,6 +927,12 @@ export function startAbyss(root, opts = {}) {
       if (k === "slay") o.a = R(AREAS.length);
       return o;
     });
+  }
+  function makeWeapon(n, rar, ftype, fskill) {
+    const type = ftype || pick(Object.keys(TYPES)),
+      ty = TYPES[type];
+    const atk = Math.max(1, Math.round(ty.base * (1 + n * 0.12) * [1, 1.12, 1.25, 1.42, 1.6][rar] * rf(0.85, 1.15)));
+    const aff = rollAff(rar);
     let skill = null,
       name = ["錆びた", "鉄の", "鋼の", "銀の", "黒鉄の"][Math.min(4, Math.floor((n - 1) / 3))] + ty.n;
     if (rar === 4) {
@@ -2498,6 +2502,25 @@ export function startAbyss(root, opts = {}) {
     costAtk = () => 40 + save.atkLv * 60,
     COST_POT = 25,
     STORE_MAX = 30;
+  // 鍛冶屋の引き直し。値段はレア度で決まり、同じ武器を引き直すたびに半分ずつ上がる（w.rr が回数）
+  const FORGE_BASE = [0, 60, 120, 200, 300];
+  const forgeCost = (w) => Math.round(FORGE_BASE[w.rar] * (1 + 0.5 * (w.rr || 0)));
+  // 引き直した結果。新しいほうにするか、今のままにするかを選ぶまで持っておく
+  let forge = null;
+  const baseW = (id) => (save.equip.id === id ? save.equip : save.store.find((w) => w.id === id));
+  const forgeBtn = (w) =>
+    w.aff.length && !forge
+      ? `<button data-a="forge" data-id="${w.id}" ${save.bank < forgeCost(w) ? "disabled" : ""}>鍛冶屋で付加効果を引き直す（金 ${forgeCost(w)}）</button>`
+      : "";
+  function forgePanel() {
+    const w = forge && baseW(forge.id);
+    if (!w) return "";
+    const ul = (aff) => `<ul>${aff.map((f) => `<li>${affText(f)}</li>`).join("")}</ul>`;
+    return `<div class="forge"><h3>鍛冶屋：<span style="color:${RCOL[w.rar]}">${w.name}</span></h3>
+    <div class="fcols"><div><b>今の付加効果</b>${ul(w.aff)}</div><div><b>引き直した付加効果</b>${ul(forge.aff)}</div></div>
+    <div class="btns"><button data-a="fpick" data-v="new">引き直したほうにする</button><button data-a="fpick" data-v="old">今のままにする</button></div>
+    <p class="capnote">どちらを選んでも、払った金は戻らない。次に引き直すと金 ${forgeCost(w)}</p></div>`;
+  }
   // 持ち込みの道具。合わせて TOOL_MAX 個まで。生きて帰れば使わなかった分は拠点に戻り、倒れると失う
   const TOOLS = [
     { k: "map", key: "1", name: "地図の巻物", short: "地図", cost: 40, desc: "この階の地図がすべて見える" },
@@ -2598,6 +2621,8 @@ export function startAbyss(root, opts = {}) {
   </div>
   <div>
     <h3 style="margin-top:0">装備中</h3>${wcard(save.equip)}
+    ${forgeBtn(save.equip) ? `<div class="btns">${forgeBtn(save.equip)}</div>` : ""}
+    ${forgePanel()}
     <h3>倉庫（${save.store.length}／${STORE_MAX}）</h3>
     ${
       save.store.length
@@ -2608,7 +2633,7 @@ export function startAbyss(root, opts = {}) {
             .join("")}</div>`
         : '<div class="empty">まだ何もない。ダンジョンで拾った武器は、持ち帰るとここに入る。</div>'
     }
-    ${sel ? `<h3>選んだ武器（装備中と比べて）</h3>${wcard(sel, save.equip)}<div class="btns"><button data-a="sequip">装備する</button><button data-a="ssell">売る（金 ${sel.value}）</button></div>` : ""}
+    ${sel ? `<h3>選んだ武器（装備中と比べて）</h3>${wcard(sel, save.equip)}<div class="btns"><button data-a="sequip">装備する</button><button data-a="ssell">売る（金 ${sel.value}）</button>${forgeBtn(sel)}</div>` : ""}
   </div></div>`;
     ov.classList.add("on");
     hud();
@@ -2635,6 +2660,7 @@ export function startAbyss(root, opts = {}) {
     P.hp = Math.max(1, Math.min(ST.max, Math.round(ratio * ST.max)));
   }
   function dive(sf = 1) {
+    forge = null;
     runWeek = weekNow() + (save.debug ? save.wOff || 0 : 0);
     homeNote = "";
     save.runs++;
@@ -2726,10 +2752,23 @@ export function startAbyss(root, opts = {}) {
         save.equip = w;
         storeSel = null;
       }
+    } else if (a === "forge") {
+      const w = baseW(b.dataset.id);
+      if (w && w.aff.length && !forge && save.bank >= forgeCost(w)) {
+        save.bank -= forgeCost(w);
+        w.rr = (w.rr || 0) + 1;
+        forge = { id: w.id, aff: rollAff(w.rar) };
+        sfx(180, 0.15, "square", 0.04, 600);
+      }
+    } else if (a === "fpick") {
+      const w = forge && baseW(forge.id);
+      if (w && b.dataset.v === "new") w.aff = forge.aff;
+      forge = null;
     } else if (a === "ssell") {
       const i = save.store.findIndex((w) => w.id === storeSel);
       if (i >= 0) {
         save.bank += save.store[i].value;
+        if (forge && forge.id === save.store[i].id) forge = null;
         save.store.splice(i, 1);
         storeSel = null;
       }
@@ -4039,6 +4078,7 @@ export function startAbyss(root, opts = {}) {
       save.bank,
       mode,
       w.id,
+      JSON.stringify(w.aff),
       save.hpLv,
       save.potions,
       JSON.stringify(playing ? P.tools : save.tools),
