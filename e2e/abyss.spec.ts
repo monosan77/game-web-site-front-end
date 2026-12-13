@@ -87,6 +87,18 @@ test("拠点の「スタート画面へ」でスタート画面に戻り、「�
   await expect(cont).toHaveCount(0);
 });
 
+test("拠点で武器を強化すると +1 になり、強化の結果が出る", async ({ page }) => {
+  await page.goto("/abyss/play");
+  // 持ち帰った金がある保存にしておく
+  await page.evaluate(() => localStorage.setItem("pikopla-abyss-v1", JSON.stringify({ bank: 1000 })));
+  await page.reload();
+  await page.getByRole("button", { name: /続きから/ }).click();
+  await page.getByRole("tab", { name: /武器/ }).click();
+  await page.getByRole("button", { name: /強化する（\+0 → \+1/ }).click();
+  await expect(page.getByRole("status")).toContainText("+1");
+  await expect(page.locator(".wcard .nm").first()).toHaveText("錆びた剣 +1");
+});
+
 test.describe("スマホの幅", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

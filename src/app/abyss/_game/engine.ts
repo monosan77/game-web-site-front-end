@@ -59,6 +59,11 @@ export function startAbyss(root, opts = {}) {
     bank: 0,
     hpLv: 0,
     atkLv: 0,
+    // 拠点の強化（UPS）。移動の速さ・会心率・会心のダメージ・攻撃の速さ
+    moveLv: 0,
+    critLv: 0,
+    critDLv: 0,
+    spdLv: 0,
     potions: 0,
     // 着ているスキンと、持っているスキン
     skin: "hood",
@@ -885,8 +890,66 @@ export function startAbyss(root, opts = {}) {
     },
   ];
   const graveOf = (k) => (GRAVES.find((g) => g.k === k) || GRAVES[0]).s;
-  const WP = { o: O, s: "#dfe6ee", S: "#9aa6b4", h: "#8a5530", g: "#d8b04a", w: "#e8e2cf" };
-  const ICON = {
+  // 武器の色はレア度で変える。s 刃の明るい所・S 刃の影と刃先・h 柄と弓の木・d 柄の暗い所・g 鍔と弓の先・w 弦・
+  // tr 剣の軌跡と矢の尾の色（r,g,b）・k 当たったときの火花
+  const WPS = [
+    {
+      o: O,
+      s: "#b9b4aa",
+      S: "#7a756c",
+      h: "#6e4a2c",
+      d: "#4a3220",
+      g: "#8a7650",
+      w: "#cfc8b6",
+      tr: "220,214,200",
+      k: "#ffe08a",
+    },
+    {
+      o: O,
+      s: "#dfe6ee",
+      S: "#9aa6b4",
+      h: "#8a5530",
+      d: "#5e3b20",
+      g: "#d8b04a",
+      w: "#e8e2cf",
+      tr: "143,211,255",
+      k: "#ffe08a",
+    },
+    {
+      o: O,
+      s: "#dcefff",
+      S: "#5aa9ff",
+      h: "#34557e",
+      d: "#223a5a",
+      g: "#e8f2ff",
+      w: "#cfe6ff",
+      tr: "90,169,255",
+      k: "#9fd0ff",
+    },
+    {
+      o: O,
+      s: "#f2e4ff",
+      S: "#a868e8",
+      h: "#4a2c66",
+      d: "#2e1a44",
+      g: "#d79bff",
+      w: "#ead6ff",
+      tr: "199,125,255",
+      k: "#e2b8ff",
+    },
+    {
+      o: O,
+      s: "#fff4d2",
+      S: "#ff9a2a",
+      h: "#6a2018",
+      d: "#401010",
+      g: "#ffd24a",
+      w: "#ffe7b0",
+      tr: "255,166,43",
+      k: "#ffd36b",
+    },
+  ];
+  const mkIcons = (WP) => ({
     sword: set4(
       spr(
         [
@@ -953,7 +1016,9 @@ export function startAbyss(root, opts = {}) {
         1,
       ),
     ),
-  };
+  });
+  const ICONS = WPS.map(mkIcons),
+    iconOf = (w) => ICONS[w.rar][w.type];
 
   /* ---------- areas & tiles ---------- */
   let sd = 7;
@@ -1272,9 +1337,73 @@ export function startAbyss(root, opts = {}) {
       : f.k === "guard"
         ? "守り（重い攻撃のダメージ −1）"
         : `${AFX[f.k].t} +${f.v}${AFX[f.k].u}`;
+  // 武器の強化。どの武器も +10 まで（階やボスに左右されない）。1回ごとに「攻撃力」「新しい刻印」「刻印の伸び」の
+  // どれかがランダムに上がり、ときどき大成功で2回分上がる。+5 と +10 は節目で、必ず刻印が付くか伸びる。
+  // 刻印は強化でしか付かない効果で、鍛冶屋の引き直しでは変わらない（引き直すのは付加効果だけ）
+  const ENH_MAX = 10,
+    ENGR_MAX = 3,
+    ENH_BASE = [20, 30, 50, 80, 120];
+  const enhCost = (w) => Math.round(ENH_BASE[w.rar] * Math.pow(1.3, w.lv || 0));
+  const ENGR = {
+    critD: { t: "会心のダメージ", r: [15, 30] },
+    boss: { t: "ボスへのダメージ", r: [8, 16] },
+    // 倒したとき、この確率でハート1つ回復
+    kheal: { t: "倒すと回復", r: [4, 8] },
+    // 減っているハート1つごとに攻撃力が上がる
+    fury: { t: "背水", r: [4, 7] },
+  };
+  const engrText = (f) =>
+    f.k === "kheal"
+      ? `倒すと ${f.v}% で体力 +1`
+      : f.k === "fury"
+        ? `背水（減ったハート1つごとに攻撃力 +${f.v}%）`
+        : `${ENGR[f.k].t} +${f.v}%`;
+  const wname = (w) => w.name + (w.lv ? ` +${w.lv}` : "");
+  const mrf = (a, b) => a + Math.random() * (b - a);
+  function enhance(w) {
+    const lv = (w.lv || 0) + 1,
+      en = (w.en ||= []),
+      mile = lv === 5 || lv === 10,
+      great = !mile && Math.random() < 0.12,
+      out = [];
+    for (let n = 0; n < (great ? 2 : 1); n++) {
+      const opts = [];
+      if (!mile) opts.push(["atk", 50]);
+      if (en.length < ENGR_MAX) opts.push(["new", mile ? 60 : 22]);
+      if (en.length) opts.push(["grow", mile ? 40 : 28]);
+      let r = Math.random() * opts.reduce((a, o) => a + o[1], 0),
+        k = opts[0][0];
+      for (const o of opts)
+        if ((r -= o[1]) < 0) {
+          k = o[0];
+          break;
+        }
+      if (k === "atk") {
+        const g = Math.max(1, Math.round(w.atk * mrf(0.07, 0.12)));
+        w.atk += g;
+        w.ea = (w.ea || 0) + g;
+        out.push(`攻撃力 +${g}`);
+      } else if (k === "new") {
+        const free = Object.keys(ENGR).filter((q) => !en.some((f) => f.k === q)),
+          q = free[(Math.random() * free.length) | 0],
+          d = ENGR[q];
+        en.push({ k: q, v: Math.round(mrf(d.r[0], d.r[1])) });
+        out.push(`刻印「${d.t}」が付いた`);
+      } else {
+        const f = en[(Math.random() * en.length) | 0],
+          d = ENGR[f.k],
+          g = Math.max(1, Math.round(mrf(d.r[0], d.r[1]) * 0.4));
+        f.v += g;
+        out.push(`刻印「${d.t}」が伸びた（+${g}）`);
+      }
+    }
+    w.lv = lv;
+    w.value += Math.round(enhCost({ rar: w.rar, lv: lv - 1 }) * 0.3);
+    return { id: w.id, lv, out, great, mile };
+  }
   function wcard(w, cmp) {
     const d = cmp && cmp !== w ? w.atk - cmp.atk : 0;
-    return `<div class="wcard"><div class="nm" style="color:${RCOL[w.rar]}">${w.name}</div><div class="meta">${RAR[w.rar]}・${TYPES[w.type].n}・売値 金${w.value}</div><ul><li>攻撃力 ${w.atk}${d ? ` <span class="${d > 0 ? "up" : "dn"}">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</span>` : ""}</li>${w.aff.map((f) => `<li>${affText(f)}</li>`).join("")}${w.skill ? `<li class="sk">スキル「${SKILLS[w.skill].t}」 ${SKILLS[w.skill].d}</li>` : ""}${!w.aff.length && !w.skill ? '<li style="color:var(--dim)">付加効果なし</li>' : ""}</ul></div>`;
+    return `<div class="wcard"><div class="nm" style="color:${RCOL[w.rar]}">${wname(w)}</div><div class="meta">${RAR[w.rar]}・${TYPES[w.type].n}・強化 ${w.lv || 0}／${ENH_MAX}・売値 金${w.value}</div><ul><li>攻撃力 ${w.atk}${w.ea ? `<small class="ea">（強化 +${w.ea}）</small>` : ""}${d ? ` <span class="${d > 0 ? "up" : "dn"}">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</span>` : ""}</li>${w.aff.map((f) => `<li>${affText(f)}</li>`).join("")}${(w.en || []).map((f) => `<li class="en">刻印 ${engrText(f)}</li>`).join("")}${w.skill ? `<li class="sk">スキル「${SKILLS[w.skill].t}」 ${SKILLS[w.skill].d}</li>` : ""}${!w.aff.length && !w.skill ? '<li style="color:var(--dim)">付加効果なし</li>' : ""}</ul></div>`;
   }
   let ST = {};
   function calcStats(w) {
@@ -1284,14 +1413,21 @@ export function startAbyss(root, opts = {}) {
       if (f.k === "slay") slay[f.a] += f.v;
       else a[f.k] += f.v;
     }
+    const e = { critD: 0, boss: 0, kheal: 0, fury: 0 };
+    for (const f of w.en || []) e[f.k] += f.v;
+    const up = (k) => (save[k] || 0) * UPS.find((u) => u.k === k).step;
     return {
       ...a,
+      ...e,
       slay,
+      crit: a.crit + up("critLv"),
+      // 会心は初め2倍。刻印と拠点の強化で伸びる
+      critM: 2 + (e.critD + up("critDLv")) / 100,
       // 攻撃の強化は1段で +6%（武器の攻撃力にかける。深い階でも効き目が変わらないように）
       atk: w.atk * (1 + (a.atkP + save.atkLv * ATK_UP) / 100),
-      cd: TYPES[w.type].cd / (1 + a.spd / 100),
+      cd: TYPES[w.type].cd / (1 + (a.spd + up("spdLv")) / 100),
       max: 6 + save.hpLv + a.hp,
-      mv: 74 * (1 + a.move / 100),
+      mv: 74 * (1 + (a.move + up("moveLv")) / 100),
       type: w.type,
       skill: w.skill,
     };
@@ -1528,6 +1664,14 @@ export function startAbyss(root, opts = {}) {
     slash = null,
     swing = 1,
     sparks = [],
+    // 足元に広がる光の輪（装備したとき・秘宝や伝説が出たとき）。t が負の間は出さない（遅れて出す）
+    rings = [],
+    // 伝説の武器が出たときの金色の光（画面全体）
+    glowT = 0,
+    // 最後に帯（banner）を出した時刻。伝説の帯がボスを倒した帯と重ならないようにずらす
+    bannerAt = -9,
+    // 持ち物で武器を持ち替えたか。持ち物を閉じたときに演出を出す
+    equipFx = false,
     nocks = [],
     bagSel = null,
     storeSel = null;
@@ -2102,6 +2246,7 @@ export function startAbyss(root, opts = {}) {
     nums = [];
     slash = null;
     sparks = [];
+    rings = [];
     nocks = [];
     P.pend = null;
     cam.x = P.x - VW / 2;
@@ -2483,6 +2628,7 @@ export function startAbyss(root, opts = {}) {
     nums = [];
     slash = null;
     sparks = [];
+    rings = [];
     nocks = [];
     P.pend = null;
     cam.x = P.x - VW / 2;
@@ -2503,6 +2649,7 @@ export function startAbyss(root, opts = {}) {
     }, 3600);
   }
   function banner(t, sub) {
+    bannerAt = time;
     const b = $("#banner");
     b.innerHTML = t + (sub ? `<small>${sub}</small>` : "");
     b.classList.remove("show");
@@ -2572,9 +2719,10 @@ export function startAbyss(root, opts = {}) {
     }
   }
   function deal(e, base, dx, dy, proc) {
-    let d = base * (1 + ST.slay[e.b.a] / 100);
+    let d = base * (1 + ST.slay[e.b.a] / 100) * (1 + (ST.fury * Math.max(0, ST.max - P.hp)) / 100);
+    if (e.b.boss) d *= 1 + ST.boss / 100;
     const crit = Math.random() * 100 < 5 + ST.crit;
-    if (crit) d *= 2;
+    if (crit) d *= ST.critM;
     d = Math.max(1, Math.round(d));
     if (cheat("oneshot")) d = e.b.boss ? d * 8 : Math.max(d, Math.ceil(e.hp));
     e.hp -= d;
@@ -2618,6 +2766,10 @@ export function startAbyss(root, opts = {}) {
     foes = foes.filter((e) => !e.dead);
   }
   function kill(e) {
+    if (ST.kheal && Math.random() * 100 < ST.kheal && P.hp < ST.max) {
+      P.hp++;
+      nums.push({ x: P.x, y: P.y - 18, t: 0.6, s: "+1", c: "#7be07b" });
+    }
     if (e.b.boss) return bossDown(e);
     burst(e.x, e.y - 4, e.b.c, 16, 110);
     sfx(90, 0.18, "sawtooth", 0.04, -50);
@@ -2645,7 +2797,32 @@ export function startAbyss(root, opts = {}) {
   function dropWeapon(x, y, w) {
     const a = Math.random() * 6.28;
     items.push({ x, y, w, vx: Math.cos(a) * 35, vy: Math.sin(a) * 35, t: 0 });
-    if (w.rar >= 2) sfx(700 + w.rar * 200, 0.3, "triangle", 0.04, 600);
+    if (w.rar >= 4) legendFx(x, y, w);
+    else if (w.rar === 3) {
+      // 秘宝: 澄んだ音を2つ重ね、紫の輪を広げる
+      sfx(1100, 0.3, "triangle", 0.045, 500);
+      setTimeout(() => sfx(1650, 0.35, "triangle", 0.035, 300), 110);
+      rings.push({ x, y, t: 0, T: 0.7, r: 30, c: RCOL[3] });
+      burst(x, y - 6, RCOL[3], 14, 90);
+    } else if (w.rar >= 2) sfx(700 + w.rar * 200, 0.3, "triangle", 0.04, 600);
+  }
+  // 伝説の武器が出た瞬間。時間を一瞬止め、画面を金色に光らせ、光の輪を3つ広げて、ファンファーレと帯で知らせる
+  function legendFx(x, y, w) {
+    hitstop = Math.max(hitstop, 0.3);
+    shake = Math.max(shake, 8);
+    glowT = 1;
+    for (let i = 0; i < 3; i++)
+      rings.push({ x, y, t: -i * 0.18, T: 0.9, r: 46 + i * 14, c: i % 2 ? "#fff2c4" : RCOL[4] });
+    burst(x, y - 6, RCOL[4], 30, 160);
+    burst(x, y - 6, "#fff2c4", 16, 110);
+    sfx(98, 0.9, "sawtooth", 0.04, 30);
+    [523, 659, 784, 1047, 1319].forEach((f, i) =>
+      setTimeout(() => sfx(f, i === 4 ? 0.5 : 0.16, "triangle", 0.05), 120 + i * 85),
+    );
+    log(`伝説の武器「${w.name}」が現れた`, RCOL[4]);
+    const say = () => banner(`<span style="color:${RCOL[4]}">伝説の武器が現れた</span>`, w.name);
+    if (time - bannerAt < 1.8) setTimeout(say, 1800);
+    else say();
   }
   // 確認用モードのチート。確認用モードが ON のときだけ効く
   const CHEATS = [
@@ -2658,7 +2835,7 @@ export function startAbyss(root, opts = {}) {
       "M で開く大きな地図に、歩いていない所と敵も出す（常に出す地図は探索した所だけのまま）",
       "地図",
     ],
-    ["keys", "確認用のキー", "N ですぐ下の階へ・G で無敵の切り替え", "キー"],
+    ["keys", "確認用のキー", "N ですぐ下の階へ・G で無敵の切り替え・L で伝説の武器を落とす", "キー"],
     ["info", "敵の情報を出す", "敵の上に体力・攻撃力・次の攻撃までの秒数を出す", "情報"],
     ["slow", "ゆっくり（0.5倍）", "敵の攻撃の速さを見るため。全体の時間がゆっくりになる", "ゆっくり"],
   ];
@@ -2886,9 +3063,14 @@ export function startAbyss(root, opts = {}) {
     const w = it.w;
     sfx(1000, 0.08, "square", 0.03, 500);
     log(`${RAR[w.rar]}の ${w.name} を拾った`, RCOL[w.rar]);
+    if (w.rar >= 3) {
+      rings.push({ x: P.x, y: P.y, t: 0, T: 0.5, r: 22, c: RCOL[w.rar] });
+      burst(P.x, P.y - 8, RCOL[w.rar], w.rar >= 4 ? 26 : 12, 100);
+      if (w.rar >= 4) [784, 1047, 1568].forEach((f, i) => setTimeout(() => sfx(f, 0.14, "triangle", 0.045), i * 70));
+    }
     showCard(
       `${wcard(w, P.w)}<div class="hint">I で持ち物を開くと装備できる。持ち帰るまでは、倒れると墓標に残る</div>`,
-      w.rar >= 2 ? 5 : 3,
+      w.rar >= 4 ? 7 : w.rar >= 2 ? 5 : 3,
     );
   }
 
@@ -2898,6 +3080,14 @@ export function startAbyss(root, opts = {}) {
   // 強化の上限: 初めは2段、エリアのボスを1体倒すごとに +2段（5エリアで12段）
   const cleared = () => Math.max(save.cleared || 0, ...save.gates.map((g) => Math.floor((g - 1) / 10)));
   const upCap = () => 2 + 2 * cleared();
+  // 拠点の強化（体力・攻撃のほか）。上限は体力・攻撃と同じ upCap
+  const UPS = [
+    { k: "moveLv", t: "移動の速さ", step: 3, c0: 30, ci: 40, cur: (n) => `+${n * 3}%` },
+    { k: "spdLv", t: "攻撃の速さ", step: 3, c0: 40, ci: 50, cur: (n) => `+${n * 3}%` },
+    { k: "critLv", t: "会心率", step: 2, c0: 40, ci: 50, cur: (n) => `${5 + n * 2}%` },
+    { k: "critDLv", t: "会心のダメージ", step: 10, c0: 40, ci: 50, cur: (n) => `${200 + n * 10}%` },
+  ];
+  const upCost = (u) => u.c0 + (save[u.k] || 0) * u.ci;
   const costHp = () => 30 + save.hpLv * 40,
     costAtk = () => 40 + save.atkLv * 60,
     COST_POT = 25,
@@ -2911,6 +3101,16 @@ export function startAbyss(root, opts = {}) {
   // 引き直した結果。新しいほうにするか、今のままにするかを選ぶまで持っておく
   let forge = null;
   const baseW = (id) => (save.equip.id === id ? save.equip : save.store.find((w) => w.id === id));
+  // 強化した結果。同じ武器のカードの下に出す
+  let enhRes = null;
+  const enhBtn = (w) =>
+    (w.lv || 0) < ENH_MAX
+      ? `<button data-a="enh" data-id="${w.id}" ${save.bank < enhCost(w) ? "disabled" : ""}>強化する（+${w.lv || 0} → +${(w.lv || 0) + 1}・金 ${enhCost(w)}）</button>`
+      : '<span class="capped">強化は最大（+10）</span>';
+  const enhView = (w) =>
+    enhRes && enhRes.id === w.id
+      ? `<div class="enhres ${enhRes.great ? "great" : enhRes.mile ? "mile" : ""}" role="status"><b>${enhRes.great ? "大成功！ " : enhRes.mile ? "節目の強化！ " : ""}+${enhRes.lv}</b>${enhRes.out.map((t) => `<span>${t}</span>`).join("")}</div>`
+      : "";
   const forgeBtn = (w) =>
     w.aff.length && !forge
       ? `<button data-a="forge" data-id="${w.id}" ${save.bank < forgeCost(w) ? "disabled" : ""}>鍛冶屋で付加効果を引き直す（金 ${forgeCost(w)}）</button>`
@@ -2919,7 +3119,7 @@ export function startAbyss(root, opts = {}) {
     const w = forge && baseW(forge.id);
     if (!w) return "";
     const ul = (aff) => `<ul>${aff.map((f) => `<li>${affText(f)}</li>`).join("")}</ul>`;
-    return `<div class="forge"><h3>鍛冶屋：<span style="color:${RCOL[w.rar]}">${w.name}</span></h3>
+    return `<div class="forge"><h3>鍛冶屋：<span style="color:${RCOL[w.rar]}">${wname(w)}</span></h3>
     <div class="fcols"><div><b>今の付加効果</b>${ul(w.aff)}</div><div><b>引き直した付加効果</b>${ul(forge.aff)}</div></div>
     <div class="btns"><button data-a="fpick" data-v="new">引き直したほうにする</button><button data-a="fpick" data-v="old">今のままにする</button></div>
     <p class="capnote">どちらを選んでも、払った金は戻らない。次に引き直すと金 ${forgeCost(w)}</p></div>`;
@@ -2950,7 +3150,7 @@ export function startAbyss(root, opts = {}) {
     ]);
   });
   const wrow = (w, sel, act) =>
-    `<button class="wrow ${sel ? "sel" : ""}" data-a="${act}" data-id="${w.id}" style="border-left-color:${RCOL[w.rar]}"><span style="color:${RCOL[w.rar]}">${w.name}</span><small>攻${w.atk}</small></button>`;
+    `<button class="wrow ${sel ? "sel" : ""}" data-a="${act}" data-id="${w.id}" style="border-left-color:${RCOL[w.rar]}"><span style="color:${RCOL[w.rar]}">${wname(w)}</span><small>攻${w.atk}</small></button>`;
   function rollover() {
     const now = weekNow(),
       old = save.graves.filter((g) => (g.week ?? -1) < now);
@@ -3041,7 +3241,11 @@ export function startAbyss(root, opts = {}) {
     <h3 style="margin-top:0">強化</h3>
     <div class="row"><span>体力 ハート${6 + save.hpLv}（+1）<small class="cap">強化 ${save.hpLv}／${upCap()}</small></span>${save.hpLv < upCap() ? `<button data-a="hp" ${save.bank < costHp() ? "disabled" : ""}>金 ${costHp()}</button>` : '<span class="capped">上限</span>'}</div>
     <div class="row"><span>攻撃 +${save.atkLv * ATK_UP}%（+${ATK_UP}%）<small class="cap">強化 ${save.atkLv}／${upCap()}</small></span>${save.atkLv < upCap() ? `<button data-a="atk" ${save.bank < costAtk() ? "disabled" : ""}>金 ${costAtk()}</button>` : '<span class="capped">上限</span>'}</div>
-    ${save.hpLv >= upCap() || save.atkLv >= upCap() ? `<p class="capnote">強化の上限は、エリアのボスを倒すと2段ずつ上がる${cleared() >= AREAS.length ? "（今は最大）" : ""}</p>` : ""}
+    ${UPS.map((u) => {
+      const n = save[u.k] || 0;
+      return `<div class="row"><span>${u.t} ${u.cur(n)}（+${u.step}%）<small class="cap">強化 ${n}／${upCap()}</small></span>${n < upCap() ? `<button data-a="up" data-k="${u.k}" ${save.bank < upCost(u) ? "disabled" : ""}>金 ${upCost(u)}</button>` : '<span class="capped">上限</span>'}</div>`;
+    }).join("")}
+    ${save.hpLv >= upCap() || save.atkLv >= upCap() || UPS.some((u) => (save[u.k] || 0) >= upCap()) ? `<p class="capnote">強化の上限は、エリアのボスを倒すと2段ずつ上がる${cleared() >= AREAS.length ? "（今は最大）" : ""}</p>` : ""}
     <div class="row"><span>回復薬を持っていく（今 ${save.potions}／3）</span><button data-a="pot" ${save.bank < COST_POT || save.potions >= 3 ? "disabled" : ""}>金 ${COST_POT}</button></div>
   </div>
   <div>
@@ -3051,7 +3255,8 @@ export function startAbyss(root, opts = {}) {
   </div>`,
       weapon: `<div>
     <h3 style="margin-top:0">装備中</h3>${wcard(save.equip)}
-    ${forgeBtn(save.equip) ? `<div class="btns">${forgeBtn(save.equip)}</div>` : ""}
+    ${enhView(save.equip)}
+    <div class="btns">${enhBtn(save.equip)}${forgeBtn(save.equip)}</div>
     ${forgePanel()}
   </div>
   <div>
@@ -3069,7 +3274,7 @@ export function startAbyss(root, opts = {}) {
             .join("")}</div>`
         : '<div class="empty">まだ何もない。ダンジョンで拾った武器は、持ち帰るとここに入る。</div>'
     }
-    ${sel ? `<h3>選んだ武器（装備中と比べて）</h3>${wcard(sel, save.equip)}<div class="btns"><button data-a="sequip">装備する</button><button data-a="ssell">売る（金 ${sel.value}）</button>${forgeBtn(sel)}</div>` : ""}
+    ${sel ? `<h3>選んだ武器（装備中と比べて）</h3>${wcard(sel, save.equip)}${enhView(sel)}<div class="btns"><button data-a="sequip">装備する</button><button data-a="ssell">売る（金 ${sel.value}）</button>${enhBtn(sel)}${forgeBtn(sel)}</div>` : ""}
   </div>`,
       look: `<div>
     <h3 style="margin-top:0">スキン（冒険者の見た目）</h3>
@@ -3116,6 +3321,15 @@ export function startAbyss(root, opts = {}) {
     ov.classList.remove("on");
     mode = "play";
     bagSel = null;
+    if (equipFx) {
+      // 持ち替えた武器の色の輪が足元に広がり、光の粒が立ちのぼる
+      equipFx = false;
+      const c = P.w.rar ? RCOL[P.w.rar] : "#fff2c4";
+      rings.push({ x: P.x, y: P.y, t: 0, T: 0.55, r: 20 + P.w.rar * 4, c });
+      for (let i = 0; i < 10 + P.w.rar * 4; i++)
+        parts.push({ x: P.x + R(15) - 7, y: P.y - R(6), vx: 0, vy: -30 - Math.random() * 30, l: 0.6, c, g: 0 });
+      sfx(330 + P.w.rar * 110, 0.12, "triangle", 0.04, 500);
+    }
   }
   function applyWeapon(w) {
     const ratio = P.hp / (ST.max || 6);
@@ -3192,12 +3406,19 @@ export function startAbyss(root, opts = {}) {
     if (!b) return;
     const a = b.dataset.a;
     sfx(500, 0.05, "square", 0.02);
+    if (a !== "enh") enhRes = null;
     if (a === "hp" && save.bank >= costHp() && save.hpLv < upCap()) {
       save.bank -= costHp();
       save.hpLv++;
     } else if (a === "atk" && save.bank >= costAtk() && save.atkLv < upCap()) {
       save.bank -= costAtk();
       save.atkLv++;
+    } else if (a === "up") {
+      const u = UPS.find((x) => x.k === b.dataset.k);
+      if (u && (save[u.k] || 0) < upCap() && save.bank >= upCost(u)) {
+        save.bank -= upCost(u);
+        save[u.k] = (save[u.k] || 0) + 1;
+      }
     } else if (a === "tool") {
       const d = TOOLS.find((t) => t.k === b.dataset.k);
       if (d && save.bank >= d.cost && toolCount(save.tools) < TOOL_MAX) {
@@ -3261,6 +3482,16 @@ export function startAbyss(root, opts = {}) {
         forge = { id: w.id, aff: rollAff(w.rar) };
         sfx(180, 0.15, "square", 0.04, 600);
       }
+    } else if (a === "enh") {
+      const w = baseW(b.dataset.id);
+      if (w && (w.lv || 0) < ENH_MAX && save.bank >= enhCost(w)) {
+        save.bank -= enhCost(w);
+        enhRes = enhance(w);
+        // 槌の音のあとに、結果に合わせた音
+        sfx(180, 0.06, "square", 0.05, -60);
+        const f = enhRes.great || enhRes.mile ? [784, 1047, 1319, 1568] : [880, 1175];
+        f.forEach((h, i) => setTimeout(() => sfx(h, 0.12, "triangle", 0.045), 120 + i * 80));
+      }
     } else if (a === "fpick") {
       const w = forge && baseW(forge.id);
       if (w && b.dataset.v === "new") w.aff = forge.aff;
@@ -3297,6 +3528,7 @@ export function startAbyss(root, opts = {}) {
         const w = P.bag.splice(i, 1)[0];
         P.bag.push(P.w);
         applyWeapon(w);
+        equipFx = true;
         bagSel = null;
         log(`${w.name} を装備した`, RCOL[w.rar]);
       }
@@ -3388,6 +3620,8 @@ export function startAbyss(root, opts = {}) {
     for (const d of TOOLS) if (k === d.key) useTool(d.k);
     if (k === "m") showMap = !showMap;
     if (cheat("keys") && k === "n") descend();
+    // 確認用: 足元に伝説の武器を落とす（出たときの演出を見るため）
+    if (cheat("keys") && k === "l") dropWeapon(P.x + 14, P.y, makeWeapon(floor, 4));
     if (cheat("keys") && k === "g") {
       save.cheats.god = !save.cheats.god;
       persist();
@@ -3425,6 +3659,7 @@ export function startAbyss(root, opts = {}) {
     time += dt;
     shake = Math.max(0, shake - dt * 25);
     hurtT = Math.max(0, hurtT - dt);
+    glowT = Math.max(0, glowT - dt * 1.6);
     if (cardTimer > 0) {
       cardTimer -= dt;
       if (cardTimer <= 0) $("#card").style.display = "none";
@@ -3466,8 +3701,35 @@ export function startAbyss(root, opts = {}) {
         c: "#8fd3ff",
         g: 0,
       });
+    {
+      // 秘宝・伝説の武器と、+5 以上に強化した武器は、持っているだけで光の粒が立つ
+      const wr = P.w.rar,
+        wl = P.w.lv || 0,
+        n = (wr >= 4 ? 7 : wr >= 3 ? 3 : 0) + (wl >= 10 ? 4 : wl >= 5 ? 1.5 : 0);
+      if (n && Math.random() < dt * n)
+        parts.push({
+          x: P.x + R(13) - 6,
+          y: P.y - 2 - R(10),
+          vx: 0,
+          vy: -16 - Math.random() * 14,
+          l: 0.6,
+          c: wr >= 3 && !(wl >= 10 && Math.random() < 0.4) ? RCOL[wr] : "#fff2c4",
+          g: 0,
+        });
+    }
     for (const it of items)
-      if (it.w.rar >= 2 && Math.random() < dt * 6)
+      if (it.w.rar >= 4 && Math.random() < dt * 14)
+        parts.push({
+          x: it.x + R(15) - 7,
+          y: it.y - R(8),
+          vx: 0,
+          vy: -40 - Math.random() * 40,
+          l: 0.9,
+          c: Math.random() < 0.3 ? "#fff2c4" : RCOL[4],
+          g: 0,
+        });
+    for (const it of items)
+      if (it.w.rar >= 2 && it.w.rar < 4 && Math.random() < dt * 6)
         parts.push({ x: it.x + R(7) - 3, y: it.y, vx: 0, vy: -25, l: 0.7, c: RCOL[it.w.rar], g: 0 });
     updFx(dt);
     if (mode !== "play") return;
@@ -3892,6 +4154,8 @@ export function startAbyss(root, opts = {}) {
     }
     for (const k of sparks) k.t -= dt;
     sparks = sparks.filter((k) => k.t > 0);
+    for (const g of rings) g.t += dt;
+    rings = rings.filter((g) => g.t < g.T);
     const tx = P.x - VW / 2,
       ty = P.y - VH / 2;
     cam.x += (tx - cam.x) * Math.min(1, dt * 7);
@@ -3949,21 +4213,18 @@ export function startAbyss(root, opts = {}) {
       c = Math.cos(a),
       s = Math.sin(a),
       L = 24,
+      wp = WPS[P.w.rar],
       bx = x + c * (3 + ext),
       by = y + s * (3 + ext);
     wind(x, y, c, s, 0.55 - k);
     arm(x, y, c, s, 3, 3 + ext);
     for (let i = 0; i < L; i++)
-      dot(
-        i < L - 3 ? (i % 6 === 5 ? "#5e3b20" : "#8a5a32") : i < L - 1 ? "#e8eef8" : "#9aa6ba",
-        bx - c * 4 + c * i,
-        by - s * 4 + s * i,
-      );
+      dot(i < L - 3 ? (i % 6 === 5 ? wp.d : wp.h) : i < L - 1 ? wp.s : wp.S, bx - c * 4 + c * i, by - s * 4 + s * i);
     dot(handC(), bx, by + 1);
     const tx = bx + c * (L - 7),
       ty = by + s * (L - 7);
-    dot("#9aa6ba", tx - s, ty + c);
-    dot("#9aa6ba", tx + s, ty - c);
+    dot(wp.S, tx - s, ty + c);
+    dot(wp.S, tx + s, ty - c);
   }
   // 体の後ろへ流れる風の線（槍・剣・弓で共通）
   function wind(x, y, c, s, al) {
@@ -3983,7 +4244,8 @@ export function startAbyss(root, opts = {}) {
       e = 1 - (1 - q) * (1 - q),
       cur = k < 0.2 ? a0 - (0.5 * sw * k) / 0.2 : back + (2.6 + 0.5) * sw * e,
       fade = 1 - Math.max(0, k - 0.5) * 1.6,
-      N = 6;
+      N = 6,
+      wp = WPS[P.w.rar];
     // 振り始めの線（a0）を越えた分だけ軌跡を描く。越える前に描くと弧が逆回りで円になる
     if (k >= 0.2 && (cur - a0) * sw > 0.05) {
       const span = cur - a0;
@@ -4001,7 +4263,7 @@ export function startAbyss(root, opts = {}) {
           ctx.closePath();
           ctx.fill();
         };
-        ring(r0, 17, `rgba(143,211,255,${al * 0.45})`);
+        ring(r0, 17, `rgba(${wp.tr},${al * 0.45})`);
         ring(17, 19.5, `rgba(255,255,255,${al * 0.9})`);
       }
       wind(x, y, Math.cos(a), Math.sin(a), 0.6 - (k - 0.2) * 1.2);
@@ -4011,15 +4273,11 @@ export function startAbyss(root, opts = {}) {
       reach = k < 0.2 ? 3 : 3 + e * 2;
     arm(x, y, c, s, 2, reach);
     for (let i = 0; i < 16; i++)
-      dot(
-        i < 3 ? "#8a5530" : i === 3 ? "#d8b04a" : i === 15 ? "#9aa6b4" : "#dfe6ee",
-        x + c * (reach + i),
-        y + s * (reach + i),
-      );
+      dot(i < 3 ? wp.h : i === 3 ? wp.g : i === 15 ? wp.S : wp.s, x + c * (reach + i), y + s * (reach + i));
     const gx = x + c * (reach + 3),
       gy = y + s * (reach + 3);
-    dot("#d8b04a", gx - s, gy + c);
-    dot("#d8b04a", gx + s, gy - c);
+    dot(wp.g, gx - s, gy + c);
+    dot(wp.g, gx + s, gy - c);
     dot(handC(), x + c * reach, y + s * reach + 1);
     // 振り始めの刃先が光る
     if (k >= 0.2 && k < 0.35) dot("#ffffff", x + c * (reach + 16), y + s * (reach + 16));
@@ -4032,9 +4290,10 @@ export function startAbyss(root, opts = {}) {
       draw = k < rel ? Math.min(1, k / 0.25) : 0,
       pull = k < rel ? 1 + draw * 4 : k < rel + 0.15 ? -2 : k < rel + 0.3 ? 1 : 0,
       bx = x + c * 3,
-      by = y + s * 3;
+      by = y + s * 3,
+      wp = WPS[P.w.rar];
     for (let t = -1.05; t <= 1.06; t += 0.1)
-      dot(Math.abs(t) > 0.85 ? "#d8b04a" : "#8a5530", bx + Math.cos(a + t) * 6, by + Math.sin(a + t) * 6);
+      dot(Math.abs(t) > 0.85 ? wp.g : wp.h, bx + Math.cos(a + t) * 6, by + Math.sin(a + t) * 6);
     const e1x = bx + Math.cos(a - 1.05) * 6,
       e1y = by + Math.sin(a - 1.05) * 6,
       e2x = bx + Math.cos(a + 1.05) * 6,
@@ -4042,12 +4301,12 @@ export function startAbyss(root, opts = {}) {
       mx = (e1x + e2x) / 2 - c * pull,
       my = (e1y + e2y) / 2 - s * pull;
     for (let t = 0; t <= 1; t += 0.12) {
-      dot("#e8e2cf", e1x + (mx - e1x) * t, e1y + (my - e1y) * t);
-      dot("#e8e2cf", e2x + (mx - e2x) * t, e2y + (my - e2y) * t);
+      dot(wp.w, e1x + (mx - e1x) * t, e1y + (my - e1y) * t);
+      dot(wp.w, e2x + (mx - e2x) * t, e2y + (my - e2y) * t);
     }
     if (k < rel) {
       // つがえた矢と、弦を引く手
-      for (let i = 0; i < 11; i++) dot(i > 8 ? "#e8eef8" : "#c8a070", mx + c * i, my + s * i);
+      for (let i = 0; i < 11; i++) dot(i > 8 ? wp.s : "#c8a070", mx + c * i, my + s * i);
       dot("#d0483c", mx + c - s, my + s + c);
       dot("#f4f0e0", mx + c + s, my + s - c);
       dot(handC(), mx, my);
@@ -4303,13 +4562,26 @@ export function startAbyss(root, opts = {}) {
       const x = Math.round(it.x - ox),
         y = Math.round(it.y - oy);
       if (it.w.rar >= 2) {
+        // 光の柱。秘宝は太く高く、伝説は画面の上まで届く
+        const b = it.w.rar - 2,
+          h = [40, 70, 220][b],
+          wd = [3, 5, 9][b];
         ctx.fillStyle = RCOL[it.w.rar];
-        ctx.globalAlpha = 0.25 + Math.sin(time * 5) * 0.1;
-        ctx.fillRect(x - 1, y - 40, 3, 40);
+        ctx.globalAlpha = 0.25 + Math.sin(time * 5) * 0.1 + b * 0.05;
+        ctx.fillRect(x - (wd >> 1), y - h, wd, h);
+        if (b) ctx.fillRect(x - (wd >> 2), y - h, (wd >> 1) | 1, h);
         ctx.globalAlpha = 1;
+        if (b === 2) {
+          // 足元で回る金の輪
+          ctx.strokeStyle = RCOL[4];
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.ellipse(x, y + 3, 10 + Math.sin(time * 4) * 2, 4, 0, time * 3, time * 3 + 4.5);
+          ctx.stroke();
+        }
       }
       shadow(x, y + 3, 5);
-      ctx.drawImage(ICON[it.w.type].n, x - 8, y - 14 + Math.round(Math.sin(time * 4 + it.x) * 1.5));
+      ctx.drawImage(iconOf(it.w).n, x - 8, y - 14 + Math.round(Math.sin(time * 4 + it.x) * 1.5));
     }
     const list = [
       ...tombs.map((o) => ({ o, k: "t" })),
@@ -4421,7 +4693,7 @@ export function startAbyss(root, opts = {}) {
         if (back) drawAtk(atk, x, y);
         if (!(P.inv > 0 && Math.floor(time * 14) % 2 === 0)) {
           // 攻撃している間は、手に持つ武器の絵を出さない（武器そのものを攻撃の絵で描く）
-          const ic = ICON[P.w.type];
+          const ic = iconOf(P.w);
           if (!atk && P.dir === "u") ctx.drawImage(ic.n, Math.round(x - 1), Math.round(y - 13), 10, 10);
           blit(fr, x, y, P.dir === "s" ? P.face : 1, false);
           if (!atk && P.dir === "s")
@@ -4447,8 +4719,9 @@ export function startAbyss(root, opts = {}) {
         n = s.vy / l,
         x = s.x - ox,
         y = s.y - oy;
-      for (let i = 9; i < 14; i++) dot("rgba(255,244,214,.3)", x - c * i, y - n * i);
-      for (let i = 0; i < 9; i++) dot(i < 2 ? "#e8eef8" : "#c8a070", x - c * i, y - n * i);
+      const wp = WPS[P.w.rar];
+      for (let i = 9; i < 14; i++) dot(`rgba(${wp.tr},${P.w.rar >= 2 ? 0.55 : 0.3})`, x - c * i, y - n * i);
+      for (let i = 0; i < 9; i++) dot(i < 2 ? wp.s : "#c8a070", x - c * i, y - n * i);
       dot("#9aa6ba", x - c * 2 - n, y - n * 2 + c);
       dot("#9aa6ba", x - c * 2 + n, y - n * 2 - c);
       for (const j of [6, 7]) {
@@ -4460,7 +4733,7 @@ export function startAbyss(root, opts = {}) {
       const x = Math.round(k.x - ox),
         y = Math.round(k.y - oy),
         r = k.t > 0.09 ? 2 : 3;
-      ctx.fillStyle = "#ffe08a";
+      ctx.fillStyle = WPS[P.w.rar].k;
       ctx.fillRect(x - r, y, r * 2 + 1, 1);
       ctx.fillRect(x, y - r, 1, r * 2 + 1);
       ctx.fillStyle = "#ffffff";
@@ -4487,6 +4760,25 @@ export function startAbyss(root, opts = {}) {
       ctx.lineTo(b.x2 - ox, b.y2 - oy);
       ctx.stroke();
     }
+    for (const g of rings) {
+      if (g.t < 0) continue;
+      const k = g.t / g.T;
+      ctx.globalAlpha = 1 - k;
+      ctx.strokeStyle = g.c;
+      ctx.lineWidth = k < 0.5 ? 2 : 1;
+      ctx.beginPath();
+      ctx.ellipse(
+        Math.round(g.x - ox),
+        Math.round(g.y - oy + 3),
+        g.r * (0.2 + 0.8 * Math.sqrt(k)),
+        g.r * 0.4 * (0.2 + 0.8 * Math.sqrt(k)),
+        0,
+        0,
+        6.3,
+      );
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
     for (const p of parts) {
       ctx.globalAlpha = Math.min(1, p.l * 2);
       ctx.fillStyle = p.c;
@@ -4508,6 +4800,10 @@ export function startAbyss(root, opts = {}) {
       }
     }
     for (const n of nums) drawNum(n.s, n.x - ox, n.y - oy, n.c);
+    if (glowT > 0) {
+      ctx.fillStyle = `rgba(255,200,90,${glowT * (calm ? 0.12 : 0.4)})`;
+      ctx.fillRect(0, 0, VW, VH);
+    }
     if (hurtT > 0) {
       ctx.fillStyle = `rgba(255,40,40,${hurtT * (calm ? 0.15 : 0.5)})`;
       ctx.fillRect(0, 0, VW, VH);
@@ -4568,7 +4864,7 @@ export function startAbyss(root, opts = {}) {
     if (portal) L(portal.x, portal.y, 46, 0.9);
     for (const t of tombs) if (!t.taken) L(t.x, t.y - 4, 24, 0.55);
     for (const c of coins) L(c.x, c.y, 9, 0.4);
-    for (const it of items) L(it.x, it.y - 6, it.w.rar >= 2 ? 30 : 16, 0.7);
+    for (const it of items) L(it.x, it.y - 6, [16, 16, 30, 40, 56][it.w.rar], it.w.rar >= 4 ? 0.9 : 0.7);
     for (const s of eshots) L(s.x, s.y, 14, 0.7);
     // 戦っている間のボスは、暗いエリアでも見えるように周りを少し照らす
     if (boss && bossOn && !boss.dead) L(boss.x, boss.y - 10, boss.b.size * 1.3, 0.75);
@@ -4591,7 +4887,21 @@ export function startAbyss(root, opts = {}) {
     G(P.x, P.y - 4, 70, "rgba(255,190,110,.07)");
     if (portal) G(portal.x, portal.y, 40, "rgba(100,180,255,.25)");
     for (const t of tombs) if (!t.taken) G(t.x, t.y - 6, 22, t.own ? "rgba(255,150,60,.25)" : "rgba(110,190,255,.22)");
-    for (const it of items) if (it.w.rar >= 1) G(it.x, it.y - 6, 24, RCOL[it.w.rar] + "55");
+    for (const it of items)
+      if (it.w.rar >= 1) G(it.x, it.y - 6, it.w.rar >= 4 ? 44 : 24, RCOL[it.w.rar] + (it.w.rar >= 4 ? "88" : "55"));
+    // 秘宝と伝説の光の柱は、暗いエリアでも遠くから見えるように明かりの上にも重ねる
+    for (const it of items)
+      if (it.w.rar >= 3) {
+        const x = it.x - ox,
+          y = it.y - oy,
+          wd = it.w.rar >= 4 ? 9 : 5,
+          h = it.w.rar >= 4 ? 220 : 70,
+          g = ctx.createLinearGradient(0, y - h, 0, y);
+        g.addColorStop(0, "rgba(0,0,0,0)");
+        g.addColorStop(1, RCOL[it.w.rar] + (it.w.rar >= 4 ? "70" : "40"));
+        ctx.fillStyle = g;
+        ctx.fillRect(Math.round(x - wd / 2), y - h, wd, h);
+      }
     if (A.haz === 3)
       for (let j = j0; j <= j1; j++)
         for (let i = i0; i <= i1; i++)
@@ -4623,6 +4933,8 @@ export function startAbyss(root, opts = {}) {
       mode,
       w.id,
       JSON.stringify(w.aff),
+      w.lv,
+      w.atk,
       save.hpLv,
       save.potions,
       JSON.stringify(playing ? P.tools : save.tools),
@@ -4660,7 +4972,7 @@ export function startAbyss(root, opts = {}) {
       : "地図・歩いた所だけ（M で閉じる）";
     $("#mapFoe").style.display = cheat("fullmap") ? "inline" : "none";
     const hw = $("#hW");
-    hw.textContent = `${w.name}（攻${w.atk}）`;
+    hw.textContent = `${wname(w)}（攻${w.atk}）`;
     hw.style.color = RCOL[w.rar];
   }
   function resize() {

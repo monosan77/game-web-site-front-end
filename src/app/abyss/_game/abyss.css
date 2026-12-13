@@ -923,6 +923,46 @@
   font-size: 14px;
   color: var(--dim);
 }
+.abyss .wcard .en {
+  color: #8fe0c8;
+}
+.abyss .wcard .ea {
+  margin-left: 4px;
+  color: var(--dim);
+  font-size: 12px;
+}
+/* 強化した結果。大成功と節目（+5・+10）は金色で目立たせる */
+.abyss .enhres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border: 2px solid var(--edge);
+  font-size: 14px;
+  animation: abyss-enh 0.4s ease-out;
+}
+.abyss .enhres b {
+  font-size: 18px;
+}
+.abyss .enhres.great,
+.abyss .enhres.mile {
+  border-color: #ffa62b;
+  color: #ffd36b;
+  box-shadow: 0 0 16px rgba(255, 166, 43, 0.35);
+}
+@keyframes abyss-enh {
+  from {
+    transform: scale(1.06);
+    filter: brightness(1.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .abyss .enhres {
+    animation: none;
+  }
+}
 .abyss .base .capnote {
   margin: 4px 0 0;
   font-size: 13px;
