@@ -59,6 +59,9 @@ export function startAbyss(root, opts = {}) {
     hpLv: 0,
     atkLv: 0,
     potions: 0,
+    // 着ているスキンと、持っているスキン
+    skin: "hood",
+    skins: ["hood"],
     // 倉庫を広げた段数（storeMax）
     storeLv: 0,
     // 持ち込みの道具（拠点で買い、次に潜るときに持っていく）
@@ -187,11 +190,238 @@ export function startAbyss(root, opts = {}) {
     ["....obo..obo....", "....ooo..ooo...."],
     ["....obo..ooo....", "....ooo........."],
   ];
-  const PL = {
-    s: legS.map((l) => set4(spr([...pSide, ...l], PP))),
-    d: legF.map((l) => set4(spr([...pFront, ...l], PP))),
-    u: legF.map((l) => set4(spr([...pBack, ...l], PP))),
-  };
+  // スキン（冒険者の見た目）。拠点で金で買って着替える。どれも横・下・上の3向き。arm は攻撃のときの袖と手の色
+  const SKINS = [
+    {
+      k: "hood",
+      name: "フードの探索者",
+      cost: 0,
+      desc: "はじめの姿。腰に小さなランタン",
+      pal: PP,
+      arm: ["C", "s"],
+      side: pSide,
+      front: pFront,
+      back: pBack,
+    },
+    {
+      k: "knight",
+      name: "鉄兜の剣士",
+      cost: 400,
+      desc: "鉄の兜に赤い飾り。暗い所でも目のすき間が光る",
+      pal: {
+        o: O,
+        R: "#d0483c",
+        r: "#8a2a24",
+        M: "#8a93a6",
+        W: "#dfe4ee",
+        k: "#1a1a24",
+        E: "#8fd3ff",
+        P: "#6a7286",
+        T: "#3b5bdb",
+        t: "#26398f",
+        B: "#c8a24a",
+        s: "#e8b98a",
+        b: "#55555e",
+      },
+      arm: ["T", "s"],
+      side: [
+        "......RRR.......",
+        ".....oRRRoo.....",
+        ".....oMMMMoo....",
+        "....oMWMMMMMo...",
+        "....oMWMMkkko...",
+        "....oMMMMkEko...",
+        "....oMMMMMMMo...",
+        ".....oMMMMMo....",
+        "....oPPRRRRo....",
+        "...oPPPTTTTTo...",
+        "...oPPoTTTTso...",
+        "....ooTTBBTo....",
+        "....oTTTTTTo....",
+        "....otttttto....",
+      ],
+      front: [
+        ".......RRR......",
+        "......oRRoo.....",
+        ".....oMMMMMo....",
+        "....oMWMMMMMo...",
+        "....oMWkkkkko...",
+        "....oMMkEkkEo...",
+        "....oMMMMMMMo...",
+        "...oPPoRRRoPPo..",
+        "..oPPPTTTTTPPPo.",
+        "..oPPoTtTTtoPPo.",
+        "..osoTTTBBTToso.",
+        "...ooTTTTTTToo..",
+        "....oTTTTTTTo...",
+        "....ottttttto...",
+      ],
+      back: [
+        ".......RRR......",
+        "......oRRRo.....",
+        ".....oMMMMMo....",
+        "....oMWMMMMMo...",
+        "....oMWMMMMMo...",
+        "....oMMMMMMMo...",
+        "....oMMMMMMMo...",
+        "...oPPoRRRoPPo..",
+        "..oPPPRRRRRPPPo.",
+        "..oPPoRRRRRoPPo.",
+        "..osoRRRRRRRoso.",
+        "...ooRRRRRRRoo..",
+        "....oRrRRRrRo...",
+        "....orrrrrrro...",
+      ],
+    },
+    {
+      k: "keeper",
+      name: "白い外套の墓守",
+      cost: 400,
+      desc: "白いフードと長い外套。腰に青い灯り",
+      pal: {
+        o: O,
+        W: "#dcd8e6",
+        L: "#ffffff",
+        w: "#9a94b0",
+        s: "#f0cfae",
+        e: "#2a2a5a",
+        G: "#8fd3ff",
+        g: "#3f88d8",
+        k: "#6a5a48",
+        b: "#4a4458",
+      },
+      arm: ["W", "s"],
+      side: [
+        "................",
+        "......ooooo.....",
+        ".....oWWWWWo....",
+        "....oWLLWWWWo...",
+        "...oWLWWWwwwwo..",
+        "...oWWWWwsssso..",
+        "..oWWWWwsseseo..",
+        "..oWWWWwsssso...",
+        "...oWWWWwwwwo...",
+        "....oWWWWWWo....",
+        "....oWLWWWWso...",
+        "...oWWLWWWWokG..",
+        "...oWWWWwWWokg..",
+        "...owwwwwwwwo...",
+      ],
+      front: [
+        "................",
+        "......oooo......",
+        ".....oWWWWo.....",
+        "....oWLWWWWo....",
+        "...oWLwwwwWWo...",
+        "...oWwsssswWo...",
+        "...oWwessewWo...",
+        "...oWwsssswWo...",
+        "....owwwwwwo....",
+        "...oWLWWWWWWo...",
+        "..osLWWWWWWWso..",
+        "...oWWWwWWWokG..",
+        "...oWWWwWWWokg..",
+        "...owwwwwwwwo...",
+      ],
+      back: [
+        "................",
+        "......oooo......",
+        ".....oWWWWo.....",
+        "....oWLWWWWo....",
+        "...oWLWWWWWWo...",
+        "...oWWWWWWWWo...",
+        "...oWWWWWWWWo...",
+        "...oWwWWWWwWo...",
+        "....oWWWWWWo....",
+        "...oWLWWWWWWo...",
+        "..osWWWWWWWWso..",
+        "...oWWWwWWWWo...",
+        "...oWWWwWWWWo...",
+        "...owwwwwwwwo...",
+      ],
+    },
+    {
+      k: "teal",
+      name: "青緑の髪の旅人",
+      cost: 150,
+      desc: "はじめの試作の姿",
+      pal: {
+        o: O,
+        H: "#2f8f83",
+        L: "#7fe0c8",
+        h: "#1d5e57",
+        s: "#f2c79a",
+        e: "#2a1a12",
+        C: "#3d4f8f",
+        c: "#28336a",
+        B: "#c8a24a",
+        y: "#ffe08a",
+        b: "#3a3048",
+      },
+      arm: ["C", "s"],
+      side: [
+        "................",
+        "......oooo......",
+        ".....oHHHHo.....",
+        "....oHLLHHHo....",
+        "...oHLHHHHHHo...",
+        "...oHHHHsssHo...",
+        "...oHHHsseseo...",
+        "....ohHsssso....",
+        "...oCCCCCCCCo...",
+        "..oCLCCCCCCcCo..",
+        "..oCLCBBBBByCo..",
+        "..oCCCCCCCCcCo..",
+        "...oCCCCCCcco...",
+        "...occcccccco...",
+      ],
+      front: [
+        "................",
+        "......oooo......",
+        ".....oHHHHo.....",
+        "....oHLLHHHo....",
+        "...oHLHHHHHHo...",
+        "...oHHssssHHo...",
+        "...oHsessesHo...",
+        "....ohssssho....",
+        "...oCCCCCCCCo...",
+        "..oCLCCCCCCcCo..",
+        "..oCLCBBBBByCo..",
+        "..oCCCCCCCCcCo..",
+        "...oCCCCCCcco...",
+        "...occcccccco...",
+      ],
+      back: [
+        "................",
+        "......oooo......",
+        ".....oHHHHo.....",
+        "....oHLLHHHo....",
+        "...oHLHHHHHHo...",
+        "...oHHHHHHHHo...",
+        "...oHhHHHHhHo...",
+        "....ohhhhhho....",
+        "...oCCCCCCCCo...",
+        "..oCLCCCCCCcCo..",
+        "..oCLCCCCCCcCo..",
+        "..oCCCCCCCCcCo..",
+        "...oCCCCCCcco...",
+        "...occcccccco...",
+      ],
+    },
+  ];
+  const PLS = Object.fromEntries(
+    SKINS.map((sk) => [
+      sk.k,
+      {
+        s: legS.map((l) => set4(spr([...sk.side, ...l], sk.pal))),
+        d: legF.map((l) => set4(spr([...sk.front, ...l], sk.pal))),
+        u: legF.map((l) => set4(spr([...sk.back, ...l], sk.pal))),
+      },
+    ]),
+  );
+  const skinOf = () => SKINS.find((sk) => sk.k === save.skin) || SKINS[0];
+  const armC = () => skinOf().pal[skinOf().arm[0]],
+    handC = () => skinOf().pal[skinOf().arm[1]];
   const slimeRows = [
     "......oooo......",
     "....ooGGggoo....",
@@ -2576,6 +2806,9 @@ export function startAbyss(root, opts = {}) {
     persist();
     homeNote = `深淵が作り直され、拾われなかったあなたの墓標から 武器 ${wn} 本と金 ${gd}（半分）が戻ってきた。${sold ? `倉庫がいっぱいで ${sold} 本を売った。` : ""}`;
   }
+  // 拠点に出すスキンの絵（下向き・止まった形）
+  const skinImgs = {};
+  const skinImg = (k) => (skinImgs[k] ||= PLS[k].d[0].n.toDataURL());
   function showBase() {
     rollover();
     mode = "base";
@@ -2594,6 +2827,12 @@ export function startAbyss(root, opts = {}) {
     <h3 class="tools-h">持ち込みの道具（合わせて ${toolCount(save.tools)}／${TOOL_MAX}）</h3>
     ${TOOLS.map((d) => `<div class="row trow"><span>${d.name}<kbd>${d.key}</kbd> ×${save.tools[d.k]}<small class="tdesc">${d.desc}</small></span><button data-a="tool" data-k="${d.k}" ${save.bank < d.cost || toolCount(save.tools) >= TOOL_MAX ? "disabled" : ""}>金 ${d.cost}</button></div>`).join("")}
     <p class="capnote">生きて帰れば、使わなかった道具は戻る。倒れると失う</p>
+    <h3 class="tools-h">スキン（冒険者の見た目）</h3>
+    <div class="skins">${SKINS.map((sk) => {
+      const own = save.skins.includes(sk.k),
+        on = save.skin === sk.k;
+      return `<div class="skin${on ? " on" : ""}"><img src="${skinImg(sk.k)}" alt="" width="48" height="48"><div><b>${sk.name}</b><small>${sk.desc}</small></div>${on ? '<span class="capped">着ている</span>' : `<button data-a="skin" data-k="${sk.k}" ${!own && save.bank < sk.cost ? "disabled" : ""}>${own ? "着る" : `金 ${sk.cost}`}</button>`}</div>`;
+    }).join("")}</div>
     <div class="row"><span>最も深く潜った階</span><span>地下 ${save.deepest} 階・${save.runs} 回</span></div>
     <div class="row"><span>今週の深淵</span><span>${weekLabel(weekNow())}・作り直しまで あと${remain()}</span></div>
     ${homeNote ? `<p style="color:var(--ghost);margin-top:8px">${homeNote}</p>` : ""}
@@ -2761,6 +3000,13 @@ export function startAbyss(root, opts = {}) {
         save.equip = w;
         storeSel = null;
       }
+    } else if (a === "skin") {
+      const sk = SKINS.find((x) => x.k === b.dataset.k);
+      if (sk && !save.skins.includes(sk.k) && save.bank >= sk.cost) {
+        save.bank -= sk.cost;
+        save.skins.push(sk.k);
+      }
+      if (sk && save.skins.includes(sk.k)) save.skin = sk.k;
     } else if (a === "storeup") {
       const lv = save.storeLv || 0;
       if (lv < STORE_UP.length && save.bank >= STORE_UP[lv]) {
@@ -3430,7 +3676,7 @@ export function startAbyss(root, opts = {}) {
         bx - c * 4 + c * i,
         by - s * 4 + s * i,
       );
-    dot(PP.s, bx, by + 1);
+    dot(handC(), bx, by + 1);
     const tx = bx + c * (L - 7),
       ty = by + s * (L - 7);
     dot("#9aa6ba", tx - s, ty + c);
@@ -3444,7 +3690,7 @@ export function startAbyss(root, opts = {}) {
   }
   // 体から手までの腕（袖の色）
   function arm(x, y, c, s, from, to) {
-    for (let i = from; i <= to; i++) dot(PP.C, x + c * i, y + s * i + 1);
+    for (let i = from; i <= to; i++) dot(armC(), x + c * i, y + s * i + 1);
   }
   function drawSword(x, y, a, k, sw) {
     // 振りかぶる（0〜0.2）→ 一気に振り抜く（0.2〜0.5）→ 振り抜いた形で止める
@@ -3491,7 +3737,7 @@ export function startAbyss(root, opts = {}) {
       gy = y + s * (reach + 3);
     dot("#d8b04a", gx - s, gy + c);
     dot("#d8b04a", gx + s, gy - c);
-    dot(PP.s, x + c * reach, y + s * reach + 1);
+    dot(handC(), x + c * reach, y + s * reach + 1);
     // 振り始めの刃先が光る
     if (k >= 0.2 && k < 0.35) dot("#ffffff", x + c * (reach + 16), y + s * (reach + 16));
   }
@@ -3521,7 +3767,7 @@ export function startAbyss(root, opts = {}) {
       for (let i = 0; i < 11; i++) dot(i > 8 ? "#e8eef8" : "#c8a070", mx + c * i, my + s * i);
       dot("#d0483c", mx + c - s, my + s + c);
       dot("#f4f0e0", mx + c + s, my + s - c);
-      dot(PP.s, mx, my);
+      dot(handC(), mx, my);
       if (draw >= 1) dot("#ffffff", mx + c * 10, my + s * 10);
     } else {
       wind(x, y, c, s, 0.6 - (k - rel) * 1.4);
@@ -3880,7 +4126,7 @@ export function startAbyss(root, opts = {}) {
       } else {
         if (mode === "dead") ctx.globalAlpha = 0.4;
         shadow(x, y + 4, 6);
-        const fr = PL[P.dir][P.walk > 0 && Math.floor(P.walk * 8) % 2 ? 1 : 0],
+        const fr = PLS[skinOf().k][P.dir][P.walk > 0 && Math.floor(P.walk * 8) % 2 ? 1 : 0],
           atk = mode === "dead" ? null : slash,
           back = atk && Math.sin(atk.a) < -0.5;
         if (atk) {
@@ -4231,6 +4477,8 @@ export function startAbyss(root, opts = {}) {
     if (!Array.isArray(save.store)) save.store = [];
     if (!Array.isArray(save.gates)) save.gates = [];
     save.tools = { map: 0, torch: 0, ret: 0, ...(save.tools || {}) };
+    if (!Array.isArray(save.skins)) save.skins = ["hood"];
+    if (!save.skins.includes(save.skin)) save.skin = "hood";
     if (save.debug && !save.cheats) save.cheats = { ...DEFAULT_CHEATS, god: save.god !== false };
     ST = calcStats(save.equip);
     P.w = save.equip;

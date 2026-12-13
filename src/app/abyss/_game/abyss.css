@@ -985,3 +985,35 @@
 .abyss .base .storeh h3 {
   margin: 0;
 }
+
+/* スキン */
+.abyss .base .skins {
+  display: grid;
+  gap: 6px;
+}
+.abyss .base .skin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid #3a3048;
+}
+.abyss .base .skin.on {
+  border-color: var(--fire);
+}
+.abyss .base .skin img {
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+.abyss .base .skin > div {
+  flex: 1;
+}
+.abyss .base .skin small {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+}
+.abyss .base .skin button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
