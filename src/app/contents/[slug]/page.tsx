@@ -7,6 +7,7 @@ import { ROUTES } from "@/constants/routes";
 import { ContentHero } from "@/app/contents/[slug]/_components/ContentHero";
 import { ContentTitle } from "@/app/contents/[slug]/_components/ContentTitle";
 import { DescriptionCard } from "@/app/contents/[slug]/_components/DescriptionCard";
+import { FaqCard } from "@/app/contents/[slug]/_components/FaqCard";
 import { HowToPlayCard } from "@/app/contents/[slug]/_components/HowToPlayCard";
 import { DetailBreadcrumb } from "@/app/contents/[slug]/_components/DetailBreadcrumb";
 import { PlayActionsCard } from "@/app/contents/[slug]/_components/PlayActionsCard";
@@ -15,7 +16,7 @@ import { RankingTop3Card } from "@/app/contents/[slug]/_components/RankingTop3Ca
 import { RelatedContents } from "@/app/contents/[slug]/_components/RelatedContents";
 import { TagsCard } from "@/app/contents/[slug]/_components/TagsCard";
 import { RELATED_CONTENTS_SIZE } from "@/app/contents/[slug]/_constants/detail";
-import { breadcrumbJsonLd, contentJsonLd } from "@/app/contents/[slug]/_utils/structuredData";
+import { breadcrumbJsonLd, contentJsonLd, faqJsonLd } from "@/app/contents/[slug]/_utils/structuredData";
 import { JsonLd } from "@/components/common/JsonLd";
 import { pageMetadata } from "@/lib/seo";
 
@@ -84,6 +85,7 @@ export default async function ContentDetailPage({ params }: PageProps) {
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 pb-[90px] pt-6 sm:px-6 sm:pt-8">
       <JsonLd data={contentJsonLd(content)} />
       <JsonLd data={breadcrumbJsonLd(content)} />
+      {content.faq.length > 0 && <JsonLd data={faqJsonLd(content)} />}
       <DetailBreadcrumb type={content.type} title={content.title} />
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_384px] lg:gap-10">
@@ -96,6 +98,7 @@ export default async function ContentDetailPage({ params }: PageProps) {
           </div>
           <DescriptionCard content={content} />
           {content.howToPlay && <HowToPlayCard type={content.type} howToPlay={content.howToPlay} />}
+          {content.faq.length > 0 && <FaqCard faq={content.faq} />}
           {isGame && <RankingSection slug={content.slug} playHref={playHref} />}
           {relatedContents.length > 0 && <RelatedContents type={content.type} contents={relatedContents} />}
         </div>

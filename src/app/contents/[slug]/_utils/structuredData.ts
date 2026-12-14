@@ -47,3 +47,16 @@ export function breadcrumbJsonLd(content: ContentDetail): Record<string, unknown
     })),
   };
 }
+
+// よくある質問。画面の「よくある質問」（FaqCard）と同じ内容にする（画面にない質問を構造化データだけに書かない）
+export function faqJsonLd(content: ContentDetail): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: content.faq.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: { "@type": "Answer", text: item.answer },
+    })),
+  };
+}

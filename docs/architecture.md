@@ -205,8 +205,10 @@ app/contents/[slug]
 - ホームの下には「ピコプラとは」の紹介文（`(home)/_components/AboutSection.tsx`）を置き、サイト名と「無料・ブラウザゲーム・便利ツール」を文章で伝える。カードだけでは、何のサイトかが検索エンジンに伝わりにくいため
 - 検索から来てもらう入口は、ホーム・一覧（種類ごと）・詳細。プレイ画面・キーワード検索の結果・ログインした人だけのページは noindex にする
 - 詳細画面には構造化データ（ゲームは `VideoGame`、ツールは `WebApplication`、あわせて `BreadcrumbList`）を `components/common/JsonLd` で出す（`contents/[slug]/_utils/structuredData.ts`）
+- よくある質問（API の `faq`）があれば、詳細画面に「よくある質問」（`FaqCard`。折りたたまずに全部出す）と構造化データの `FAQPage` を出す。両方に同じ内容を出し、構造化データだけに質問を書かない。Google は FAQ のリッチリザルトを一部のサイトにしか出さないため、検索結果の見た目より、ページの中身を厚くするのが目的
 - 共有用の画像は、詳細・プレイ画面はゲーム・ツールのサムネイル、それ以外は `app/opengraph-image.tsx`（ロゴ入りの画像）
 - サイトマップ（`app/sitemap.ts`）は API からゲーム・ツールを取得して作る。contents に登録すれば自動で載る。運営者情報・規約・お問い合わせも載せる
+- サイトマップの更新日（lastmod）は、詳細は API の `updatedAt`（中身を変えた日時。プレイ回数などでは変わらない）、ホーム・一覧は載っているものの中で一番新しい `updatedAt`
 - `constants/site.ts` の `SITE_INDEXABLE` で、検索エンジンへの登録を切り替える。2026-12-06 の一般公開で `true` にした（`false` にすると、`robots.txt` ですべて拒否し、全ページを noindex にする）
 - E2E（`e2e/seo.spec.ts`）で、正規 URL・構造化データ・noindex・サイトマップを確かめている
 
