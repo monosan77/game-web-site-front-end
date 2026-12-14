@@ -17,7 +17,8 @@ export function useAlarmSound() {
   const nodesRef = useRef<OscillatorNode[]>([]);
 
   const prime = useCallback(() => {
-    primeAudio();
+    // マナーモード中でも鳴らす（ほかのアプリの音楽は止まる）
+    primeAudio("alarm");
   }, []);
 
   const cancel = useCallback(() => {

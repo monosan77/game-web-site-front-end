@@ -5,11 +5,15 @@ let context: AudioContext | null = null;
 
 type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
 
-export function primeAudio(): AudioContext | null {
+// iPhone（Safari 17 以降）での音の扱い。
+// - effect（効果音）: "ambient"。ほかのアプリの音楽を止めずに混ぜて鳴らす。マナーモード中は鳴らない
+// - alarm（タイマーのアラーム）: "playback"。マナーモード中でも鳴らす。代わりに、ほかのアプリの音楽は止まる
+export type AudioKind = "effect" | "alarm";
+
+export function primeAudio(kind: AudioKind = "effect"): AudioContext | null {
   try {
-    // iPhone（Safari 17 以降）で、マナーモード中でも音を鳴らす
     const session = (navigator as AudioSessionNavigator).audioSession;
-    if (session) session.type = "playback";
+    if (session) session.type = kind === "alarm" ? "playback" : "ambient";
     context ??= new AudioContext();
     void context.resume();
     return context;
