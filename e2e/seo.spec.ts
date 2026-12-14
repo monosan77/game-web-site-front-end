@@ -101,3 +101,13 @@ test("以前の一覧の URL（/contents?type=…）は、種類ごとの一覧�
   await expect(page.getByRole("heading", { level: 1, name: "ツール一覧" })).toBeVisible();
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${SITE_URL}/tools`);
 });
+
+test("ゲームの詳細画面は、最初の HTML からランキングが入っている（読み込み中の表示にならない）", async ({
+  request,
+}) => {
+  const html = await (await request.get("/contents/2048")).text();
+
+  expect(html).not.toContain("ランキングを読み込み中");
+  // スコアがあればランキングの見出し、なければ「まだスコアがありません」が HTML に入っている
+  expect(html).toMatch(/ランキング TOP 100|まだスコアがありません/);
+});
