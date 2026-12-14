@@ -35,7 +35,7 @@ test("検索から来てもらうページ（トップ・一覧・詳細）は�
   page,
   request,
 }) => {
-  for (const path of ["/", "/contents", "/contents/snake"]) {
+  for (const path of ["/", "/contents", "/games", "/tools", "/contents/snake"]) {
     await page.goto(path);
     await expect(page.locator('meta[name="robots"][content*="noindex"]'), path).toHaveCount(0);
   }
@@ -65,6 +65,9 @@ test("運営者情報・規約・お問い合わせは、フッターからた�
   await page.getByRole("contentinfo").getByRole("link", { name: "ピコプラについて" }).click();
   await expect(page).toHaveURL(/\/about$/);
   await expect(page.getByRole("heading", { level: 1, name: "ピコプラについて" })).toBeVisible();
+
+  // 画面の中で移った直後は、移る前の canonical が残っていることがあるため、直接開いて確かめる（検索エンジンも直接開く）
+  await page.goto("/about");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${SITE_URL}/about`);
   await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
 
@@ -72,4 +75,18 @@ test("運営者情報・規約・お問い合わせは、フッターからた�
   for (const path of ["/about", "/privacy", "/terms", "/contact"]) {
     expect(sitemap, path).toContain(`<loc>${SITE_URL}${path}</loc>`);
   }
+});
+
+test("以前の一覧の URL（/contents?type=…）は、種類ごとの一覧（/games・/tools）へ恒久的に転送する", async ({
+  page,
+  request,
+}) => {
+  const res = await request.get("/contents?type=GAME&sort=popular&page=2", { maxRedirects: 0 });
+  expect(res.status()).toBe(308);
+  expect(res.headers()["location"]).toMatch(/\/games\?sort=popular&page=2$/);
+
+  await page.goto("/contents?type=TOOL");
+  await expect(page).toHaveURL(/\/tools$/);
+  await expect(page.getByRole("heading", { level: 1, name: "ツール一覧" })).toBeVisible();
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${SITE_URL}/tools`);
 });

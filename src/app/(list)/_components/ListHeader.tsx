@@ -3,13 +3,13 @@
 import type { ReactNode } from "react";
 import { Breadcrumb } from "@/components/common/Breadcrumb";
 import { Text } from "@/components/ui/Text";
-import { ActiveCategory } from "@/app/contents/(list)/_components/ActiveCategory";
-import { ContentSearchForm } from "@/app/contents/(list)/_components/ContentSearchForm";
-import { useListNavigation } from "@/app/contents/(list)/_components/ListNavigation";
-import { SortTabs } from "@/app/contents/(list)/_components/SortTabs";
-import { TypeTabs } from "@/app/contents/(list)/_components/TypeTabs";
-import { LIST_TEXT } from "@/app/contents/(list)/_constants/list";
-import { parseListParams, type SearchParams } from "@/app/contents/(list)/_utils/listParams";
+import { ActiveCategory } from "@/app/(list)/_components/ActiveCategory";
+import { ContentSearchForm } from "@/app/(list)/_components/ContentSearchForm";
+import { useListNavigation } from "@/app/(list)/_components/ListNavigation";
+import { SortTabs } from "@/app/(list)/_components/SortTabs";
+import { TypeTabs } from "@/app/(list)/_components/TypeTabs";
+import { LIST_TEXT } from "@/app/(list)/_constants/list";
+import { parseListParams, typeFromListPath, type SearchParams } from "@/app/(list)/_utils/listParams";
 
 type ListHeaderProps = {
   // 「N 件のゲーム」の行（取得したデータで決まるため、取得中はスケルトンを渡す）
@@ -29,7 +29,8 @@ function toSearchParams(searchParams: URLSearchParams): SearchParams {
 // 一覧画面の見出し・種類タブ・検索・並び順。データを使わず URL だけで決まるため、
 // 一覧の取得中も移動先の URL（ListNavigation の楽観的なクエリ）で表示し、タブを押したらすぐに切り替わるようにする
 export function ListHeader({ summary, categoryName }: ListHeaderProps) {
-  const params = parseListParams(toSearchParams(useListNavigation().query));
+  const { pathname, query } = useListNavigation();
+  const params = parseListParams(toSearchParams(query), typeFromListPath(pathname));
   const text = LIST_TEXT[params.type ?? "ALL"];
 
   return (

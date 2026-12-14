@@ -1,8 +1,8 @@
 import { SearchX } from "lucide-react";
 import { buttonVariants } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
-import { buildListHref, type ListParams } from "@/app/contents/(list)/_utils/listParams";
-import { ListLink } from "@/app/contents/(list)/_components/ListNavigation";
+import { buildListHref, type ListParams } from "@/app/(list)/_utils/listParams";
+import { ListLink } from "@/app/(list)/_components/ListNavigation";
 
 // 検索・絞り込みの結果が0件のとき、またはページ番号が範囲外のとき
 export function ContentListEmpty({ params, outOfRange }: { params: ListParams; outOfRange: boolean }) {

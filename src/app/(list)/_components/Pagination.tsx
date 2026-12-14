@@ -1,8 +1,8 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { buildListHref, type ListParams } from "@/app/contents/(list)/_utils/listParams";
-import { getPageItems } from "@/app/contents/(list)/_utils/pagination";
-import { ListLink } from "@/app/contents/(list)/_components/ListNavigation";
+import { buildListHref, type ListParams } from "@/app/(list)/_utils/listParams";
+import { getPageItems } from "@/app/(list)/_utils/pagination";
+import { ListLink } from "@/app/(list)/_components/ListNavigation";
 
 const circle =
   "flex size-9 items-center justify-center rounded-full border border-border bg-card text-sm font-medium text-muted-foreground";

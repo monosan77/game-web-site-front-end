@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
-import { TYPE_TABS } from "@/app/contents/(list)/_constants/list";
-import { buildListHref, type ListParams } from "@/app/contents/(list)/_utils/listParams";
-import { ListLink } from "@/app/contents/(list)/_components/ListNavigation";
+import { TYPE_TABS } from "@/app/(list)/_constants/list";
+import { buildListHref, type ListParams } from "@/app/(list)/_utils/listParams";
+import { ListLink } from "@/app/(list)/_components/ListNavigation";
 
 // 種類の切り替え（すべて／ゲーム／ツール）。切り替えたら1ページ目に戻す
 export function TypeTabs({ params }: { params: ListParams }) {

@@ -3,11 +3,19 @@ import type { ContentType } from "@/types/content";
 // コンテンツ詳細のランキング（TOP100）セクションの id（「全ランキングを見る」などのスクロール先）
 export const RANKING_SECTION_ID = "ranking";
 
+// 一覧画面のパス（種類ごと）
+export const LIST_PATHS: Record<ContentType | "ALL", string> = {
+  ALL: "/contents",
+  GAME: "/games",
+  TOOL: "/tools",
+};
+
 // 画面のパス（docs/screen-transition.md に対応）
 export const ROUTES = {
   home: "/",
-  // コンテンツ一覧（ゲーム/ツール共通）。type を省略するとゲームとツールの両方
-  contents: (type?: ContentType) => (type ? `/contents?type=${type}` : "/contents"),
+  // コンテンツ一覧（ゲーム/ツール共通）。ゲームは /games、ツールは /tools、省略すると両方の /contents。
+  // 以前の /contents?type=GAME などは proxy.ts で転送する
+  contents: (type?: ContentType) => LIST_PATHS[type ?? "ALL"],
   detail: (slug: string) => `/contents/${encodeURIComponent(slug)}`,
   ranking: (slug: string) => `/contents/${encodeURIComponent(slug)}#${RANKING_SECTION_ID}`,
   play: (slug: string) => `/play/${encodeURIComponent(slug)}`,

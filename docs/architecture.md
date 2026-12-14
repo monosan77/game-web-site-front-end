@@ -189,8 +189,9 @@ app/contents/[slug]
 - これにより「`app/_components` = 全体共通？」という誤読を防ぎ、共通部品は `src/components` に一本化する
 
 ### URLクエリで状態を切り替える画面の読み込み中表示（コンテンツ一覧）
-- コンテンツ一覧（`/contents`）は、種類・並び順・ページ・検索語・カテゴリを URL のクエリで持つ。クエリだけが変わる移動では、Next.js は新しい画面ができるまで前の画面を表示し続け、`loading.tsx` も使われない。そのままでは押しても固まったように見える
-- そこで一覧の中の移動はすべて `(list)/_components/ListNavigation.tsx` を通す（リンクは `ListLink`、検索は `navigate`）。transition の中で移動し、`useOptimistic` で「移動先のクエリ」と「取得中」を押した瞬間に反映する
+- コンテンツ一覧は、種類をパス（`/games`・`/tools`・両方は `/contents`）で、並び順・ページ・検索語・カテゴリを URL のクエリで持つ。種類をパスにしたのは、検索エンジンに種類ごとの一覧を別のページとして扱ってもらうため（2026-12-14。以前の `/contents?type=GAME` などは `proxy.ts` で 308 で転送する。`next.config.ts` の `redirects` では転送先に `type` が残るため）
+- 一覧の中で種類だけ・クエリだけを変える移動のどちらも、同じ `ListNavigation` で扱う（種類のタブはパスが変わる移動になる）クエリだけが変わる移動では、Next.js は新しい画面ができるまで前の画面を表示し続け、`loading.tsx` も使われない。そのままでは押しても固まったように見える
+- そこで一覧の中の移動はすべて `(list)/_components/ListNavigation.tsx` を通す（リンクは `ListLink`、検索は `navigate`）。transition の中で移動し、`useOptimistic` で「移動先のパスとクエリ」と「取得中」を押した瞬間に反映する
   - 見出し・タブ・検索・並び順（`ListHeader`）は URL だけで決まるため、取得中も移動先の状態で表示する
   - 件数と一覧は `PendingSwap` で取得中はスケルトン（`ListSkeletons.tsx`）にする
 - 初めて開いたときは、見出しを先に出し、件数と一覧は `Suspense` で取得できたところから表示する。ほかの画面から一覧へ移るときは `loading.tsx` でスケルトンを出す
@@ -275,13 +276,17 @@ src
 │   │   ├── _types
 │   │   └── _constants
 │
+│   ├── (list)               ← コンテンツ一覧。3つの URL で同じ作りを使うためルートグループにまとめる
+│   │   ├── contents/page.tsx  ← /contents（ゲームとツールの両方。ヘッダーの検索の送り先）
+│   │   ├── games/page.tsx     ← /games（ゲーム一覧）
+│   │   ├── tools/page.tsx     ← /tools（ツール一覧）
+│   │   ├── loading.tsx
+│   │   ├── error.tsx
+│   │   ├── _components      ← ContentListPage（3つの page.tsx の中身）など
+│   │   ├── _utils
+│   │   └── _constants
+│
 │   ├── contents
-│   │   ├── (list)           ← コンテンツ一覧（URL は /contents。error.tsx を一覧だけに効かせるためルートグループに置く）
-│   │   │   ├── page.tsx
-│   │   │   ├── error.tsx    ※ loading.tsx は置かない（下記）
-│   │   │   ├── _components
-│   │   │   ├── _utils
-│   │   │   └── _constants
 │   │   └── [slug]           ← コンテンツ詳細（ゲーム/ツール共通）
 │   │       ├── page.tsx
 │   │       ├── loading.tsx

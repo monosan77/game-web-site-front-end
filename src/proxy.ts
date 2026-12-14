@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ipFromViewerAddress } from "@/utils/clientIp";
+import { ROUTES } from "@/constants/routes";
 
 // ブラウザからの /api/v1/* は next.config.ts の rewrites で back-end に転送される。転送する前に、次のヘッダーを整える
 // （doc-repo/02-architecture/system-architecture.md）。
@@ -12,6 +13,26 @@ const CLIENT_IP_HEADER_NAME = "X-Client-IP";
 const VIEWER_ADDRESS_HEADER_NAME = "CloudFront-Viewer-Address";
 
 export function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname === ROUTES.contents()) {
+    return redirectOldListUrl(request);
+  }
+  return forwardToBackEnd(request);
+}
+
+// 以前の一覧の URL（/contents?type=GAME・/contents?type=TOOL）を、種類ごとのパス（/games・/tools）へ恒久的に転送する。
+// 検索エンジンに登録された URL や外部のリンクから来た人のため。next.config.ts の redirects では転送先に type が残るため、ここで消す
+function redirectOldListUrl(request: NextRequest) {
+  const type = request.nextUrl.searchParams.get("type");
+  if (type !== "GAME" && type !== "TOOL") {
+    return NextResponse.next();
+  }
+  const url = request.nextUrl.clone();
+  url.pathname = ROUTES.contents(type);
+  url.searchParams.delete("type");
+  return NextResponse.redirect(url, 308);
+}
+
+function forwardToBackEnd(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
 
   const clientIp = ipFromViewerAddress(request.headers.get(VIEWER_ADDRESS_HEADER_NAME));
@@ -33,5 +54,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: "/api/v1/:path*",
+  matcher: ["/api/v1/:path*", "/contents"],
 };

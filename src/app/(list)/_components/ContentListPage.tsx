@@ -3,26 +3,24 @@ import { Suspense } from "react";
 import { ContentCard } from "@/components/common/ContentCard";
 import { getCategories } from "@/services/categories";
 import { getContents } from "@/services/contents";
-import { ContentListEmpty } from "@/app/contents/(list)/_components/ContentListEmpty";
-import { ListHeader } from "@/app/contents/(list)/_components/ListHeader";
-import { ListNavigationProvider, PendingSwap } from "@/app/contents/(list)/_components/ListNavigation";
-import { ContentGridSkeleton, ListSummarySkeleton } from "@/app/contents/(list)/_components/ListSkeletons";
-import { Pagination } from "@/app/contents/(list)/_components/Pagination";
+import { ContentListEmpty } from "@/app/(list)/_components/ContentListEmpty";
+import { ListHeader } from "@/app/(list)/_components/ListHeader";
+import { ListNavigationProvider, PendingSwap } from "@/app/(list)/_components/ListNavigation";
+import { ContentGridSkeleton, ListSummarySkeleton } from "@/app/(list)/_components/ListSkeletons";
+import { Pagination } from "@/app/(list)/_components/Pagination";
+import type { ContentType } from "@/types/content";
 import { pageMetadata } from "@/lib/seo";
-import { DEFAULT_SORT, LIST_DESCRIPTION, LIST_PAGE_SIZE, LIST_TEXT } from "@/app/contents/(list)/_constants/list";
-import {
-  buildListHref,
-  parseListParams,
-  type ListParams,
-  type SearchParams,
-} from "@/app/contents/(list)/_utils/listParams";
+import { DEFAULT_SORT, LIST_DESCRIPTION, LIST_PAGE_SIZE, LIST_TEXT } from "@/app/(list)/_constants/list";
+import { buildListHref, parseListParams, type ListParams, type SearchParams } from "@/app/(list)/_utils/listParams";
 
-type PageProps = {
+// 一覧の各画面（/contents・/games・/tools）の page.tsx が受け取る props
+export type ListPageProps = {
   searchParams: Promise<SearchParams>;
 };
 
-export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
-  const params = parseListParams(await searchParams);
+// 種類（パスで決まる。undefined はすべて）ごとの一覧画面のメタデータ
+export async function generateListMetadata(searchParams: SearchParams, type?: ContentType): Promise<Metadata> {
+  const params = parseListParams(searchParams, type);
   const text = LIST_TEXT[params.type ?? "ALL"];
   return pageMetadata({
     title: params.page > 1 ? `${text.title}（${params.page}ページ目）` : text.title,
@@ -75,11 +73,11 @@ async function ContentGrid({ params }: { params: ListParams }) {
   );
 }
 
-// コンテンツ一覧（ゲーム/ツール共通）。種類・検索語・並び順・カテゴリ・ページは URL のクエリで管理する。
+// コンテンツ一覧（ゲーム/ツール共通）。種類はパス（/games・/tools・/contents）、検索語・並び順・カテゴリ・ページは URL のクエリで管理する。
 // 一覧の中の移動は ListNavigation で行い、押した瞬間に見出し・タブを切り替えて、件数と一覧をスケルトンにする（PendingSwap）。
 // 初めて開いたときは、見出しを先に表示し、件数と一覧は取得できたところから表示する（Suspense）
-export default async function ContentListPage({ searchParams }: PageProps) {
-  const params = parseListParams(await searchParams);
+export async function ContentListPage({ searchParams, type }: { searchParams: SearchParams; type?: ContentType }) {
+  const params = parseListParams(searchParams, type);
   const key = buildListHref(params);
   const categoryName = params.category
     ? (await getCategories()).find((c) => c.slug === params.category)?.name

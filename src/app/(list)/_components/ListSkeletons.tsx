@@ -1,7 +1,7 @@
 import { buttonVariants } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { cn } from "@/lib/utils";
-import { LIST_PAGE_SIZE } from "@/app/contents/(list)/_constants/list";
+import { LIST_PAGE_SIZE } from "@/app/(list)/_constants/list";
 
 // 一覧の取得中に表示する仮の表示（スケルトン）。
 // 表示が切り替わったときに画面が動かないよう、本物と同じ部品・同じ文字で作り、文字を透明にして背景だけを見せる

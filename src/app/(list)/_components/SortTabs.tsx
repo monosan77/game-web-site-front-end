@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
-import { SORT_OPTIONS } from "@/app/contents/(list)/_constants/list";
-import { buildListHref, type ListParams } from "@/app/contents/(list)/_utils/listParams";
-import { ListLink } from "@/app/contents/(list)/_components/ListNavigation";
+import { SORT_OPTIONS } from "@/app/(list)/_constants/list";
+import { buildListHref, type ListParams } from "@/app/(list)/_utils/listParams";
+import { ListLink } from "@/app/(list)/_components/ListNavigation";
 
 // 並び替え（新着順／人気順／名前順）。切り替えたら1ページ目に戻す
 export function SortTabs({ params }: { params: ListParams }) {

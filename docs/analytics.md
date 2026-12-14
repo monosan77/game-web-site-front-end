@@ -45,7 +45,7 @@
 |---|---|---|---|
 | `play_content` | ゲーム・ツールのプレイ画面を開いたとき。**1回の表示で1回だけ**（ゲームのリスタートでは送らない）。本体のない「準備中」のコンテンツでは送らない | `content_slug`（例: `2048`）、`content_type`（`GAME` / `TOOL`） | `app/play/[slug]/_hooks/useRecordPlay.ts`（プレイ回数の API と同じタイミング） |
 | `game_over` | ゲームが終わったとき（リスタートして遊んだ回もそのたびに送る） | `content_slug`、`score`（最終スコア・数値）、`logged_in`（ログインしているか・真偽値） | `app/play/[slug]/_components/GamePlayView.tsx` の `handleGameOver` |
-| `search` | **一覧の**検索欄で検索したとき（ヘッダーの検索欄では送らない。2.3 の `view_search_results` を参照）。Enter を押したとき、または入力が 400ms 止まって自動で検索したとき。検索語を消したときは送らない | `search_term`（検索語） | `app/contents/(list)/_components/ContentSearchForm.tsx` の `search` |
+| `search` | **一覧の**検索欄で検索したとき（ヘッダーの検索欄では送らない。2.3 の `view_search_results` を参照）。Enter を押したとき、または入力が 400ms 止まって自動で検索したとき。検索語を消したときは送らない | `search_term`（検索語） | `app/(list)/_components/ContentSearchForm.tsx` の `search` |
 | `sign_up` | メールアドレスでの新規登録に成功したとき | `method`（`email`） | `components/auth/RegisterForm.tsx` |
 | `login` | メールアドレスでのログインに成功したとき | `method`（`email`） | `components/auth/LoginForm.tsx` |
 | `add_favorite` | お気に入りへの追加に成功したとき（解除では送らない） | `content_id`（コンテンツの UUID） | `hooks/useFavorites.ts` の `useToggleFavorite` |
@@ -176,7 +176,7 @@ sequenceDiagram
     participant G as gtag.js（拡張計測機能）
     participant GA as GA4
 
-    U->>R: リンクを押す（例: /contents?type=GAME）
+    U->>R: リンクを押す（例: /games）
     R->>H: history.pushState
     H-->>G: 履歴の変化を通知
     G->>GA: page_view（新しい URL・タイトル）
