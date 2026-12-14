@@ -18,10 +18,21 @@ test("詳細画面に、正規 URL・共有用の画像・構造化データ（�
   expect(await jsonLdTypes(page)).toEqual(["VideoGame", "BreadcrumbList"]);
 });
 
-test("ツールの詳細画面の構造化データは WebApplication", async ({ page }) => {
+test("ツールの詳細画面の構造化データは WebApplication で、よくある質問は画面と FAQPage の両方に出る", async ({
+  page,
+}) => {
   await page.goto("/contents/roulette");
 
-  expect(await jsonLdTypes(page)).toEqual(["WebApplication", "BreadcrumbList"]);
+  expect(await jsonLdTypes(page)).toEqual(["WebApplication", "BreadcrumbList", "FAQPage"]);
+  const faq = page.locator("section").filter({ has: page.getByRole("heading", { name: "よくある質問" }) });
+  await expect(faq).toContainText("どの項目も同じ確率で当たりますか？");
+});
+
+test("サイトマップの詳細画面には、更新日（lastmod）が入っている", async ({ request }) => {
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  expect(sitemap).toMatch(
+    new RegExp(`<loc>${SITE_URL}/contents/roulette</loc>\\s*<lastmod>\\d{4}-\\d{2}-\\d{2}T[^<]+</lastmod>`),
+  );
 });
 
 test("プレイ画面・検索結果・ログインした人だけのページは、検索結果に載せない", async ({ page }) => {
@@ -89,4 +100,14 @@ test("以前の一覧の URL（/contents?type=…）は、種類ごとの一覧�
   await expect(page).toHaveURL(/\/tools$/);
   await expect(page.getByRole("heading", { level: 1, name: "ツール一覧" })).toBeVisible();
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${SITE_URL}/tools`);
+});
+
+test("ゲームの詳細画面は、最初の HTML からランキングが入っている（読み込み中の表示にならない）", async ({
+  request,
+}) => {
+  const html = await (await request.get("/contents/2048")).text();
+
+  expect(html).not.toContain("ランキングを読み込み中");
+  // スコアがあればランキングの見出し、なければ「まだスコアがありません」が HTML に入っている
+  expect(html).toMatch(/ランキング TOP 100|まだスコアがありません/);
 });
