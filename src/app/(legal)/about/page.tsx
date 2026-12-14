@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMetadata({
   path: ROUTES.about,
 });
 
-// サイトの紹介と運営者情報。運営者の氏名・住所は載せない（docs/architecture.md「規約・ポリシー」）
+// サイトの紹介と運営者情報。運営者はハンドルネーム（mono）だけを載せ、氏名・住所は載せない（docs/architecture.md「規約・ポリシー」）
 export default function AboutPage() {
   return (
     <LegalDocument title="ピコプラについて">
@@ -47,7 +47,7 @@ export default function AboutPage() {
           items={[
             `サイト名：${SITE_NAME}`,
             "URL：https://pikopla.com",
-            "運営：個人",
+            "運営者：mono（個人）",
             <>
               連絡先：<LegalLink href={ROUTES.contact}>お問い合わせフォーム</LegalLink>
             </>,
