@@ -56,3 +56,20 @@ test("登録されているすべてのゲーム・ツールの詳細画面が�
     expect(sitemap, slug).toContain(`<loc>${SITE_URL}/contents/${encodeURIComponent(slug)}</loc>`);
   }
 });
+
+test("運営者情報・規約・お問い合わせは、フッターからたどれて、サイトマップにも載っている", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "ピコプラについて" }).click();
+  await expect(page).toHaveURL(/\/about$/);
+  await expect(page.getByRole("heading", { level: 1, name: "ピコプラについて" })).toBeVisible();
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${SITE_URL}/about`);
+  await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
+
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  for (const path of ["/about", "/privacy", "/terms", "/contact"]) {
+    expect(sitemap, path).toContain(`<loc>${SITE_URL}${path}</loc>`);
+  }
+});

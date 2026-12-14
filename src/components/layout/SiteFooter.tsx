@@ -24,6 +24,7 @@ const FOOTER_COLUMNS = [
   {
     heading: "サポート",
     links: [
+      { href: ROUTES.about, label: "ピコプラについて" },
       { href: ROUTES.contact, label: "お問い合わせ" },
       { href: ROUTES.privacy, label: "プライバシーポリシー" },
       { href: ROUTES.terms, label: "利用規約" },

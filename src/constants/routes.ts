@@ -13,6 +13,7 @@ export const ROUTES = {
   play: (slug: string) => `/play/${encodeURIComponent(slug)}`,
   favorites: "/favorites",
   profile: "/profile",
+  about: "/about",
   privacy: "/privacy",
   terms: "/terms",
   contact: "/contact",
