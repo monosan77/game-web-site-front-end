@@ -45,3 +45,14 @@ test("フッターのリンクがすべて開け、「ログイン / 新規登�
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("link", { name: "利用規約" })).toHaveAttribute("href", "/terms");
 });
+
+test("ホームに「ピコプラとは」の紹介文があり、運営者情報へ移動できる", async ({ page }) => {
+  await page.goto("/");
+
+  const about = page.locator("section").filter({ has: page.getByRole("heading", { name: "ピコプラとは" }) });
+  await expect(about).toContainText("無料で遊べるブラウザゲーム");
+  await about.getByRole("link", { name: "ピコプラについて" }).click();
+
+  await expect(page).toHaveURL(/\/about$/);
+  await expect(page.getByRole("heading", { level: 1, name: "ピコプラについて" })).toBeVisible();
+});
