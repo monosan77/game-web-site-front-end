@@ -172,6 +172,13 @@ import は `@/` から始める（相対パスは使わない）。
 - `useGridRect({ rows, cols, targetRef, onStart, onChange, onEnd })`: マス目をなぞって四角く囲む操作。押したマスと今のマスを角にした範囲（`{ top, left, bottom, right }`。両端を含む）を、変わるたびに `onChange(rect)` に渡し、離したら `onEnd(rect, canceled)` に渡す。盤面の外まで指を動かしたら、端のマスまでの範囲にする
   - 横長の画面で行と列を入れかえて表示するときは、範囲の上下と左右を入れかえるだけで、盤面の向きの範囲になる（10をつくるの `swapRect`）
 
+`_games/useSwipeTrail.ts`（スパッと斬りで追加）:
+
+- `useSwipeTrail({ targetRef, width, height, trailLife, onStart, onSegment })`: 画面をサッとなぞる操作。押している間の指の動きを、論理座標（幅 `width`・高さ `height`）の線分と速さ（単位 / 秒）にして `onSegment(a, b, speed)` に渡す。マウスはボタンを押している間だけ。`onStart` が `false` を返すと、その押し方ではなぞらない（始める前のタップなど）
+  - 速く動かしたときの途中の点も `getCoalescedEvents` で拾う。当たりは「線分と円の距離」で調べる
+  - 戻り値の `trailRef` に最近の点が残るので、ゲームループで `prune(今の秒)` してから描く。点の `stroke` が違うものはつながない（続けてなぞった別の線が1本につながって見えた）
+  - 「ゆっくりなぞると切れない」は、ゲーム側で `speed` を見て決める（スパッと斬りは 220 単位 / 秒以上）
+
 `_games/playingCards.ts` と `_games/PlayingCard.tsx`（ソリティアで追加）:
 
 - カードは 0〜51 の番号（÷13 の商がマーク、余り＋1 が数字）。マークの並びは ♠♥♦♣ で、`isRed`・`rankLabel`・`cardName`（読み上げ用）・`shuffledDeck` がある

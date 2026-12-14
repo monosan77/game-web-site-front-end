@@ -393,6 +393,21 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "数字を指でなぞって四角く囲み、合計が10なら離すと消える",
     },
   },
+  "spatto-giri": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/spattoGiri/SpattoGiriGame").then((mod) => mod.SpattoGiriGame),
+      {
+        ssr: false,
+      },
+    ),
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "ドラッグでサッとなぞって野菜を切る（爆弾は切らない） ・ スペースで一時停止",
+      touch: "指でサッとなぞって野菜を切る（爆弾は切らない）",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
