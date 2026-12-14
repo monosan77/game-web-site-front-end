@@ -408,6 +408,22 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "指でサッとなぞって野菜を切る（爆弾は切らない）",
     },
   },
+  "dot-connect": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/dotConnect/DotConnectGame").then((mod) => mod.DotConnectGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 手数で終わるゲーム。時間では進まないので一時停止はない
+    pausable: false,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "同じ色のドットをドラッグでつなぎ、離すと消える ・ 輪にするとその色が全部消える",
+      touch: "同じ色のドットを指でなぞってつなぎ、離すと消える ・ 輪にするとその色が全部消える",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
