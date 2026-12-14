@@ -1,34 +1,18 @@
 # ドットつなぎ
 
-撮った日時: 2026/12/14 17:18:41
+撮った日時: 2026/12/14 19:05:35
 
 同じ色のドットをなぞってつなぎ、離すと消える。輪にするとその色が全部消える。30手で終わり。
 
 端末サイズ: スマホ小 360×640 / スマホ 393×852 / タブレット 820×1180 / PC 1366×768
 
-## サムネイルの候補
-
-1 を PR に入れています。ほかにしたいときは番号で伝えてください。実際の見え方は、下の「詳細ページ」の画像で確かめられます。
-
-**1. 輪にしたところ**（PR に入れたもの）
-
-<img src="thumbnail-1.png" width="400">
-
-**2. 5個つないでいるところ**
-
-<img src="thumbnail-2.png" width="400">
-
-**3. 消した直後**
-
-<img src="thumbnail-3.png" width="400">
-
 ## 動き
 
-**スマホ 393×852**（9秒）
+**スマホ 393×852**（8秒）
 
 <img src="movie-phone.gif" width="200">
 
-**PC 1366×768**（9秒）
+**PC 1366×768**（10秒）
 
 <img src="movie-pc.gif" width="600">
 
@@ -82,7 +66,7 @@
 <img src="06-over-phone-small.png" width="180" title="スマホ小 360×640">
 <img src="07-over-phone.png" width="200" title="スマホ 393×852">
 <img src="07-over-tablet.png" width="300" title="タブレット 820×1180">
-<img src="07-over-pc.png" width="600" title="PC 1366×768">
+<img src="06-over-pc.png" width="600" title="PC 1366×768">
 
 スマホ小 360×640 / スマホ 393×852 / タブレット 820×1180 / PC 1366×768
 
@@ -91,7 +75,7 @@
 <img src="07-result-phone-small.png" width="180" title="スマホ小 360×640">
 <img src="08-result-phone.png" width="200" title="スマホ 393×852">
 <img src="08-result-tablet.png" width="300" title="タブレット 820×1180">
-<img src="08-result-pc.png" width="600" title="PC 1366×768">
+<img src="07-result-pc.png" width="600" title="PC 1366×768">
 
 スマホ小 360×640 / スマホ 393×852 / タブレット 820×1180 / PC 1366×768
 
@@ -99,6 +83,5 @@
 
 <img src="06-loop-phone.png" width="200" title="スマホ 393×852">
 <img src="06-loop-tablet.png" width="300" title="タブレット 820×1180">
-<img src="06-loop-pc.png" width="600" title="PC 1366×768">
 
-スマホ 393×852 / タブレット 820×1180 / PC 1366×768
+スマホ 393×852 / タブレット 820×1180
