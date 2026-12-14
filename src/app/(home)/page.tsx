@@ -6,6 +6,7 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/constants/site";
 import { pageMetadata } from "@/lib/seo";
 import { SparklesPlus } from "@/components/icons/SparklesPlus";
 import { ROUTES } from "@/constants/routes";
+import { AboutSection } from "@/app/(home)/_components/AboutSection";
 import { FeaturedGameBanner } from "@/app/(home)/_components/FeaturedGameBanner";
 import { GameSection } from "@/app/(home)/_components/GameSection";
 import { HeroSection } from "@/app/(home)/_components/HeroSection";
@@ -54,6 +55,8 @@ export default async function Home() {
         <GameSection icon={Zap} title="新着ゲーム" games={newGames.contents} moreHref={ROUTES.contents("GAME")} />
 
         <NewToolsSection tools={newTools.contents} />
+
+        <AboutSection />
       </div>
     </div>
   );
