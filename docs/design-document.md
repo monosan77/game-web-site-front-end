@@ -375,7 +375,7 @@ max-w-7xl   → コンテナ最大幅（1280px）
 
 ```
 /                   → HomePage（ルートレイアウト内）
-/contents           → ContentListPage（ルートレイアウト内・ゲーム/ツール共通、?type=GAME / ?type=TOOL で絞り込み）
+/games・/tools・/contents → ContentListPage（ルートレイアウト内・ゲーム/ツール共通。/contents は両方）
 /contents/:slug       → ContentDetailPage（ルートレイアウト内・ゲーム/ツール共通、typeで出し分け）
 /favorites          → FavoritesPage（ルートレイアウト内）
 /profile            → ProfilePage（ルートレイアウト内・タブ切替 + インライン編集、13章参照）
@@ -413,7 +413,7 @@ max-w-7xl   → コンテナ最大幅（1280px）
 
 | 画面 | 扱い |
 |---|---|
-| ツール一覧 | 別ルートにはせず、ゲーム一覧と共通の `/contents` 画面を `?type=TOOL` で絞り込んで表示する |
+| ツール一覧 | ゲーム一覧と同じ作りの画面を `/tools` で表示する（2026-12-14 に `/contents?type=TOOL` から変えた） |
 | プロフィール編集 | 別ルートにはせず、`/profile` 内のインライン編集フォームとして実装（13章参照） |
 | ランキング | 別ルートにはせず、`/contents/:slug`（コンテンツ詳細）内のTOP100セクションとして実装（`requirements.md` 7.4 の記述に準拠） |
 | プレイ履歴 | 別ルートにはせず、`/profile` 内の「最近遊んだゲーム」タブとして実装（`requirements.md` 7.8 準拠）。`architecture.md` に例示されている `app/history` ディレクトリを使う場合は、`/profile` のタブ用の内部実装（hooks/servicesの置き場所）として使用し、独立した訪問可能ルートにはしない |

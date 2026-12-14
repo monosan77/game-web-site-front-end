@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
-import { buildListHref, type ListParams } from "@/app/contents/(list)/_utils/listParams";
-import { ListLink } from "@/app/contents/(list)/_components/ListNavigation";
+import { buildListHref, type ListParams } from "@/app/(list)/_utils/listParams";
+import { ListLink } from "@/app/(list)/_components/ListNavigation";
 
 type ActiveCategoryProps = {
   params: ListParams;

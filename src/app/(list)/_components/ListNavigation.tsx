@@ -10,10 +10,11 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 // 一覧画面の中の移動（種類・並び順・ページ送り・検索・カテゴリ解除）。
-// 一覧は URL のクエリだけが変わる移動のため、Next.js は新しい一覧ができるまで前の画面を表示し続ける（loading.tsx も出ない）。
+// 種類はパス（/games・/tools・/contents）、それ以外はクエリで表す。クエリだけが変わる移動では、Next.js は新しい一覧が
+// できるまで前の画面を表示し続ける（loading.tsx も出ない）。
 // そこで移動を transition の中で行い、押した瞬間に「移動先の URL」と「取得中」を楽観的に画面へ反映する。
 // 取得中は見出し・タブを移動先の状態で表示し、件数と一覧をスケルトンにする（ListHeader・PendingSwap）。
 // 参考: node_modules/next/dist/docs/app/guides/interactive-apps.md（Filter with pending feedback）
@@ -25,7 +26,8 @@ type NavigateOptions = {
 };
 
 type ListNavigation = {
-  // 取得中なら移動先の、そうでなければ今の URL のクエリ
+  // 取得中なら移動先の、そうでなければ今の URL のパスとクエリ
+  pathname: string;
   query: URLSearchParams;
   pending: boolean;
   navigate: (href: string, options?: NavigateOptions) => void;
@@ -35,13 +37,18 @@ const ListNavigationContext = createContext<ListNavigation | null>(null);
 
 export function ListNavigationProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const currentPathname = usePathname();
   const searchParams = useSearchParams();
-  const [query, setOptimisticQuery] = useOptimistic(searchParams.toString());
+  const [location, setOptimisticLocation] = useOptimistic({
+    pathname: currentPathname,
+    query: searchParams.toString(),
+  });
   const [pending, setPending] = useOptimistic(false);
 
   function navigate(href: string, { replace = false, scroll = true }: NavigateOptions = {}) {
     startTransition(() => {
-      setOptimisticQuery(new URL(href, window.location.origin).searchParams.toString());
+      const url = new URL(href, window.location.origin);
+      setOptimisticLocation({ pathname: url.pathname, query: url.searchParams.toString() });
       setPending(true);
       // transition の中で移動すると、新しい一覧が表示されるまで pending のままになる
       router[replace ? "replace" : "push"](href, { scroll });
@@ -49,7 +56,9 @@ export function ListNavigationProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <ListNavigationContext value={{ query: new URLSearchParams(query), pending, navigate }}>
+    <ListNavigationContext
+      value={{ pathname: location.pathname, query: new URLSearchParams(location.query), pending, navigate }}
+    >
       {children}
     </ListNavigationContext>
   );

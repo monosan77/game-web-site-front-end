@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("ゲーム一覧でキーワード検索すると、結果が絞り込まれる", async ({ page }) => {
-  await page.goto("/contents?type=GAME");
+  await page.goto("/games");
   await expect(page.getByRole("heading", { level: 1, name: "ゲーム一覧" })).toBeVisible();
   // 1ページ（20件）に出るゲームは、ゲームを公開するたびに入れかわるため、特定のゲームではなく一覧が出たことを確かめる
   await expect(page.getByRole("link", { name: /をプレイ$/ }).first()).toBeVisible();
@@ -29,7 +29,7 @@ test("一覧の種類や並び順を切り替えると、取得中はすぐに�
   // 切り替えたときの一覧の取得（RSC のリクエスト）を止めておき、取得中の表示を確かめてから流す
   let release = () => {};
   const gate = new Promise<void>((resolve) => (release = resolve));
-  await page.route("**/contents?**", async (route) => {
+  await page.route("**/games?**", async (route) => {
     const headers = route.request().headers();
     if (headers["rsc"] && !headers["next-router-prefetch"]) {
       await gate;
@@ -50,7 +50,7 @@ test("一覧の種類や並び順を切り替えると、取得中はすぐに�
 
   // 取得後: 一覧が表示される
   await expect(skeleton).toBeHidden();
-  await expect(page).toHaveURL(/\/contents\?type=GAME$/);
+  await expect(page).toHaveURL(/\/games$/);
   await expect(page.getByText(/\d+ 件のゲーム/)).toBeVisible();
   await expect(page.getByRole("link", { name: /をプレイ$/ }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /を開く$/ })).toHaveCount(0);

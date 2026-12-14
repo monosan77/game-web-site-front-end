@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, Search, X } from "lucide-react";
-import { SEARCH_ACTION, SEARCH_QUERY_NAME } from "@/constants/routes";
-import { DEFAULT_SORT, SEARCH_DEBOUNCE_MS } from "@/app/contents/(list)/_constants/list";
-import type { ListParams } from "@/app/contents/(list)/_utils/listParams";
-import { useListNavigation } from "@/app/contents/(list)/_components/ListNavigation";
+import { ROUTES, SEARCH_QUERY_NAME } from "@/constants/routes";
+import { DEFAULT_SORT, SEARCH_DEBOUNCE_MS } from "@/app/(list)/_constants/list";
+import type { ListParams } from "@/app/(list)/_utils/listParams";
+import { useListNavigation } from "@/app/(list)/_components/ListNavigation";
 import { trackEvent } from "@/lib/analytics";
 
 // キーワード検索
@@ -84,7 +84,7 @@ export function ContentSearchForm({ params }: { params: ListParams }) {
   return (
     // JavaScript が無効な環境では通常のフォーム送信（GET）で検索できるようにしておく
     <form
-      action={SEARCH_ACTION}
+      action={ROUTES.contents(params.type)}
       role="search"
       className="relative w-full max-w-[448px]"
       onSubmit={(e) => {
@@ -94,7 +94,6 @@ export function ContentSearchForm({ params }: { params: ListParams }) {
         }
       }}
     >
-      {params.type && <input type="hidden" name="type" value={params.type} />}
       {params.category && <input type="hidden" name="category" value={params.category} />}
       {params.sort !== DEFAULT_SORT && <input type="hidden" name="sort" value={params.sort} />}
       <Search

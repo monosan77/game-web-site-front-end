@@ -1,11 +1,7 @@
 import { Suspense } from "react";
-import { ListHeader } from "@/app/contents/(list)/_components/ListHeader";
-import { ListNavigationProvider } from "@/app/contents/(list)/_components/ListNavigation";
-import {
-  ContentGridSkeleton,
-  ListHeaderSkeleton,
-  ListSummarySkeleton,
-} from "@/app/contents/(list)/_components/ListSkeletons";
+import { ListHeader } from "@/app/(list)/_components/ListHeader";
+import { ListNavigationProvider } from "@/app/(list)/_components/ListNavigation";
+import { ContentGridSkeleton, ListHeaderSkeleton, ListSummarySkeleton } from "@/app/(list)/_components/ListSkeletons";
 
 // ほかの画面（ホームなど）から一覧画面へ移るときにすぐ表示する（一覧の中の移動では使われない。ListNavigation 参照）。
 // 見出しとタブは移動先の URL から作れるので本物を出し、件数と一覧だけをスケルトンにする（page.tsx と同じ見た目）

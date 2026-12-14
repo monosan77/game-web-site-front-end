@@ -26,7 +26,7 @@ test("「もっと見る」からゲーム一覧へ移動できる", async ({ pa
     .getByRole("link", { name: "もっと見る" })
     .click();
 
-  await expect(page).toHaveURL(/\/contents\?type=GAME$/);
+  await expect(page).toHaveURL(/\/games$/);
   await expect(page.getByRole("heading", { level: 1, name: "ゲーム一覧" })).toBeVisible();
 });
 
