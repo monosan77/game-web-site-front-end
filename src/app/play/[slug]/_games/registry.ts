@@ -408,20 +408,22 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "指でサッとなぞって野菜を切る（爆弾は切らない）",
     },
   },
-  "dot-connect": {
+  "drop-combo": {
     component: dynamic(
-      () => import("@/app/play/[slug]/_games/dotConnect/DotConnectGame").then((mod) => mod.DotConnectGame),
+      () => import("@/app/play/[slug]/_games/dropCombo/DropComboGame").then((mod) => mod.DropComboGame),
       {
         ssr: false,
       },
     ),
-    // 手数で終わるゲーム。時間では進まないので一時停止はない
-    pausable: false,
+    // 90秒の時間制限があるので一時停止できる（一時停止すると、つかんでいるドロップを離す）
+    pausable: true,
     size: "compact",
     sound: true,
     controls: {
-      pointer: "同じ色のドットをドラッグでつなぎ、離すと消える ・ 輪にするとその色が全部消える",
-      touch: "同じ色のドットを指でなぞってつなぎ、離すと消える ・ 輪にするとその色が全部消える",
+      pointer:
+        "ドロップをドラッグで動かし、通ったドロップと入れ替える（ななめも動く） ・ 同じ色を縦横に3つ以上並べると消える ・ スペースで一時停止",
+      touch:
+        "ドロップを指でつかんで動かし、通ったドロップと入れ替える（ななめも動く） ・ 同じ色を縦横に3つ以上並べると消える",
     },
   },
 };

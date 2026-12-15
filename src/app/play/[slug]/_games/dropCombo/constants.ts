@@ -1,0 +1,40 @@
+// ドロップコンボの調整できる値
+
+// 盤面の大きさ
+export const ROWS = 6;
+export const COLS = 6;
+
+// ドロップの色と、色ごとの印（色の見分けが苦手な人も区別できるように）。印は DropView で lucide のアイコンにする
+export const DROP_COLORS = ["#ef4444", "#fbbf24", "#10b981", "#0ea5e9", "#8b5cf6"] as const;
+export const DROP_COLOR_NAMES = ["赤", "黄", "緑", "青", "紫"] as const;
+
+// 制限時間（秒）。消える・落ちる演出の間は止める
+export const TIME_LIMIT = 90;
+// 1回の操作の時間（秒）。つかんだドロップを最初に動かしたときから数える
+export const MOVE_LIMIT = 10;
+// つかんだドロップは、指がマスの真ん中からこの距離（1マスの大きさに対する割合）より内側に入ったときだけ、そのマスと入れ替える。
+// 小さくするほど、マスの角をかすめただけでは入れ替わらない（ななめに動かすときの誤操作が減る）が、反応は鈍くなる
+export const DRAG_HIT_RADIUS = 0.42;
+// 残りがこれ以下になったら赤くして急がせる（秒）
+export const TIME_WARNING = 10;
+export const MOVE_WARNING = 3;
+
+// 点数: 1回の操作の点 =（消した数 × POINTS_PER_DROP ＋ 形のボーナス）×（1 ＋ COMBO_STEP ×（コンボ数 − 1））
+export const POINTS_PER_DROP = 10;
+export const COMBO_STEP = 0.25;
+
+// 形のボーナス。1つのかたまりには、いちばん高いものを1つだけ付ける
+export const SHAPES = {
+  square: { label: "3×3", bonus: 500 },
+  cross: { label: "十字", bonus: 300 },
+  l: { label: "L字", bonus: 150 },
+  t: { label: "T字", bonus: 150 },
+  line: { label: "5個一列", bonus: 100 },
+  four: { label: "4個", bonus: 20 },
+} as const;
+export type ShapeKind = keyof typeof SHAPES;
+
+// 演出の時間（ms）。かたまりを1つずつ消し（コンボを数える）、全部消えたら落とす
+export const CLEAR_STEP_MS = 300;
+export const FALL_MS = 320;
+export const GAME_OVER_DELAY_MS = 1400;
