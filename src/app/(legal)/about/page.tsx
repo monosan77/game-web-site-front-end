@@ -30,7 +30,7 @@ export default function AboutPage() {
           items={[
             <>
               <LegalLink href={ROUTES.contents("GAME")}>ゲーム</LegalLink>
-              ：パズル・アクション・ボードゲームなど、短い時間で遊べるゲーム
+              ：パズル・アクション・リズム・ボードゲームなど、短い時間で遊べるゲーム
             </>,
             <>
               <LegalLink href={ROUTES.contents("TOOL")}>ツール</LegalLink>
