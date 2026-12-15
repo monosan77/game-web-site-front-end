@@ -32,6 +32,8 @@ export type DropPhase = "ready" | "idle" | "holding" | "resolving" | "over";
 export type Held = { cell: number; x: number; y: number };
 // かたまりが消えたときに出す文字（形の名前と点）
 export type Popup = { id: number; x: number; y: number; group: Group; combo: number };
+// 消えている途中のマスと、それが何コンボ目で消えたか（演出の強さに使う）
+export type Clearing = { cell: number; combo: number };
 // 1回の操作の結果
 export type MoveResult = { key: number; combo: number; points: number };
 
@@ -60,7 +62,7 @@ export function useDropCombo({ onScoreChange, onGameOver, paused }: GameProps) {
   const [cleared, setCleared] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
   // 消えている途中のマスと、いまのコンボ数
-  const [clearing, setClearing] = useState<number[]>([]);
+  const [clearing, setClearing] = useState<Clearing[]>([]);
   const [combo, setCombo] = useState(0);
   const [popups, setPopups] = useState<Popup[]>([]);
   const popupIdRef = useRef(0);
@@ -141,7 +143,7 @@ export function useDropCombo({ onScoreChange, onGameOver, paused }: GameProps) {
         all.push(group);
         const count = all.length;
         setCombo(count);
-        setClearing((prev) => [...prev, ...group.cells]);
+        setClearing((prev) => [...prev, ...group.cells.map((cell) => ({ cell, combo: count }))]);
         // 文字はかたまりの真ん中に出す
         const x = group.cells.reduce((sum, cell) => sum + (cell % COLS) + 0.5, 0) / group.cells.length / COLS;
         const y = group.cells.reduce((sum, cell) => sum + Math.floor(cell / COLS) + 0.5, 0) / group.cells.length / ROWS;

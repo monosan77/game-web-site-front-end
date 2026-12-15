@@ -1,6 +1,7 @@
 // ドロップコンボの効果音（Web Audio で作る電子音）。効果音のオン・オフ設定に従う
 import { getAudioContext, playTone } from "@/app/play/[slug]/_sound/audio";
 import { isSoundEnabled } from "@/app/play/[slug]/_sound/soundSetting";
+import { comboTier } from "@/app/play/[slug]/_games/dropCombo/logic";
 
 // コンボの音の高さ（ドの音から、1コンボごとに音階を上がる）
 const SCALE = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5, 1174.66, 1318.51, 1396.91, 1567.98];
@@ -34,6 +35,12 @@ export function playCombo(combo: number, shaped: boolean) {
   if (shaped) {
     playTone(ctx, { frequency: frequency * 1.5, at: now + 0.04, duration: 0.18, volume: 0.05, type: "triangle" });
     playTone(ctx, { frequency: frequency * 2, at: now + 0.08, duration: 0.22, volume: 0.04, type: "sine" });
+  }
+  // コンボが増えてきたら、低いドンという音と、高いきらきらした音を重ねて盛り上げる
+  const tier = comboTier(combo);
+  if (tier >= 2) {
+    playTone(ctx, { frequency: 110, at: now, duration: 0.22, volume: 0.05 + tier * 0.02, type: "sine" });
+    playTone(ctx, { frequency: frequency * 4, at: now + 0.05, duration: 0.12, volume: 0.015 * tier, type: "sine" });
   }
 }
 

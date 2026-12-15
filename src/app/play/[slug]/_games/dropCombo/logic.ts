@@ -2,6 +2,7 @@
 import {
   COLS,
   COMBO_STEP,
+  COMBO_TIERS,
   DROP_COLORS,
   POINTS_PER_DROP,
   ROWS,
@@ -157,6 +158,11 @@ export function shapeOf(cells: number[]): ShapeKind | null {
 // かたまり1つの点（倍率をかける前）
 export function groupPoints(group: Group): number {
   return group.cells.length * POINTS_PER_DROP + (group.shape ? SHAPES[group.shape].bonus : 0);
+}
+
+// コンボの段階（0〜COMBO_TIERS.length）。演出の強さに使う
+export function comboTier(combo: number): number {
+  return COMBO_TIERS.filter((min) => combo >= min).length;
 }
 
 export function comboMultiplier(combo: number): number {

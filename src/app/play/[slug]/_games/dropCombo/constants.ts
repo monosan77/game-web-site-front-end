@@ -37,4 +37,12 @@ export type ShapeKind = keyof typeof SHAPES;
 // 演出の時間（ms）。かたまりを1つずつ消し（コンボを数える）、全部消えたら落とす
 export const CLEAR_STEP_MS = 300;
 export const FALL_MS = 320;
+
+// コンボの段階。コンボが増えるほど、消えるときの演出（飛び散る粒・盤面の光と揺れ・文字）を強くする
+// COMBO_TIERS[i] コンボ以上で段階 i+1
+export const COMBO_TIERS = [3, 5, 7, 10];
+// 段階ごとのかけ声（段階 2 以上で、1回の操作の点の下に出す）
+export const COMBO_CHEERS = ["", "", "ナイス！", "すごい！", "さいこう！"];
+// 段階ごとの色（コンボ数の文字・盤面の光）
+export const TIER_COLORS = ["#fbbf24", "#fbbf24", "#fb923c", "#f43f5e", "#d946ef"];
 export const GAME_OVER_DELAY_MS = 1400;
