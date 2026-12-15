@@ -7,6 +7,7 @@ import {
   DRAG_HIT_RADIUS,
   FALL_MS,
   GAME_OVER_DELAY_MS,
+  MAX_COMBO_BONUS,
   MOVE_LIMIT,
   MOVE_WARNING,
   ROWS,
@@ -61,6 +62,9 @@ export function useDropCombo({ onScoreChange, onGameOver, paused }: GameProps) {
   const scoreRef = useRef(0);
   const [cleared, setCleared] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
+  const maxComboRef = useRef(0);
+  // 時間切れのときに入った、最大コンボのボーナス
+  const [bonus, setBonus] = useState(0);
   // 消えている途中のマスと、いまのコンボ数
   const [clearing, setClearing] = useState<Clearing[]>([]);
   const [combo, setCombo] = useState(0);
@@ -127,6 +131,13 @@ export function useDropCombo({ onScoreChange, onGameOver, paused }: GameProps) {
     changePhase("over");
     changeHeld(null);
     playEnd();
+    const earned = maxComboRef.current * MAX_COMBO_BONUS;
+    if (earned > 0) {
+      scoreRef.current += earned;
+      setBonus(earned);
+      setScore(scoreRef.current);
+      callbacksRef.current.onScoreChange(scoreRef.current);
+    }
     window.setTimeout(() => {
       if (aliveRef.current) callbacksRef.current.onGameOver(scoreRef.current);
     }, GAME_OVER_DELAY_MS);
@@ -173,7 +184,8 @@ export function useDropCombo({ onScoreChange, onGameOver, paused }: GameProps) {
       setScore(scoreRef.current);
       callbacksRef.current.onScoreChange(scoreRef.current);
       setCleared((count) => count + all.reduce((sum, group) => sum + group.cells.length, 0));
-      setMaxCombo((best) => Math.max(best, all.length));
+      maxComboRef.current = Math.max(maxComboRef.current, all.length);
+      setMaxCombo(maxComboRef.current);
       setResult((prev) => ({ key: (prev?.key ?? 0) + 1, combo: all.length, points }));
     }
     setCombo(0);
@@ -312,6 +324,7 @@ export function useDropCombo({ onScoreChange, onGameOver, paused }: GameProps) {
     score,
     cleared,
     maxCombo,
+    bonus,
     clearing,
     combo,
     popups,

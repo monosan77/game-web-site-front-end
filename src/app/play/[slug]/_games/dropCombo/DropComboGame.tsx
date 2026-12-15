@@ -8,6 +8,7 @@ import {
   COLS,
   COMBO_CHEERS,
   DROP_COLORS,
+  MAX_COMBO_BONUS,
   MOVE_LIMIT,
   MOVE_WARNING,
   ROWS,
@@ -94,6 +95,7 @@ export function DropComboGame(props: GameProps) {
     score,
     cleared,
     maxCombo,
+    bonus,
     clearing,
     combo,
     popups,
@@ -376,8 +378,12 @@ export function DropComboGame(props: GameProps) {
             <div className="flex animate-result-pop flex-col items-center gap-1.5 rounded-3xl bg-background px-8 py-5 text-center shadow-2xl ring-1 ring-black/5 motion-reduce:animate-none">
               <span className="text-2xl font-extrabold text-primary">タイムアップ</span>
               <span className="text-sm text-muted-foreground">
-                最大 <span className="font-bold text-foreground">{maxCombo}</span> コンボ ・ 消した{" "}
-                <span className="font-bold text-foreground">{cleared}</span> 個
+                消した <span className="font-bold text-foreground">{cleared}</span> 個
+              </span>
+              {/* 最大コンボのボーナスの内訳 */}
+              <span className="flex items-center gap-1 text-sm font-bold text-amber-600 tabular-nums">
+                <Zap size={14} className="fill-amber-400 text-amber-500" />
+                最大 {maxCombo} コンボ ボーナス +{bonus.toLocaleString()}
               </span>
               <span className="text-xl font-extrabold tabular-nums">{score.toLocaleString()} 点</span>
             </div>
@@ -428,7 +434,7 @@ export function DropComboGame(props: GameProps) {
                         コンボ
                       </span>
                     )
-                  : "コンボと形（L字・T字・十字・3×3）で点が増える"}
+                  : `最大コンボ × ${MAX_COMBO_BONUS} 点が、最後にボーナスで入る`}
           </p>
         )}
       </div>
