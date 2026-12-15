@@ -12,6 +12,9 @@ export const DROP_COLOR_NAMES = ["赤", "黄", "緑", "青", "紫"] as const;
 export const TIME_LIMIT = 90;
 // 1回の操作の時間（秒）。つかんだドロップを最初に動かしたときから数える
 export const MOVE_LIMIT = 10;
+// つかんだドロップは、指がマスの真ん中からこの距離（1マスの大きさに対する割合）より内側に入ったときだけ、そのマスと入れ替える。
+// 小さくするほど、マスの角をかすめただけでは入れ替わらない（ななめに動かすときの誤操作が減る）が、反応は鈍くなる
+export const DRAG_HIT_RADIUS = 0.42;
 // 残りがこれ以下になったら赤くして急がせる（秒）
 export const TIME_WARNING = 10;
 export const MOVE_WARNING = 3;

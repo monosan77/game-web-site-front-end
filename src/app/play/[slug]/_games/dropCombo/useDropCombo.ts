@@ -4,6 +4,7 @@ import { primeAudio } from "@/app/play/[slug]/_sound/audio";
 import {
   CLEAR_STEP_MS,
   COLS,
+  DRAG_HIT_RADIUS,
   FALL_MS,
   GAME_OVER_DELAY_MS,
   MOVE_LIMIT,
@@ -265,18 +266,24 @@ export function useDropCombo({ onScoreChange, onGameOver, paused }: GameProps) {
     [changeHeld, changePhase],
   );
 
-  // 指を動かした。指のあるマスまで、たて・よこに1マスずつ入れ替えながら進む（ななめには動かない）
+  // 指を動かした。指がマスの真ん中近くに入ったら、そのマスまで1マスずつ入れ替えながら進む（ななめにも動く）
   const drag = useCallback(
     (x: number, y: number) => {
       const current = heldRef.current;
       if (!current || phaseRef.current !== "holding") return;
-      const target = cellAt(x, y);
       let cell = current.cell;
       let next = boardRef.current!;
+      // マスの真ん中から離れている（マスの境目や角の近く）あいだは入れ替えない
+      const fx = x * COLS;
+      const fy = y * ROWS;
+      const col = Math.min(COLS - 1, Math.max(0, Math.floor(fx)));
+      const row = Math.min(ROWS - 1, Math.max(0, Math.floor(fy)));
+      const near = Math.hypot(fx - (col + 0.5), fy - (row + 0.5)) <= DRAG_HIT_RADIUS;
+      const target = near ? row * COLS + col : cell;
       while (cell !== target) {
-        const dr = Math.floor(target / COLS) - Math.floor(cell / COLS);
-        const dc = (target % COLS) - (cell % COLS);
-        const to = Math.abs(dc) >= Math.abs(dr) ? cell + Math.sign(dc) : cell + Math.sign(dr) * COLS;
+        const dr = Math.sign(Math.floor(target / COLS) - Math.floor(cell / COLS));
+        const dc = Math.sign((target % COLS) - (cell % COLS));
+        const to = cell + dr * COLS + dc;
         next = swap(next, cell, to);
         cell = to;
       }
