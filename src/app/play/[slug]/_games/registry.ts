@@ -442,6 +442,23 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "管をタップすると右に回る ・ 水が入口から出口まで通るようにつなぐ",
     },
   },
+  "manekko-rhythm": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/manekkoRhythm/ManekkoRhythmGame").then((mod) => mod.ManekkoRhythmGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 曲に合わせて進むので一時停止できる（音の時計ごと止める）
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer:
+        "せんせいのリズムを聞いて、次の小節で同じようにたたく ・ F キーでドン、J キーでカッ（パッドのクリックでも） ・ スペースで一時停止",
+      touch: "せんせいのリズムを聞いて、次の小節で同じようにパッドをたたく",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
