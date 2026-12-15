@@ -30,8 +30,10 @@ export function createSong(random: () => number = Math.random): Song {
   return { progression: PROGRESSIONS[Math.floor(random() * PROGRESSIONS.length)] };
 }
 
-// 伴奏の厚さ。full: ハイハット・ベース・和音 / light: プレイヤーの音が聞こえるよう、ハイハットと軽いベースだけ / count: カウント（メトロノーム）
-export type BackingStyle = "full" | "light" | "count";
+// 伴奏の種類。groove: いつも同じ伴奏（拍ごとのキック・8分のハイハット・ベース・和音）。
+// 聞く小節とたたく小節で伴奏を変えると拍がつかみにくくなるので、どの小節も同じにする。
+// count: カウント（メトロノームと拍ごとのキック。テンポが変わる前の1小節にも使う）
+export type BackingStyle = "groove" | "count";
 
 // bar 番目（0から）の小節を start（AudioContext の時刻）から鳴らす
 export function scheduleBar(synth: Synth, song: Song, bar: number, start: number, bpm: number, style: BackingStyle) {
@@ -40,25 +42,21 @@ export function scheduleBar(synth: Synth, song: Song, bar: number, start: number
   const root = chord[0];
 
   if (style === "count") {
-    for (let i = 0; i < 4; i++) synth.click(start + beat * i, i === 0);
+    for (let i = 0; i < 4; i++) {
+      synth.click(start + beat * i, i === 0);
+      synth.kick(start + beat * i, 0.3);
+    }
     return;
   }
 
-  for (let i = 0; i < 8; i++) {
-    const at = start + (beat / 2) * i;
-    if (style === "full" || i % 2 === 0) synth.hat(at, style === "full" ? 0.07 : 0.05);
-  }
-  if (style === "full") {
-    // ドン・カッとまぎれないよう、太鼓（キック・スネア）は小節の頭だけ軽く
-    synth.kick(start, 0.3);
-    synth.chord(
-      chord.map((semitone) => note(semitone)),
-      start,
-      barSeconds(bpm) * 0.95,
-    );
-    for (let i = 0; i < 4; i++) synth.bass(note(root, -2), start + beat * i, beat * 0.8);
-  } else {
-    synth.kick(start, 0.35);
-    synth.bass(note(root, -2), start, beat * 1.6, 0.1);
-  }
+  // 拍の頭ごとの軽いキックで「ドッ・ドッ・ドッ・ドッ」と拍を刻む（ドンより低く短いので混ざらない）
+  for (let i = 0; i < 4; i++) synth.kick(start + beat * i, i === 0 ? 0.32 : 0.24);
+  // ハイハットは裏拍を少し強く（「ツ・チ・ツ・チ」でノリを出す）
+  for (let i = 0; i < 8; i++) synth.hat(start + (beat / 2) * i, i % 2 === 1 ? 0.075 : 0.045);
+  synth.chord(
+    chord.map((semitone) => note(semitone)),
+    start,
+    barSeconds(bpm) * 0.95,
+  );
+  for (let i = 0; i < 4; i++) synth.bass(note(root, -2), start + beat * i, beat * 0.7, 0.13);
 }

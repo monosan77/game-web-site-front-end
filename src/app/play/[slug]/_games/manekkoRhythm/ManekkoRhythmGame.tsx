@@ -8,7 +8,12 @@ import type { GameProps } from "@/app/play/[slug]/_games/types";
 import { useSoundEnabled } from "@/app/play/[slug]/_sound/soundSetting";
 import { LIVES, PADS, SLOTS, TEACHER_COLOR } from "@/app/play/[slug]/_games/manekkoRhythm/constants";
 import type { Pad } from "@/app/play/[slug]/_games/manekkoRhythm/logic";
-import { useManekkoRhythm, type Hit, type ManekkoView } from "@/app/play/[slug]/_games/manekkoRhythm/useManekkoRhythm";
+import {
+  useManekkoRhythm,
+  type Hit,
+  type ManekkoView,
+  type Part,
+} from "@/app/play/[slug]/_games/manekkoRhythm/useManekkoRhythm";
 import { RhythmCalibration } from "@/app/play/[slug]/_games/rhythm/RhythmCalibration";
 import { formatOffset } from "@/app/play/[slug]/_games/rhythm/useRhythmOffset";
 
@@ -77,6 +82,39 @@ function Character({
 }
 
 // 1小節の帯（4拍 × 4）。パッドごとに1行
+// 拍のランプ（今の拍が光る。1拍目は大きい）。目でも拍が取れるようにする
+function BeatLamps({
+  part,
+  position,
+  beatPhase,
+  active,
+}: {
+  part: Part;
+  position: number;
+  beatPhase: number;
+  active: boolean;
+}) {
+  const current = active ? Math.min(3, Math.floor(position * 4)) : -1;
+  const color = part === "call" ? TEACHER_COLOR : part === "response" ? "#38bdf8" : "#ffffff";
+  // 拍の頭で大きく光って、すぐ落ち着く
+  const pulse = 1 + 0.35 * Math.max(0, 1 - beatPhase * 3);
+  return (
+    <div className="flex items-center gap-2 self-center pb-6" aria-hidden>
+      {[0, 1, 2, 3].map((beat) => (
+        <span
+          key={beat}
+          className={cn("rounded-full", beat === 0 ? "size-4.5" : "size-3.5")}
+          style={{
+            background: beat === current ? color : "rgba(255,255,255,0.18)",
+            boxShadow: beat === current ? `0 0 10px ${color}` : undefined,
+            transform: beat === current ? `scale(${pulse})` : undefined,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 function Strip({
   label,
   active,
@@ -259,14 +297,15 @@ export function ManekkoRhythmGame(props: GameProps) {
               )}
               <Character
                 kind="teacher"
-                active={playing && v.part === "call"}
+                active={playing && v.part !== "response"}
                 beatPhase={v.beatPhase}
                 hit={v.teacherHit}
                 hitKey={v.played}
               />
+              <BeatLamps part={v.part} position={v.position} beatPhase={v.beatPhase} active={phase === "playing"} />
               <Character
                 kind="you"
-                active={playing && v.part === "response"}
+                active={playing && v.part !== "call"}
                 beatPhase={v.beatPhase}
                 hit={null}
                 hitKey={0}

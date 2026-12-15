@@ -52,8 +52,10 @@ type Phrase = {
   extra: number;
   scheduled: boolean;
   evaluated: boolean;
-  // レベルが上がった最初のフレーズ（お手本が始まったら「レベル N！」を出す）
+  // レベルが上がった最初のフレーズ（カウントかお手本が始まったら「レベル N！」を出す）
   announce: boolean;
+  // お手本の前に1小節のカウントを入れる（最初のフレーズと、テンポが変わるとき）
+  countIn: boolean;
 };
 
 export type ManekkoView = {
@@ -104,7 +106,6 @@ export function useManekkoRhythm({ onScoreChange, onGameOver, paused }: GameProp
     ctx: AudioContext;
     synth: Synth;
     song: Song;
-    countStart: number;
     phrases: Phrase[];
     score: number;
     lives: number;
@@ -166,15 +167,11 @@ export function useManekkoRhythm({ onScoreChange, onGameOver, paused }: GameProp
     void ctx.resume();
     const synth = createSynth(ctx);
     const song = createSong();
-    const countStart = ctx.currentTime + 0.3;
-    const bpm = configFor(1).bpm;
-    scheduleBar(synth, song, 0, countStart, bpm, "count");
     runRef.current = {
       ctx,
       synth,
       song,
-      countStart,
-      phrases: [makePhrase(0, countStart + barSeconds(bpm), null)],
+      phrases: [makePhrase(0, ctx.currentTime + 0.3, null)],
       score: 0,
       lives: LIVES,
       overAt: null,
@@ -198,13 +195,15 @@ export function useManekkoRhythm({ onScoreChange, onGameOver, paused }: GameProp
         // 次のフレーズを作り、鳴る少し前に音を予約する
         const last = phrases[phrases.length - 1];
         if (last.start < ctx.currentTime + 1.5) {
-          phrases.push(makePhrase(last.index + 1, last.start + last.bar * 2, last.pattern));
+          phrases.push(makePhrase(last.index + 1, last.start + last.bar * 2, last));
         }
         for (const phrase of phrases) {
-          if (phrase.scheduled || phrase.start > ctx.currentTime + 0.6) continue;
+          if (phrase.scheduled || leadIn(phrase) > ctx.currentTime + 0.6) continue;
           phrase.scheduled = true;
-          scheduleBar(synth, song, phrase.index * 2, phrase.start, phrase.config.bpm, "full");
-          scheduleBar(synth, song, phrase.index * 2 + 1, phrase.start + phrase.bar, phrase.config.bpm, "light");
+          const { bpm } = phrase.config;
+          if (phrase.countIn) scheduleBar(synth, song, 0, phrase.start - phrase.bar, bpm, "count");
+          scheduleBar(synth, song, phrase.index * 2, phrase.start, bpm, "groove");
+          scheduleBar(synth, song, phrase.index * 2 + 1, phrase.start + phrase.bar, bpm, "groove");
           for (const note of phrase.pattern) {
             const at = phrase.start + (note.slot / SLOTS) * phrase.bar;
             if (note.pad === 0) synth.don(at);
@@ -219,7 +218,7 @@ export function useManekkoRhythm({ onScoreChange, onGameOver, paused }: GameProp
         }
         // レベルが上がった（フレーズのお手本が始まった瞬間に出す）
         for (const phrase of phrases) {
-          if (!phrase.announce || now < phrase.start) continue;
+          if (!phrase.announce || now < leadIn(phrase)) continue;
           phrase.announce = false;
           showPopup(
             phrase.level === EARS_ONLY_LEVEL ? `レベル ${phrase.level}！ ここから耳だけ` : `レベル ${phrase.level}！`,
@@ -337,17 +336,21 @@ export function useManekkoRhythm({ onScoreChange, onGameOver, paused }: GameProp
   };
 }
 
-// 新しいフレーズ（お手本の音はまだ予約しない）
-function makePhrase(index: number, start: number, previous: Note[] | null): Phrase {
+// 新しいフレーズ（お手本の音はまだ予約しない）。after は前のフレーズが終わる時刻。
+// テンポが変わるときは、いきなり速くならないよう、新しいテンポのカウントを1小節はさむ
+function makePhrase(index: number, after: number, previous: Phrase | null): Phrase {
   const level = levelFor(index);
   const config = configFor(level);
-  const pattern = createPattern(level, previous);
+  const pattern = createPattern(level, previous?.pattern ?? null);
+  const bar = barSeconds(config.bpm);
+  const countIn = !previous || previous.config.bpm !== config.bpm;
   return {
     index,
     level,
     config,
-    start,
-    bar: barSeconds(config.bpm),
+    start: after + (countIn ? bar : 0),
+    bar,
+    countIn,
     pattern,
     hits: pattern.map(() => null),
     taps: [],
@@ -358,24 +361,28 @@ function makePhrase(index: number, start: number, previous: Note[] | null): Phra
   };
 }
 
+// フレーズの音が鳴り始める時刻（カウントがあればその頭）
+function leadIn(phrase: Phrase): number {
+  return phrase.countIn ? phrase.start - phrase.bar : phrase.start;
+}
+
 // 今の時刻の画面の状態
-function viewAt(run: { countStart: number; phrases: Phrase[] }, now: number): ManekkoView {
-  const first = run.phrases[0];
-  if (now < first.start && first.index === 0) {
-    const bar = first.start - run.countStart;
-    const position = Math.max(0, (now - run.countStart) / bar);
+function viewAt(run: { phrases: Phrase[] }, now: number): ManekkoView {
+  const phrase = run.phrases.find((p) => now < p.start + p.bar * 2) ?? run.phrases[run.phrases.length - 1];
+  if (now < phrase.start) {
+    // カウント（始まりと、テンポが変わる前）
+    const position = Math.max(0, Math.min(1, (now - (phrase.start - phrase.bar)) / phrase.bar));
     return {
       ...EMPTY_VIEW,
       part: "count",
       position,
       beatPhase: (position * 4) % 1,
-      level: first.level,
-      pads: first.config.pads,
-      earsOnly: first.config.earsOnly,
-      barMs: bar * 1000,
+      level: phrase.level,
+      pads: phrase.config.pads,
+      earsOnly: phrase.config.earsOnly,
+      barMs: phrase.bar * 1000,
     };
   }
-  const phrase = run.phrases.find((p) => now < p.start + p.bar * 2) ?? run.phrases[run.phrases.length - 1];
   const inCall = now < phrase.start + phrase.bar;
   const barStart = inCall ? phrase.start : phrase.start + phrase.bar;
   const position = Math.max(0, Math.min(1, (now - barStart) / phrase.bar));
