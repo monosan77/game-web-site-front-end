@@ -84,6 +84,8 @@
   --animate-drop-spark: drop-spark 560ms cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
   --animate-drop-glow: drop-glow 420ms ease-out forwards;
   --animate-combo-callout: combo-callout 380ms ease-out backwards;
+  /* パイプつなぎ: 漏れたところから水が飛び散る（drop-spark と同じ動きをくり返す） */
+  --animate-pipe-splash: drop-spark 650ms ease-out infinite both;
 
   /* --burst は広がる大きさ（コンボが増えるほど大きい） */
   @keyframes dot-burst {

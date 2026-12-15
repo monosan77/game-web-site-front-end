@@ -426,6 +426,22 @@ const GAMES: Record<string, GameDefinition> = {
         "ドロップを指でつかんで動かし、通ったドロップと入れ替える（ななめも動く） ・ 同じ色を縦横に3つ以上並べると消える",
     },
   },
+  "pipe-connect": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/pipeConnect/PipeConnectGame").then((mod) => mod.PipeConnectGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 水が時間で流れるので一時停止できる
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "管をクリックすると右に回る ・ 水が入口から出口まで通るようにつなぐ ・ スペースで一時停止",
+      touch: "管をタップすると右に回る ・ 水が入口から出口まで通るようにつなぐ",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
