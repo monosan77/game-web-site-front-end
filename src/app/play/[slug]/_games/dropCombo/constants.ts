@@ -22,6 +22,8 @@ export const MOVE_WARNING = 3;
 // 点数: 1回の操作の点 =（消した数 × POINTS_PER_DROP ＋ 形のボーナス）×（1 ＋ COMBO_STEP ×（コンボ数 − 1））
 export const POINTS_PER_DROP = 10;
 export const COMBO_STEP = 0.25;
+// 時間切れのときに入るボーナス = 最大コンボ数 × MAX_COMBO_BONUS
+export const MAX_COMBO_BONUS = 300;
 
 // 形のボーナス。1つのかたまりには、いちばん高いものを1つだけ付ける
 export const SHAPES = {
@@ -45,4 +47,5 @@ export const COMBO_TIERS = [3, 5, 7, 10];
 export const COMBO_CHEERS = ["", "", "ナイス！", "すごい！", "さいこう！"];
 // 段階ごとの色（コンボ数の文字・盤面の光）
 export const TIER_COLORS = ["#fbbf24", "#fbbf24", "#fb923c", "#f43f5e", "#d946ef"];
-export const GAME_OVER_DELAY_MS = 1400;
+// 最大コンボのボーナスを読めるよう、結果を出すまで少し長めに待つ
+export const GAME_OVER_DELAY_MS = 2400;
