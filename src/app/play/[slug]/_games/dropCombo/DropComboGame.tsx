@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useRef, type CSSProperties, type PointerEvent } from "react";
 import { Droplet, Heart, Leaf, Moon, Star, Timer, Zap, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
 import {
   COLS,
+  COMBO_CHEERS,
   DROP_COLORS,
   MOVE_LIMIT,
   MOVE_WARNING,
@@ -13,8 +14,9 @@ import {
   SHAPES,
   TIME_LIMIT,
   TIME_WARNING,
+  TIER_COLORS,
 } from "@/app/play/[slug]/_games/dropCombo/constants";
-import { comboMultiplier, groupPoints } from "@/app/play/[slug]/_games/dropCombo/logic";
+import { comboMultiplier, comboTier, groupPoints } from "@/app/play/[slug]/_games/dropCombo/logic";
 import { useDropCombo } from "@/app/play/[slug]/_games/dropCombo/useDropCombo";
 
 // 色ごとの印（色の見分けが苦手な人も区別できるように）
@@ -48,8 +50,40 @@ function DropBody({ color, className, style }: { color: number; className?: stri
   );
 }
 
+// 消えたドロップから飛び散る粒。コンボの段階が上がるほど数が増え、遠くまで飛ぶ
+function Sparks({ cell, color, tier }: { cell: number; color: number; tier: number }) {
+  const count = 4 + tier * 2;
+  // マスごとに向きをずらして、同じ形に見えないようにする
+  const offset = (cell * 47) % 360;
+  return Array.from({ length: count }, (_, i) => {
+    const angle = ((offset + (i * 360) / count) * Math.PI) / 180;
+    // 粒の大きさに対する割合。1つおきに近くに落とす
+    const distance = (360 + tier * 110) * (i % 2 === 0 ? 1 : 0.65);
+    const white = tier >= 2 && i % 3 === 0;
+    return (
+      <span
+        key={i}
+        aria-hidden
+        className="absolute inset-0 m-auto animate-drop-spark rounded-full motion-reduce:hidden"
+        style={
+          {
+            // 段階が上がるほど粒も大きくする
+            width: `${16 + tier * 3}%`,
+            height: `${16 + tier * 3}%`,
+            "--sx": `${Math.cos(angle) * distance}%`,
+            "--sy": `${Math.sin(angle) * distance}%`,
+            background: white ? "#fff" : DROP_COLORS[color],
+            boxShadow: `0 0 6px ${white ? "#fff" : DROP_COLORS[color]}`,
+          } as CSSProperties
+        }
+      />
+    );
+  });
+}
+
 export function DropComboGame(props: GameProps) {
   const gridRef = useRef<HTMLDivElement>(null);
+  const boardElRef = useRef<HTMLDivElement>(null);
   const {
     board,
     phase,
@@ -90,8 +124,29 @@ export function DropComboGame(props: GameProps) {
   const timeWarning = phase !== "ready" && phase !== "over" && seconds <= TIME_WARNING;
   const moveSeconds = moveLeft / 1000;
   const moveWarning = moved && moveSeconds <= MOVE_WARNING;
-  const clearingSet = new Set(clearing);
+  const clearingCombo = new Map(clearing.map(({ cell, combo }) => [cell, combo]));
   const over = phase === "over";
+  // いまのコンボの段階。盤面のまわりの光と、下のコンボ数の文字に使う
+  const tier = phase === "resolving" ? comboTier(combo) : 0;
+  const lastPopup = popups.at(-1);
+
+  // コンボが増えてきたら、かたまりが消えるたびに盤面を揺らす（動きを減らす設定のときは揺らさない）
+  useEffect(() => {
+    const level = comboTier(combo);
+    const element = boardElRef.current;
+    if (level < 2 || !element || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const power = (level - 1) * 2.5;
+    element.animate(
+      [
+        { transform: "translate(0, 0)" },
+        { transform: `translate(${-power}px, ${power * 0.6}px)` },
+        { transform: `translate(${power}px, ${-power * 0.4}px)` },
+        { transform: `translate(${-power * 0.5}px, ${-power * 0.3}px)` },
+        { transform: "translate(0, 0)" },
+      ],
+      { duration: 240, easing: "ease-out" },
+    );
+  }, [combo]);
 
   return (
     // 正方形の盤面と上下の表示が画面の高さに収まるよう、幅を「画面の高さ − ヘッダーなど」までにする
@@ -126,12 +181,21 @@ export function DropComboGame(props: GameProps) {
       </div>
 
       <div
+        ref={boardElRef}
         role="application"
         aria-label={`ドロップコンボの盤面（残り ${Math.ceil(seconds)} 秒）`}
         className={cn(
           "relative w-full touch-none rounded-3xl bg-[radial-gradient(120%_90%_at_50%_0%,#334155_0%,#1e293b_45%,#0f172a_100%)] p-2.5 shadow-[0_10px_30px_-10px_rgba(15,23,42,0.6),inset_0_1px_0_rgba(255,255,255,0.08)] ring-1 ring-slate-900/80 transition-shadow duration-200 select-none [-webkit-touch-callout:none]",
           phase === "holding" && moved && (moveWarning ? "ring-4 ring-rose-500/80" : "ring-2 ring-sky-400/60"),
         )}
+        // コンボが増えるほど、盤面のまわりを強く光らせる
+        style={
+          tier > 0
+            ? {
+                boxShadow: `0 0 ${10 + tier * 8}px ${tier * 2}px ${TIER_COLORS[tier]}99, 0 10px 30px -10px rgba(15,23,42,0.6)`,
+              }
+            : undefined
+        }
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={release}
@@ -152,9 +216,26 @@ export function DropComboGame(props: GameProps) {
             />
           ))}
 
+          {/* かたまりが消えるたびに、そのまわりから盤面がその色で光る */}
+          {lastPopup && phase === "resolving" && (
+            <div
+              key={`glow-${lastPopup.id}`}
+              aria-hidden
+              className="pointer-events-none absolute -inset-[3%] animate-drop-glow rounded-2xl motion-reduce:hidden"
+              style={
+                {
+                  "--glow": 0.25 + comboTier(lastPopup.combo) * 0.12,
+                  background: `radial-gradient(circle at ${lastPopup.x * 100}% ${lastPopup.y * 100}%, ${DROP_COLORS[lastPopup.group.color]} 0%, transparent ${45 + comboTier(lastPopup.combo) * 12}%)`,
+                } as CSSProperties
+              }
+            />
+          )}
+
           {board.map((drop, cell) => {
             const isHeld = held?.cell === cell;
-            const vanishing = clearingSet.has(cell);
+            const vanishCombo = clearingCombo.get(cell);
+            const vanishing = vanishCombo !== undefined;
+            const vanishTier = vanishing ? comboTier(vanishCombo) : 0;
             return (
               <div
                 // 落ちてきたドロップは、落ちるたびに作り直して落ちる演出をやり直す。入れ替わったドロップは位置の変化で滑らせる
@@ -177,11 +258,20 @@ export function DropComboGame(props: GameProps) {
                   )}
                 />
                 {vanishing && (
-                  <div
-                    aria-hidden
-                    className="absolute size-[84%] animate-dot-burst rounded-full border-[3px] motion-reduce:hidden"
-                    style={{ borderColor: DROP_COLORS[drop.color], boxShadow: `0 0 12px ${DROP_COLORS[drop.color]}` }}
-                  />
+                  <>
+                    <div
+                      aria-hidden
+                      className="absolute size-[84%] animate-dot-burst rounded-full motion-reduce:hidden"
+                      style={
+                        {
+                          "--burst": 1.9 + vanishTier * 0.35,
+                          border: `${3 + vanishTier}px solid ${DROP_COLORS[drop.color]}`,
+                          boxShadow: `0 0 ${12 + vanishTier * 6}px ${DROP_COLORS[drop.color]}`,
+                        } as CSSProperties
+                      }
+                    />
+                    <Sparks cell={cell} color={drop.color} tier={vanishTier} />
+                  </>
                 )}
               </div>
             );
@@ -223,13 +313,14 @@ export function DropComboGame(props: GameProps) {
           {popups.map((popup) => {
             const shape = popup.group.shape;
             const special = shape !== null && shape !== "four";
+            const big = comboTier(popup.combo) >= 2;
             return (
               <span
                 key={popup.id}
                 aria-hidden
                 className={cn(
                   "pointer-events-none absolute z-30 flex -translate-x-1/2 -translate-y-1/2 animate-clear-score flex-col items-center leading-tight font-extrabold whitespace-nowrap text-white",
-                  special ? "text-xl" : "text-base",
+                  special ? (big ? "text-2xl" : "text-xl") : big ? "text-lg" : "text-base",
                 )}
                 style={{
                   left: `${popup.x * 100}%`,
@@ -244,21 +335,37 @@ export function DropComboGame(props: GameProps) {
           })}
 
           {/* 1回の操作の点 */}
-          {result && phase !== "resolving" && (
-            <div
-              key={`result-${result.key}`}
-              aria-hidden
-              className="pointer-events-none absolute inset-x-0 top-[38%] z-30 flex animate-clear-score flex-col items-center font-extrabold text-white"
-              style={{ textShadow: "0 0 12px rgba(56,189,248,0.9), 0 2px 4px rgba(0,0,0,0.7)" }}
-            >
-              <span className="text-3xl tabular-nums">+{result.points.toLocaleString()}</span>
-              {result.combo > 1 && (
-                <span className="text-sm">
-                  {result.combo} コンボ ×{comboMultiplier(result.combo)}
-                </span>
-              )}
-            </div>
-          )}
+          {result &&
+            phase !== "resolving" &&
+            (() => {
+              const resultTier = comboTier(result.combo);
+              return (
+                <div
+                  key={`result-${result.key}`}
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-0 top-[38%] z-30 flex animate-clear-score flex-col items-center font-extrabold text-white"
+                  style={{ textShadow: "0 0 12px rgba(56,189,248,0.9), 0 2px 4px rgba(0,0,0,0.7)" }}
+                >
+                  <span className="text-3xl tabular-nums">+{result.points.toLocaleString()}</span>
+                  {result.combo > 1 && (
+                    <span className="text-sm">
+                      {result.combo} コンボ ×{comboMultiplier(result.combo)}
+                    </span>
+                  )}
+                  {COMBO_CHEERS[resultTier] && (
+                    <span
+                      className="mt-0.5 text-3xl"
+                      // ドロップの上でも読めるよう、白い文字を段階の色で光らせる
+                      style={{
+                        textShadow: `0 0 4px ${TIER_COLORS[resultTier]}, 0 0 12px ${TIER_COLORS[resultTier]}, 0 0 22px ${TIER_COLORS[resultTier]}, 0 2px 4px rgba(0,0,0,0.8)`,
+                      }}
+                    >
+                      {COMBO_CHEERS[resultTier]}
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
         </div>
 
         {over && (
@@ -279,7 +386,8 @@ export function DropComboGame(props: GameProps) {
       </div>
 
       {/* いまの状態の案内 */}
-      <div className="flex min-h-8 justify-center" aria-live="polite">
+      {/* コンボ数の文字が大きくなっても下がずれないよう、高さは決めておく */}
+      <div className="flex h-8 items-center justify-center" aria-live="polite">
         {!over && (
           <p
             className={cn(
@@ -299,10 +407,24 @@ export function DropComboGame(props: GameProps) {
                   ? combo > 0 && (
                       <span
                         key={combo}
-                        className="flex animate-result-pop items-baseline gap-1 text-foreground motion-reduce:animate-none"
+                        className={cn(
+                          "flex items-baseline gap-1 text-foreground motion-reduce:animate-none",
+                          tier >= 2 ? "animate-combo-callout" : "animate-result-pop",
+                        )}
                       >
-                        <Zap size={14} className="fill-amber-400 text-amber-500" />
-                        <span className="text-xl leading-none font-extrabold text-amber-500">{combo}</span>
+                        <Zap size={14 + tier * 2} className="fill-amber-400 text-amber-500" />
+                        <span
+                          className={cn(
+                            "leading-none font-extrabold",
+                            ["text-xl", "text-2xl", "text-2xl", "text-3xl", "text-3xl"][tier],
+                          )}
+                          style={{
+                            color: TIER_COLORS[tier],
+                            textShadow: tier >= 2 ? `0 0 10px ${TIER_COLORS[tier]}88` : undefined,
+                          }}
+                        >
+                          {combo}
+                        </span>
                         コンボ
                       </span>
                     )

@@ -79,22 +79,13 @@
   --animate-pair-clear: gem-clear 240ms ease-in 140ms both;
   /* リバーシの石が返る。遅れ（animation-delay）の間は元の色のまま見せるため both */
   --animate-stone-flip: stone-flip 260ms ease-in-out both;
-  /* ドットつなぎ: つないだドットの波紋・消えたドットの輪・輪にしたときの色の脈打ち */
-  --animate-dot-ripple: dot-ripple 520ms ease-out forwards;
+  /* ドロップコンボ: 消えたドロップの輪・飛び散る粒・盤面の光・コンボ数の文字 */
   --animate-dot-burst: dot-burst 420ms ease-out forwards;
-  --animate-dot-throb: dot-throb 700ms ease-in-out infinite;
+  --animate-drop-spark: drop-spark 560ms cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+  --animate-drop-glow: drop-glow 420ms ease-out forwards;
+  --animate-combo-callout: combo-callout 380ms ease-out backwards;
 
-  @keyframes dot-ripple {
-    from {
-      opacity: 0.7;
-      transform: scale(1);
-    }
-    to {
-      opacity: 0;
-      transform: scale(2.1);
-    }
-  }
-
+  /* --burst は広がる大きさ（コンボが増えるほど大きい） */
   @keyframes dot-burst {
     from {
       opacity: 0.9;
@@ -102,13 +93,47 @@
     }
     to {
       opacity: 0;
-      transform: scale(1.9);
+      transform: scale(var(--burst, 1.9));
     }
   }
 
-  @keyframes dot-throb {
-    50% {
-      transform: scale(1.12);
+  /* --sx・--sy は粒の飛ぶ先（粒の大きさに対する割合） */
+  @keyframes drop-spark {
+    from {
+      opacity: 1;
+      transform: translate(0, 0) scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: translate(var(--sx), var(--sy)) scale(0.2);
+    }
+  }
+
+  /* 盤面全体がかたまりの色で光る。--glow は光の強さ */
+  @keyframes drop-glow {
+    from {
+      opacity: var(--glow);
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  /* 大きなコンボ数が、大きく出てから縮んで止まる */
+  @keyframes combo-callout {
+    0% {
+      opacity: 0;
+      transform: scale(2);
+    }
+    30% {
+      opacity: 1;
+      transform: scale(0.92);
+    }
+    55% {
+      transform: scale(1.06);
+    }
+    100% {
+      transform: scale(1);
     }
   }
 
