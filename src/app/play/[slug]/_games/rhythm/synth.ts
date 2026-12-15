@@ -73,8 +73,11 @@ export function createSynth(ctx: AudioContext): Synth {
     hat: (at, volume = 0.08) => on() && hiss(at, 0.035, volume, "highpass", 7000),
     don: (at, volume = 0.6) => {
       if (!on()) return;
-      tone("sine", 190, 95, at, 0.28, volume);
-      tone("triangle", 380, 190, at, 0.06, volume * 0.35);
+      // スマホのスピーカーは 300Hz より下がほとんど出ないので、低い胴鳴りだけでなく
+      // 真ん中の高さの「ドン」と、皮を叩いた「バン」という出だしを重ねて、どこで聞いても分かるようにする
+      tone("sine", 260, 130, at, 0.32, volume * 0.8);
+      tone("triangle", 520, 330, at, 0.2, volume * 0.6);
+      hiss(at, 0.05, volume * 0.7, "lowpass", 1800);
     },
     ka: (at, volume = 0.3) => {
       if (!on()) return;
