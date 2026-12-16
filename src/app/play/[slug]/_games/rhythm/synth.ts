@@ -7,7 +7,7 @@ export type Synth = {
   kick: (at: number, volume?: number) => void;
   snare: (at: number, volume?: number) => void;
   hat: (at: number, volume?: number) => void;
-  // ドン（低い太鼓）とカッ（ふちを叩く高い音）
+  // ドン（コンガを手のひらで打った音）とカッ（ウッドブロックを棒で打った音）
   don: (at: number, volume?: number) => void;
   ka: (at: number, volume?: number) => void;
   // メトロノーム（high は小節の頭）
@@ -51,15 +51,44 @@ export function createSynth(ctx: AudioContext): Synth {
     oscillator.stop(at + duration + 0.02);
   };
 
-  const hiss = (at: number, duration: number, volume: number, filter: BiquadFilterType, frequency: number) => {
+  const hiss = (
+    at: number,
+    duration: number,
+    volume: number,
+    filter: BiquadFilterType,
+    frequency: number,
+    q = 1,
+    attack = 0.004,
+  ) => {
     const source = ctx.createBufferSource();
     source.buffer = noise;
     const biquad = ctx.createBiquadFilter();
     biquad.type = filter;
     biquad.frequency.value = frequency;
-    source.connect(biquad).connect(envelope(at, volume, duration));
+    biquad.Q.value = q;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(volume, at + attack);
+    gain.gain.setTargetAtTime(0, at + attack, duration / 4);
+    gain.connect(master);
+    source.connect(biquad).connect(gain);
     source.start(at, Math.random() * 0.5);
-    source.stop(at + duration + 0.02);
+    source.stop(at + duration + 0.05);
+  };
+
+  // 打楽器の響き（モード）を1つ鳴らす。たたいた瞬間に立ち上がり、decay 秒ほどで自然に消える
+  // （setTargetAtTime は本物の楽器と同じ指数の減り方）。glide があれば、少し高い音から本来の高さに落ちる
+  const mode = (frequency: number, at: number, decay: number, volume: number, glide = 1, attack = 0.002) => {
+    const oscillator = ctx.createOscillator();
+    oscillator.frequency.setValueAtTime(frequency * glide, at);
+    if (glide !== 1) oscillator.frequency.setTargetAtTime(frequency, at, 0.012);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(volume, at + attack);
+    gain.gain.setTargetAtTime(0, at + attack, decay / 4);
+    oscillator.connect(gain).connect(master);
+    oscillator.start(at);
+    oscillator.stop(at + attack + decay * 1.5);
   };
 
   return {
@@ -73,18 +102,29 @@ export function createSynth(ctx: AudioContext): Synth {
     hat: (at, volume = 0.08) => on() && hiss(at, 0.035, volume, "highpass", 7000),
     don: (at, volume = 0.6) => {
       if (!on()) return;
-      // スマホのスピーカーは 300Hz より下がほとんど出ないので、低い胴鳴りだけでなく
-      // 真ん中の高さの「ドン」と、皮を叩いた「バン」という出だしを重ねて、どこで聞いても分かるようにする
-      tone("sine", 260, 130, at, 0.32, volume * 0.8);
-      tone("triangle", 520, 330, at, 0.2, volume * 0.6);
-      hiss(at, 0.05, volume * 0.7, "lowpass", 1800);
+      // コンガのオープントーン。皮の響きは基音と、少し高い音（円い膜の響き）が重なる。
+      // 基音は長く、高い響きほど早く消える。打った瞬間は皮が張って、少し高い音からすっと落ちる
+      const f = 220;
+      mode(f, at, 0.42, volume * 0.75, 1.06);
+      mode(f * 1.5, at, 0.16, volume * 0.3, 1.04);
+      mode(f * 2.03, at, 0.09, volume * 0.18);
+      mode(f * 2.7, at, 0.05, volume * 0.1);
+      // 手のひらが皮に当たる音（「パ」という短い音）と、胴の低い「ボン」
+      hiss(at, 0.03, volume * 0.35, "bandpass", 1600, 0.8, 0.001);
+      hiss(at, 0.06, volume * 0.4, "lowpass", 400, 1, 0.002);
     },
-    ka: (at, volume = 0.3) => {
+    ka: (at, volume = 0.5) => {
       if (!on()) return;
-      tone("square", 1900, 1700, at, 0.035, volume * 0.5);
-      hiss(at, 0.03, volume, "bandpass", 3200);
+      // ウッドブロック。中が空洞の木の響き（はっきりした高さの音と、その約2.7倍の響き）がすぐ消える
+      const f = 1180;
+      mode(f, at, 0.09, volume * 0.55, 1, 0.001);
+      mode(f * 2.71, at, 0.035, volume * 0.18, 1, 0.001);
+      // 木の響きの膨らみ（狭い帯の雑音）と、棒が当たる「カチッ」
+      hiss(at, 0.05, volume * 0.5, "bandpass", f, 12, 0.001);
+      hiss(at, 0.008, volume * 0.3, "highpass", 4000, 0.7, 0.0005);
     },
-    click: (at, high = false) => on() && tone("square", high ? 1600 : 1100, high ? 1600 : 1100, at, 0.03, 0.08),
+    // メトロノームは電子音の「ピッ」にして、木の「コッ」（カッ）と聞き分けられるようにする
+    click: (at, high = false) => on() && tone("sine", high ? 1760 : 880, high ? 1760 : 880, at, 0.05, 0.12),
     bass: (frequency, at, duration, volume = 0.16) =>
       on() && tone("triangle", frequency, frequency, at, duration, volume),
     chord: (frequencies, at, duration, volume = 0.035) => {
