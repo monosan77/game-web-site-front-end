@@ -459,6 +459,23 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "せんせいのリズムを聞いて、次の小節で同じようにパッドをたたく",
     },
   },
+  "mawaru-rhythm": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/mawaruRhythm/MawaruRhythmGame").then((mod) => mod.MawaruRhythmGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 曲に合わせて進むので一時停止できる（音の時計ごと止める）
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer:
+        "針が印に重なったらたたく ・ 内側の輪は F キーでドン、外側の輪は J キーでカッ（パッドのクリックでも） ・ スペースで一時停止",
+      touch: "針が印に重なったらパッドをたたく ・ 内側の輪はドン、外側の輪はカッ",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
