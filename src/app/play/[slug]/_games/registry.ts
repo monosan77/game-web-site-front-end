@@ -476,6 +476,23 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "針が印に重なったらパッドをたたく ・ 内側の輪はドン、外側の輪はカッ",
     },
   },
+  "sodatsu-band": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/sodatsuBand/SodatsuBandGame").then((mod) => mod.SodatsuBandGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 曲に合わせて進むので一時停止できる（音の時計ごと止める）
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer:
+        "落ちてくる音が線に重なったらたたく ・ F キーで低、J キーで中、K キーで高（パッドのクリックでも） ・ スペースで一時停止",
+      touch: "落ちてくる音が線に重なったら、低・中・高のパッドをたたく",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {

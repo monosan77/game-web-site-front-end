@@ -15,6 +15,9 @@ export type Synth = {
   bass: (frequency: number, at: number, duration: number, volume?: number) => void;
   chord: (frequencies: number[], at: number, duration: number, volume?: number) => void;
   lead: (frequency: number, at: number, duration: number, volume?: number) => void;
+  // マリンバ（木の板をばちで打った音。高さのある打楽器）と、ベル（キラキラした金属の音）
+  marimba: (frequency: number, at: number, volume?: number) => void;
+  bell: (frequency: number, at: number, volume?: number) => void;
   // 予約した音も含めて、すべて止める（ゲームを作り直したとき・終わったとき）
   dispose: () => void;
 };
@@ -133,6 +136,23 @@ export function createSynth(ctx: AudioContext): Synth {
     },
     lead: (frequency, at, duration, volume = 0.06) =>
       on() && tone("square", frequency, frequency, at, duration, volume),
+    marimba: (frequency, at, volume = 0.5) => {
+      if (!on()) return;
+      // マリンバの板は、基音と約4倍・約10倍の響きを持つ。低い音ほど長く響く
+      const decay = Math.min(0.9, Math.max(0.25, 140 / frequency));
+      mode(frequency, at, decay, volume * 0.7, 1, 0.002);
+      mode(frequency * 3.93, at, decay * 0.25, volume * 0.18, 1, 0.001);
+      mode(frequency * 9.9, at, decay * 0.08, volume * 0.05, 1, 0.001);
+      // ばちが板に当たる「コン」
+      hiss(at, 0.02, volume * 0.25, "bandpass", Math.min(6000, frequency * 2), 2, 0.0005);
+    },
+    bell: (frequency, at, volume = 0.08) => {
+      if (!on()) return;
+      // 金属の響き（基音と、整数倍からずれた高い響き）が長く残る
+      mode(frequency, at, 0.9, volume, 1, 0.001);
+      mode(frequency * 2.76, at, 0.35, volume * 0.35, 1, 0.001);
+      mode(frequency * 5.4, at, 0.15, volume * 0.15, 1, 0.001);
+    },
     dispose: () => {
       master.gain.cancelScheduledValues(0);
       master.gain.value = 0;
