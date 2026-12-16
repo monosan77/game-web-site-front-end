@@ -34,16 +34,13 @@ const pointAt = (position: number, radius: number) => {
 function RingMark({ mark }: { mark: Mark }) {
   const { x, y } = pointAt(mark.slot / SLOTS, RINGS[mark.pad]);
   const color = PADS[mark.pad].color;
-  if (mark.state === "next") {
-    return <circle cx={x} cy={y} r={6.5} fill={color} opacity={0.3} />;
-  }
   if (mark.state === "ahead") {
-    // 針が近づくと少し大きくなり、白いふちが光る
-    const r = 7.5 + mark.approach * 2;
+    // 遠いうちは小さく薄く、近づくほど濃く大きくなる。最後の1拍で白いふちが光る
+    const r = 5.5 + mark.presence * 2 + mark.approach * 2;
     return (
-      <g>
+      <g opacity={mark.presence}>
         {mark.approach > 0 && <circle cx={x} cy={y} r={r + 3} fill="white" opacity={0.25 * mark.approach} />}
-        <circle cx={x} cy={y} r={r} fill={color} stroke="white" strokeWidth={1.8} />
+        <circle cx={x} cy={y} r={r} fill={color} stroke="white" strokeWidth={0.6 + mark.presence * 1.2} />
       </g>
     );
   }

@@ -46,12 +46,15 @@ type Bar = {
   announce: boolean;
 };
 
-// 盤に描く印。ahead: これから来る（approach は 0〜1。針が近づくほど 1） / next: 次の周の予告 / 判定済みは結果
+// 盤に描く印。ahead: これから来る / 判定済みは結果
 export type Mark = {
   key: string;
   slot: number;
   pad: Pad;
-  state: "ahead" | "next" | Hit;
+  state: "ahead" | Hit;
+  // はっきり見える度合い（0〜1）。たたくまでの時間が短いほど濃くなり、半周前からはずっと 1
+  presence: number;
+  // 針が近づいた度合い（0〜1。最後の1拍で 0 から 1 になる）
   approach: number;
   // 判定してからの経過（0〜1）
   age: number;
@@ -367,51 +370,47 @@ function viewAt(bars: Bar[], now: number): MawaruView {
   const position = Math.max(0, Math.min(1, (now - current.start) / current.length));
   const marks: Mark[] = [];
   const flash = FLASH_MS / 1000;
-  // 今の周: これから来る印と、判定したばかりの印
-  current.pattern.forEach((note, n) => {
-    const hit = current.hits[n];
-    const until = noteTime(current, note) - now;
-    if (hit === null) {
-      marks.push({
-        key: `${current.index}-${n}`,
-        slot: note.slot,
-        pad: note.pad,
-        state: "ahead",
-        approach: Math.max(0, 1 - until / (current.length / 4)),
-        age: 0,
-      });
-    } else if (now - current.hitAt[n] < flash) {
-      marks.push({
-        key: `${current.index}-${n}`,
-        slot: note.slot,
-        pad: note.pad,
-        state: hit,
-        approach: 1,
-        age: (now - current.hitAt[n]) / flash,
-      });
-    }
-  });
-  // 前の周の終わりぎわに判定した印（周をまたいで光り終わるまで）
-  const previous = bars[i - 1];
-  previous?.pattern.forEach((note, n) => {
-    const hit = previous.hits[n];
-    if (hit === null || now - previous.hitAt[n] >= flash) return;
+  const length = current.length;
+  // これから来る印は、たたくまでの時間で濃さを決める（周の変わり目でまとめて切り替えない）。
+  // 針が通り過ぎた直後に、次の周の印が薄く出て、半周前までにだんだん濃くなる
+  const upcoming = (bar: Bar, note: Note, n: number) => {
+    const until = noteTime(bar, note) - now;
+    const lead = until / length;
     marks.push({
-      key: `${previous.index}-${n}`,
+      key: `${bar.index}-${n}`,
+      slot: note.slot,
+      pad: note.pad,
+      state: "ahead",
+      presence: lead <= 0.5 ? 1 : Math.max(0.25, 1 - ((lead - 0.5) / 0.5) * 0.75),
+      approach: Math.max(0, Math.min(1, 1 - until / (length / 4))),
+      age: 0,
+    });
+  };
+  const judged = (bar: Bar, note: Note, n: number) => {
+    const hit = bar.hits[n];
+    if (hit === null || hit === undefined || now - bar.hitAt[n] >= flash) return;
+    marks.push({
+      key: `${bar.index}-${n}`,
       slot: note.slot,
       pad: note.pad,
       state: hit,
+      presence: 1,
       approach: 1,
-      age: (now - previous.hitAt[n]) / flash,
+      age: (now - bar.hitAt[n]) / flash,
     });
-  });
-  // 次の周の予告: 針が通り過ぎたところに出す（カウントの周なら全部）
+  };
+  // 前の周の終わりぎわに判定した印（周をまたいで光り終わるまで）
+  const previous = bars[i - 1];
+  previous?.pattern.forEach((note, n) => judged(previous, note, n));
+  // 今の周
+  current.pattern.forEach((note, n) =>
+    current.hits[n] === null ? upcoming(current, note, n) : judged(current, note, n),
+  );
+  // 次の周: 針が通り過ぎたところ（今の周がカウントなら全部）
   if (next && !next.count) {
     next.pattern.forEach((note, n) => {
       if (!current.count && note.slot / SLOTS >= position) return;
-      const taken = marks.some((mark) => mark.slot === note.slot && mark.pad === note.pad);
-      if (taken) return;
-      marks.push({ key: `${next.index}-${n}`, slot: note.slot, pad: note.pad, state: "next", approach: 0, age: 0 });
+      upcoming(next, note, n);
     });
   }
   const shown = current.count && next ? next : current;
