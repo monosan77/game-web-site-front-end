@@ -46,6 +46,8 @@ type AnalyticsEvents = {
   play_content: { content_slug: string; content_type: "GAME" | "TOOL" };
   // ゲームが終わった
   game_over: { content_slug: string; score: number; logged_in: boolean };
+  // ログインせずに名前を入れてランキングに登録した
+  guest_score_submit: { content_slug: string; score: number };
   // 一覧でキーワード検索した（推奨イベント）
   search: { search_term: string };
   // メールアドレスで登録・ログインした（推奨イベント）

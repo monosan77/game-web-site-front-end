@@ -11,6 +11,7 @@
 | 目的 | 見るもの |
 |---|---|
 | どのゲーム・ツールが遊ばれているか | `play_content`・`game_over` |
+| ログインしていない人が、どれだけランキングに登録しているか | `game_over`（`logged_in: false`）と `guest_score_submit` |
 | 検索から何を探しに来ているか | `search`・`view_search_results`（GA4 の自動計測） |
 | 登録・ログインにつながっているか | `sign_up`・`login` |
 | 表示が遅いページがないか | `web_vitals` |
@@ -45,6 +46,7 @@
 |---|---|---|---|
 | `play_content` | ゲーム・ツールのプレイ画面を開いたとき。**1回の表示で1回だけ**（ゲームのリスタートでは送らない）。本体のない「準備中」のコンテンツでは送らない | `content_slug`（例: `2048`）、`content_type`（`GAME` / `TOOL`） | `app/play/[slug]/_hooks/useRecordPlay.ts`（プレイ回数の API と同じタイミング） |
 | `game_over` | ゲームが終わったとき（リスタートして遊んだ回もそのたびに送る） | `content_slug`、`score`（最終スコア・数値）、`logged_in`（ログインしているか・真偽値） | `app/play/[slug]/_components/GamePlayView.tsx` の `handleGameOver` |
+| `guest_score_submit` | ログインせずに名前を入れてランキングに登録できたとき | `content_slug`、`score`（登録したスコア・数値） | `app/play/[slug]/_components/GamePlayView.tsx` の `handleGuestSubmit` |
 | `search` | **一覧の**検索欄で検索したとき（ヘッダーの検索欄では送らない。2.3 の `view_search_results` を参照）。Enter を押したとき、または入力が 400ms 止まって自動で検索したとき。検索語を消したときは送らない | `search_term`（検索語） | `app/(list)/_components/ContentSearchForm.tsx` の `search` |
 | `sign_up` | メールアドレスでの新規登録に成功したとき | `method`（`email`） | `components/auth/RegisterForm.tsx` |
 | `login` | メールアドレスでのログインに成功したとき | `method`（`email`） | `components/auth/LoginForm.tsx` |
@@ -84,7 +86,7 @@ GA4 の設定（`config`）と「拡張計測機能」で、次が自動で送�
 | Google アカウントでのログイン・登録 | Google の画面を経由して戻ってくるため、成功したことを画面で受け取っていない。必要になったら、戻ってきたときの URL などで判定する |
 | お気に入りの解除 | 今は使い道がないため |
 | ツールの中の操作（ルーレットを回したなど） | 今は使い道がないため |
-| スコアの登録（ランキング）の結果 | `game_over` で足りるため |
+| ログインしたユーザーのスコアの登録（ランキング）の結果 | ゲームが終わると必ず登録するため、`game_over` で足りる |
 
 ### 2.5 GA4 の管理画面の設定
 

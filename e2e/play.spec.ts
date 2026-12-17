@@ -42,3 +42,39 @@ test("存在しないゲームの詳細画面は 404 になる", async ({ page }
 
   expect(response?.status()).toBe(404);
 });
+
+test("ログインしていなくても、ゲームオーバーで名前を入れるとランキングに登録でき、次は名前が入っている", async ({
+  page,
+}) => {
+  // 開発用の DB にはテストのたびにスコアが増えるため、名前で見分ける
+  const nickname = `ゲスト${Date.now() % 100_000}`;
+
+  // スネークは矢印キーで始まり、上に進み続けると数秒で壁にぶつかってゲームオーバーになる
+  await page.goto("/play/snake");
+  await expect(page.getByText("難易度を選んでスタート")).toBeVisible();
+  await page.keyboard.press("ArrowUp");
+
+  const result = page.getByRole("dialog", { name: "ゲームオーバー" });
+  await expect(result).toBeVisible({ timeout: 15_000 });
+  const nameInput = result.getByRole("textbox", { name: "ランキングに登録しますか？" });
+  await expect(nameInput).toHaveValue("");
+  await expect(result.getByRole("button", { name: "ランキングに登録する" })).toBeDisabled();
+  await expect(result.getByRole("button", { name: "登録しない" })).toBeVisible();
+
+  const submit = page.waitForResponse(
+    (res) => res.url().endsWith("/api/v1/contents/snake/guest-scores") && res.request().method() === "POST",
+  );
+  await nameInput.fill(nickname);
+  await result.getByRole("button", { name: "ランキングに登録する" }).click();
+  expect((await submit).status()).toBe(200);
+  await expect(result.getByText(/現在\s*[\d,]+\s*位/)).toBeVisible();
+
+  // もう一度遊んでゲームオーバーになると、前回の名前が入っている。「登録しない」を選ぶと入力欄が消える
+  await result.getByRole("button", { name: "もう一度遊ぶ" }).click();
+  await expect(page.getByText("難易度を選んでスタート")).toBeVisible();
+  await page.keyboard.press("ArrowUp");
+  await expect(result).toBeVisible({ timeout: 15_000 });
+  await expect(nameInput).toHaveValue(nickname);
+  await result.getByRole("button", { name: "登録しない" }).click();
+  await expect(nameInput).toHaveCount(0);
+});
