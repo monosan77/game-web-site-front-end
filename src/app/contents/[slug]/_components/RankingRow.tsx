@@ -27,14 +27,22 @@ function RankBadge({ rank }: { rank: number }) {
   );
 }
 
-// ランキング1行分（順位・ニックネーム・スコア）
+// ランキング1行分（順位・ニックネーム・スコア）。ゲストは名前の横に「ゲスト」と出す
 export function RankingRow({ entry }: { entry: RankingEntry }) {
   return (
     <div className="flex h-5 items-center gap-3">
       <RankBadge rank={entry.rank} />
-      <Text as="span" className="min-w-0 flex-1 truncate">
-        {entry.nickname}
-      </Text>
+      <span className="flex min-w-0 flex-1 items-center gap-1.5">
+        <Text as="span" className="min-w-0 truncate">
+          {entry.nickname}
+        </Text>
+        {/* ログインせずに名前を入れて登録した人。同じ名前のユーザーと見分けられるようにする */}
+        {entry.isGuest && (
+          <span className="shrink-0 rounded-full bg-muted px-1.5 text-[10px] leading-4 text-muted-foreground">
+            ゲスト
+          </span>
+        )}
+      </span>
       <Text as="span" variant="label" tone="muted" className="font-mono">
         {entry.score.toLocaleString()}
       </Text>

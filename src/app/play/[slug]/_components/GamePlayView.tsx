@@ -16,7 +16,9 @@ import type { GameDefinition } from "@/app/play/[slug]/_games/types";
 import { useBestScore } from "@/app/play/[slug]/_hooks/useBestScore";
 import { DEFAULT_PAUSE_KEYS, usePause } from "@/app/play/[slug]/_hooks/usePause";
 import { useRecordPlay } from "@/app/play/[slug]/_hooks/useRecordPlay";
+import { useSubmitGuestScore } from "@/app/play/[slug]/_hooks/useSubmitGuestScore";
 import { useSubmitScore } from "@/app/play/[slug]/_hooks/useSubmitScore";
+import { ApiError } from "@/lib/api-client";
 import { trackEvent } from "@/lib/analytics";
 
 type GamePlayViewProps = {
@@ -32,6 +34,25 @@ const BOARD_SIZES: Record<GameDefinition["size"], string> = {
   full: "max-w-[1080px]",
 };
 
+// ゲストの登録に失敗したときの案内
+function guestSubmitErrorMessage(error: Error | null): string | null {
+  if (!error) {
+    return null;
+  }
+  if (error instanceof ApiError && error.status === 429) {
+    return "登録が続いたため、少し時間をおいてからお試しください。";
+  }
+  // 使えない名前など。back-end の案内をそのまま出す
+  if (error instanceof ApiError && error.status === 400) {
+    return error.message;
+  }
+  return "登録できませんでした。もう一度お試しください。";
+}
+
+function toRankedSubmission(rank: number | null): ScoreSubmission {
+  return rank === null ? { status: "unranked" } : { status: "success", rank };
+}
+
 type GameResult = {
   score: number;
   isNewBest: boolean;
@@ -45,6 +66,7 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
   const { best, recordGuestScore } = useBestScore(slug);
   const submitScore = useSubmitScore(slug);
   const { mutate: submit, isIdle: isSubmitIdle } = submitScore;
+  const submitGuestScore = useSubmitGuestScore(slug);
 
   // リスタートのたびに増やし、ゲーム本体を作り直す
   const [round, setRound] = useState(0);
@@ -100,16 +122,37 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
     setResultOpen(false);
     setRanked(true);
     submitScore.reset();
+    submitGuestScore.reset();
     pause.reset();
   }
 
-  const submission: ScoreSubmission = !me
-    ? { status: "guest" }
-    : submitScore.isSuccess
-      ? { status: "success", rank: submitScore.data.rank }
-      : submitScore.isError
+  function handleGuestSubmit(nickname: string) {
+    if (!result) {
+      return;
+    }
+    submitGuestScore.mutate(
+      { score: result.score, nickname },
+      { onSuccess: () => trackEvent("guest_score_submit", { content_slug: slug, score: result.score }) },
+    );
+  }
+
+  // 0点はランキングに載せない（ログイン中は遊んだ記録のために送るが、スコアは保存されない）
+  const submission: ScoreSubmission =
+    result?.score === 0
+      ? me && submitScore.isError
         ? { status: "error" }
-        : { status: "pending" };
+        : { status: "unranked" }
+      : !me
+        ? submitGuestScore.isSuccess
+          ? toRankedSubmission(submitGuestScore.data.rank)
+          : submitGuestScore.isPending
+            ? { status: "pending" }
+            : { status: "guest", error: guestSubmitErrorMessage(submitGuestScore.error) }
+        : submitScore.isSuccess
+          ? toRankedSubmission(submitScore.data.rank)
+          : submitScore.isError
+            ? { status: "error" }
+            : { status: "pending" };
 
   const GameComponent = game?.component;
 
@@ -158,10 +201,12 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
           onOpenChange={setResultOpen}
           score={result.score}
           isNewBest={result.isNewBest}
+          isLoggedIn={isLoggedIn}
           submission={submission}
           rankingHref={ROUTES.ranking(slug)}
           onPlayAgain={handleRestart}
           onRetrySubmit={() => submit(result.score)}
+          onGuestSubmit={handleGuestSubmit}
           onEmailLogin={() => openLoginModal()}
         />
       )}
