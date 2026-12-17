@@ -1,15 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { registerAndLogin } from "./helpers/auth";
+import { playSnakeToScore, playSnakeToZero } from "./helpers/snake";
 
 // ログインしたときだけ使える機能（スコアの登録・お気に入り・プロフィールの編集）
 
 test("ゲームオーバーになるとスコアが登録され、順位が出て、マイランキングに載る", async ({ page }) => {
   await registerAndLogin(page.request, "score");
 
-  // スネークは矢印キーで始まり、上に進み続けると数秒で壁にぶつかってゲームオーバーになる
-  await page.goto("/play/snake");
-  await expect(page.getByText("難易度を選んでスタート")).toBeVisible();
-  await page.keyboard.press("ArrowUp");
+  // スネークを、餌を1つ食べてから壁にぶつけて終わらせる
+  await playSnakeToScore(page);
 
   const result = page.getByRole("dialog", { name: "ゲームオーバー" });
   await expect(result).toBeVisible({ timeout: 15_000 });
@@ -20,6 +19,15 @@ test("ゲームオーバーになるとスコアが登録され、順位が出�
   await page.getByRole("tab", { name: "マイランキング" }).click();
   await expect(page.getByRole("tabpanel").getByText("スネーク")).toBeVisible();
   await expect(page.getByRole("tabpanel").getByText(/[\d,]+位/)).toBeVisible();
+});
+
+test("0点のときはランキングに登録しない", async ({ page }) => {
+  await registerAndLogin(page.request, "zero");
+  await playSnakeToZero(page);
+
+  const result = page.getByRole("dialog", { name: "ゲームオーバー" });
+  await expect(result).toBeVisible({ timeout: 15_000 });
+  await expect(result.getByText("0点はランキングに登録されません")).toBeVisible();
 });
 
 test("詳細画面でお気に入りに追加すると、お気に入りの一覧に出て、解除すると消える", async ({ page }) => {

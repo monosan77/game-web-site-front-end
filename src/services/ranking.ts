@@ -1,5 +1,10 @@
 import { apiFetch } from "@/lib/api-client";
-import type { RankingListParams, RankingListResponse, ScoreSubmitResponse } from "@/types/ranking";
+import type {
+  GuestScoreSubmitRequest,
+  RankingListParams,
+  RankingListResponse,
+  ScoreSubmitResponse,
+} from "@/types/ranking";
 
 // 更新頻度が高いため Client Component（TanStack Query）から呼び出す
 export function getRanking(slug: string, params: RankingListParams = {}): Promise<RankingListResponse> {
@@ -11,5 +16,13 @@ export function submitScore(slug: string, score: number): Promise<ScoreSubmitRes
   return apiFetch<ScoreSubmitResponse>(`/contents/${encodeURIComponent(slug)}/scores`, {
     method: "POST",
     json: { score },
+  });
+}
+
+// ログイン不要。名前を入れてゲストとして登録する（プレイ履歴には記録しない）
+export function submitGuestScore(slug: string, request: GuestScoreSubmitRequest): Promise<ScoreSubmitResponse> {
+  return apiFetch<ScoreSubmitResponse>(`/contents/${encodeURIComponent(slug)}/guest-scores`, {
+    method: "POST",
+    json: request,
   });
 }
