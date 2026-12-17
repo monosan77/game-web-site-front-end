@@ -190,6 +190,9 @@ export function useManekkoRhythm({ onScoreChange, onGameOver, paused }: GameProp
       if (!run || pausedRef.current) return;
       const { ctx, synth, song, phrases } = run;
       const now = heardTime(ctx);
+      // 判定の時刻（押した時刻からタイミング合わせの分を引くので、逃したかどうかも同じ分だけずらして見る。
+      // ずらさないと、押すのが遅れる端末では、ぴったり押しても先に MISS になる）
+      const judgeNow = now - offsetRef.current / 1000;
 
       if (phaseRef.current === "playing") {
         // 次のフレーズを作り、鳴る少し前に音を予約する
@@ -212,7 +215,7 @@ export function useManekkoRhythm({ onScoreChange, onGameOver, paused }: GameProp
         }
         // まねする番が終わったフレーズの判定
         for (const phrase of phrases) {
-          if (phrase.evaluated || now < phrase.start + phrase.bar * 2 + GREAT_WINDOW) continue;
+          if (phrase.evaluated || judgeNow < phrase.start + phrase.bar * 2 + GREAT_WINDOW) continue;
           phrase.evaluated = true;
           evaluate(run, phrase);
         }
