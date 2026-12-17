@@ -214,6 +214,9 @@ export function useMawaruRhythm({ onScoreChange, onGameOver, paused }: GameProps
       if (!run || pausedRef.current) return;
       const { ctx, synth, song, bars } = run;
       const now = heardTime(ctx);
+      // 判定の時刻（押した時刻からタイミング合わせの分を引くので、逃したかどうかも同じ分だけずらして見る。
+      // ずらさないと、押すのが遅れる端末では、ぴったり押しても先に MISS になる）
+      const judgeNow = now - offsetRef.current / 1000;
 
       if (phaseRef.current === "playing") {
         // 次の周を作り（次の周の印を先に見せるため、2周先まで）、鳴る少し前に伴奏を予約する
@@ -228,7 +231,7 @@ export function useMawaruRhythm({ onScoreChange, onGameOver, paused }: GameProps
         // 逃した印
         for (const bar of bars) {
           bar.pattern.forEach((note, i) => {
-            if (bar.hits[i] !== null || now < noteTime(bar, note) + GREAT_WINDOW) return;
+            if (bar.hits[i] !== null || judgeNow < noteTime(bar, note) + GREAT_WINDOW) return;
             bar.hits[i] = "miss";
             bar.hitAt[i] = now;
             showJudgement("miss");
