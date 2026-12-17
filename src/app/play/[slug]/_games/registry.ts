@@ -493,6 +493,24 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "落ちてくる音が線に重なったら、低・中・高のパッドをたたく",
     },
   },
+  "oryouri-rhythm": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/oryouriRhythm/OryouriRhythmGame").then((mod) => mod.OryouriRhythmGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 曲に合わせて進むので一時停止できる（音の時計ごと止める）
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer:
+        "輪がまんなかの丸に重なったら押す ・ 長いところは押したまま、点線の輪で離す ・ 連打のところはたくさん押す ・ F キーか J キーで押す（ボタンのクリックでも） ・ スペースで一時停止",
+      touch:
+        "輪がまんなかの丸に重なったらボタンを押す。長いところは押したまま点線の輪で離し、連打のところはたくさん押す",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {

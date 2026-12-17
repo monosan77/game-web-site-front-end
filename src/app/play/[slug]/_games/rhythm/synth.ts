@@ -22,18 +22,31 @@ export type Synth = {
   dispose: () => void;
 };
 
-export function createSynth(ctx: AudioContext): Synth {
-  const master = ctx.createGain();
-  master.gain.value = 0.7;
-  master.connect(ctx.destination);
+// 音のもと（ほかのゲームの楽器も、これを組み合わせて作る）。音は master につなぐ
+export type Voices = {
+  // 波形の音（from から to へ高さが動く）
+  tone: (type: OscillatorType, from: number, to: number, at: number, duration: number, volume: number) => void;
+  // 雑音をフィルターに通した音（シャカシャカ・ジュー・カチッ）
+  hiss: (
+    at: number,
+    duration: number,
+    volume: number,
+    filter: BiquadFilterType,
+    frequency: number,
+    q?: number,
+    attack?: number,
+  ) => void;
+  // 打楽器の響き（モード）
+  mode: (frequency: number, at: number, decay: number, volume: number, glide?: number, attack?: number) => void;
+  // 雑音の音源（鳴らし続ける音に使う）
+  noise: AudioBuffer;
+};
 
+export function createVoices(ctx: AudioContext, master: AudioNode): Voices {
   // シャカシャカした音のもとになる雑音（1秒分を作り回す）
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-
-  // 効果音がオフなら鳴らさない（時刻は進むので、ゲームは画面で遊べる）
-  const on = () => isSoundEnabled();
 
   const envelope = (at: number, volume: number, duration: number) => {
     const gain = ctx.createGain();
@@ -93,6 +106,18 @@ export function createSynth(ctx: AudioContext): Synth {
     oscillator.start(at);
     oscillator.stop(at + attack + decay * 1.5);
   };
+
+  return { tone, hiss, mode, noise };
+}
+
+export function createSynth(ctx: AudioContext): Synth {
+  const master = ctx.createGain();
+  master.gain.value = 0.7;
+  master.connect(ctx.destination);
+  const { tone, hiss, mode } = createVoices(ctx, master);
+
+  // 効果音がオフなら鳴らさない（時刻は進むので、ゲームは画面で遊べる）
+  const on = () => isSoundEnabled();
 
   return {
     ctx,
