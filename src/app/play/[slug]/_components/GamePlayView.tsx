@@ -42,10 +42,15 @@ function guestSubmitErrorMessage(error: Error | null): string | null {
   if (error instanceof ApiError && error.status === 429) {
     return "登録が続いたため、少し時間をおいてからお試しください。";
   }
+  // 使えない名前など。back-end の案内をそのまま出す
   if (error instanceof ApiError && error.status === 400) {
-    return "名前を確かめてください（1〜20文字）。";
+    return error.message;
   }
   return "登録できませんでした。もう一度お試しください。";
+}
+
+function toRankedSubmission(rank: number | null): ScoreSubmission {
+  return rank === null ? { status: "unranked" } : { status: "success", rank };
 }
 
 type GameResult = {
@@ -131,17 +136,23 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
     );
   }
 
-  const submission: ScoreSubmission = !me
-    ? submitGuestScore.isSuccess
-      ? { status: "success", rank: submitGuestScore.data.rank }
-      : submitGuestScore.isPending
-        ? { status: "pending" }
-        : { status: "guest", error: guestSubmitErrorMessage(submitGuestScore.error) }
-    : submitScore.isSuccess
-      ? { status: "success", rank: submitScore.data.rank }
-      : submitScore.isError
+  // 0点はランキングに載せない（ログイン中は遊んだ記録のために送るが、スコアは保存されない）
+  const submission: ScoreSubmission =
+    result?.score === 0
+      ? me && submitScore.isError
         ? { status: "error" }
-        : { status: "pending" };
+        : { status: "unranked" }
+      : !me
+        ? submitGuestScore.isSuccess
+          ? toRankedSubmission(submitGuestScore.data.rank)
+          : submitGuestScore.isPending
+            ? { status: "pending" }
+            : { status: "guest", error: guestSubmitErrorMessage(submitGuestScore.error) }
+        : submitScore.isSuccess
+          ? toRankedSubmission(submitScore.data.rank)
+          : submitScore.isError
+            ? { status: "error" }
+            : { status: "pending" };
 
   const GameComponent = game?.component;
 

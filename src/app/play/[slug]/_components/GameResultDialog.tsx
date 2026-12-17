@@ -11,9 +11,11 @@ import { Text } from "@/components/ui/Text";
 import { cn } from "@/lib/utils";
 import { GUEST_NAME_MAX_LENGTH, readGuestName } from "@/app/play/[slug]/_hooks/useSubmitGuestScore";
 
-// スコア登録の状況。guest は未ログインでまだ登録していない（名前を入れて登録するか選ぶ）。error は前回の登録に失敗したときの案内
+// スコア登録の状況。guest は未ログインでまだ登録していない（名前を入れて登録するか選ぶ）。error は前回の登録に失敗したときの案内。
+// unranked は0点でランキングに載らないとき
 export type ScoreSubmission =
   | { status: "guest"; error: string | null }
+  | { status: "unranked" }
   | { status: "pending" }
   | { status: "success"; rank: number }
   | { status: "error" };
@@ -57,6 +59,8 @@ function SubmissionStatus({ submission, onRetrySubmit }: Pick<GameResultDialogPr
           </Button>
         </div>
       );
+    case "unranked":
+      return <Text tone="muted">0点はランキングに登録されません</Text>;
     case "guest":
       return null;
   }

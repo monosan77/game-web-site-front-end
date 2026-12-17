@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { playSnakeToScore, playSnakeToZero, restartSnake } from "./helpers/snake";
 
 test("ゲームの詳細画面にランキングがあり、プレイ開始でゲームが始まる", async ({ page }) => {
   await page.goto("/contents/2048");
@@ -49,10 +50,8 @@ test("ログインしていなくても、ゲームオーバーで名前を入�
   // 開発用の DB にはテストのたびにスコアが増えるため、名前で見分ける
   const nickname = `ゲスト${Date.now() % 100_000}`;
 
-  // スネークは矢印キーで始まり、上に進み続けると数秒で壁にぶつかってゲームオーバーになる
-  await page.goto("/play/snake");
-  await expect(page.getByText("難易度を選んでスタート")).toBeVisible();
-  await page.keyboard.press("ArrowUp");
+  // スネークを、餌を1つ食べてから壁にぶつけて終わらせる
+  await playSnakeToScore(page);
 
   const result = page.getByRole("dialog", { name: "ゲームオーバー" });
   await expect(result).toBeVisible({ timeout: 15_000 });
@@ -60,6 +59,11 @@ test("ログインしていなくても、ゲームオーバーで名前を入�
   await expect(nameInput).toHaveValue("");
   await expect(result.getByRole("button", { name: "ランキングに登録する" })).toBeDisabled();
   await expect(result.getByRole("button", { name: "登録しない" })).toBeVisible();
+
+  // 使えない名前は、理由を出して登録しない
+  await nameInput.fill("admin");
+  await result.getByRole("button", { name: "ランキングに登録する" }).click();
+  await expect(result.getByText("この名前は使えません。別の名前にしてください")).toBeVisible();
 
   const submit = page.waitForResponse(
     (res) => res.url().endsWith("/api/v1/contents/snake/guest-scores") && res.request().method() === "POST",
@@ -71,10 +75,18 @@ test("ログインしていなくても、ゲームオーバーで名前を入�
 
   // もう一度遊んでゲームオーバーになると、前回の名前が入っている。「登録しない」を選ぶと入力欄が消える
   await result.getByRole("button", { name: "もう一度遊ぶ" }).click();
-  await expect(page.getByText("難易度を選んでスタート")).toBeVisible();
-  await page.keyboard.press("ArrowUp");
+  await restartSnake(page);
   await expect(result).toBeVisible({ timeout: 15_000 });
   await expect(nameInput).toHaveValue(nickname);
   await result.getByRole("button", { name: "登録しない" }).click();
   await expect(nameInput).toHaveCount(0);
+});
+
+test("ログインしていないとき、0点ならランキングに登録する欄を出さない", async ({ page }) => {
+  await playSnakeToZero(page);
+
+  const result = page.getByRole("dialog", { name: "ゲームオーバー" });
+  await expect(result).toBeVisible({ timeout: 15_000 });
+  await expect(result.getByText("0点はランキングに登録されません")).toBeVisible();
+  await expect(result.getByRole("textbox", { name: "ランキングに登録しますか？" })).toHaveCount(0);
 });

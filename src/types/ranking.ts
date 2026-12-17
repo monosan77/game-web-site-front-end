@@ -21,9 +21,10 @@ export type RankingListParams = {
   size?: number;
 };
 
-// POST /contents/{slug}/scores のレスポンス型。rank は登録後のベストスコアでの順位
+// POST /contents/{slug}/scores・guest-scores のレスポンス型。rank は登録後のベストスコアでの順位。
+// ランキングに載っていない（0点しか出していない）ときは null
 export type ScoreSubmitResponse = {
-  rank: number;
+  rank: number | null;
 };
 
 // POST /contents/{slug}/guest-scores のリクエスト。guestId はこのブラウザで作って保存した UUID
