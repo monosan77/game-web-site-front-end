@@ -511,6 +511,23 @@ const GAMES: Record<string, GameDefinition> = {
         "右から流れてくる音が左の丸に重なったらボタンを押す。長い帯は押したまま帯の終わりで離し、しま模様の帯はたくさん押す",
     },
   },
+  "keisan-rush": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/keisanRush/KeisanRushGame").then((mod) => mod.KeisanRushGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 制限時間で進むので一時停止できる（止めている間は時間が減らない）
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer:
+        "数字キーかキーパッドで答えを打つ（桁がそろうと自動で判定） ・ Backspace で1文字消す ・ スペースで一時停止",
+      touch: "キーパッドで答えを打つ（桁がそろうと自動で判定）",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {

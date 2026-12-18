@@ -3,6 +3,7 @@ export const CATEGORY_COLORS: Record<string, string> = {
   puzzle: "#6366f1",
   action: "#ec4899",
   rhythm: "#f59e0b",
+  brain: "#0ea5e9",
   tool: "#64748b",
 };
 
