@@ -12,11 +12,11 @@ export const BPM_START = 92;
 export const BPM_STEP = 6;
 export const BPM_MAX = 150;
 
-// 音（輪）が出てから合図まで（拍）
+// 音は右の端から流れてきて、LANE_BEATS 拍で合図の線（左から HIT_X の位置）に届く
+export const LANE_BEATS = 4;
+export const HIT_X = 0.16;
+// 連打の文字を、始まる何拍前から出すか
 export const LEAD_BEATS = 2;
-// レシピ譜の左右の余白（拍）。右の余白に次の作業の最初を先に出し、
-// 今の作業が終わるこの拍数前に次の作業へめくる（めくったあとも、残りの音は左の余白に見える）
-export const SHEET_MARGIN_BEATS = 2;
 
 // 1つの判定の点（PERFECT / GREAT）。長押しは「押す」と「離す」で2つ
 export const PERFECT_POINTS = 100;

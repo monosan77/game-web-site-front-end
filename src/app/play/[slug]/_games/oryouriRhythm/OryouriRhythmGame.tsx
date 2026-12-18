@@ -22,14 +22,9 @@ import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
 import { useSoundEnabled } from "@/app/play/[slug]/_sound/soundSetting";
-import { BARS_PER_STEP, KEYS, LIVES, SHEET_MARGIN_BEATS } from "@/app/play/[slug]/_games/oryouriRhythm/constants";
+import { HIT_X, KEYS, LIVES } from "@/app/play/[slug]/_games/oryouriRhythm/constants";
 import type { RecipeIcon, StepKind } from "@/app/play/[slug]/_games/oryouriRhythm/logic";
-import {
-  useOryouriRhythm,
-  type Hit,
-  type Ring,
-  type SheetNote,
-} from "@/app/play/[slug]/_games/oryouriRhythm/useOryouriRhythm";
+import { useOryouriRhythm, type Hit, type LaneNote } from "@/app/play/[slug]/_games/oryouriRhythm/useOryouriRhythm";
 import { RhythmCalibration } from "@/app/play/[slug]/_games/rhythm/RhythmCalibration";
 import { formatOffset } from "@/app/play/[slug]/_games/rhythm/useRhythmOffset";
 
@@ -38,20 +33,17 @@ const HIT_LABELS: Record<Hit, string> = { perfect: "PERFECT", great: "GREAT", mi
 
 // 作業ごとの見た目
 const STEP_INFO: Record<StepKind, { label: string; sound: string; hint: string; icon: LucideIcon; color: string }> = {
-  cut: { label: "切る", sound: "トントン", hint: "輪が重なったら押す", icon: Slice, color: "#f97316" },
-  mix: { label: "混ぜる", sound: "くるくる", hint: "連打のところは、たくさん押す", icon: CookingPot, color: "#0ea5e9" },
+  cut: { label: "切る", sound: "トントン", hint: "丸に重なったら押す", icon: Slice, color: "#f97316" },
+  mix: { label: "混ぜる", sound: "くるくる", hint: "しま模様の帯は、たくさん押す", icon: CookingPot, color: "#0ea5e9" },
   fry: {
     label: "焼く",
     sound: "ジュー → ポン",
-    hint: "長いところは押したまま、点線の輪で離す",
+    hint: "長い帯は押したまま、帯の終わりで離す",
     icon: Flame,
     color: "#ef4444",
   },
-  plate: { label: "盛る", sound: "トン・トン", hint: "輪が重なったら押す", icon: HandPlatter, color: "#10b981" },
+  plate: { label: "盛る", sound: "トン・トン", hint: "丸に重なったら押す", icon: HandPlatter, color: "#10b981" },
 };
-
-// レシピ譜の拍の数（2小節と左右の余白）
-const SHEET_BEATS = BARS_PER_STEP * 4 + SHEET_MARGIN_BEATS * 2;
 
 const RECIPE_ICONS: Record<RecipeIcon, LucideIcon> = {
   salad: Salad,
@@ -62,57 +54,54 @@ const RECIPE_ICONS: Record<RecipeIcon, LucideIcon> = {
   cake: CakeSlice,
 };
 
-// 近づいてくる輪（合図で、まんなかの丸にぴったり重なる）
-function ApproachRing({ ring, color }: { ring: Ring; color: string }) {
-  if (ring.state !== "ahead") {
-    const hitColor = HIT_COLORS[ring.state];
+// 流れてくる音（タップは丸、長押しは長い帯、連打はしま模様の帯）
+function LaneMark({ note }: { note: LaneNote }) {
+  const step = STEP_INFO[note.step];
+  const Icon = step.icon;
+  const color = note.state === "ahead" || note.state === "holding" ? step.color : HIT_COLORS[note.state];
+  const done = note.state !== "ahead" && note.state !== "holding";
+  const fade = done ? 1 - note.age : 1;
+  const left = `${note.x * 100}%`;
+  if (note.kind === "tap" || (done && note.state !== "miss")) {
+    // たたけた音は、合図の線で光って広がる
+    const scale = done && note.state !== "miss" ? 1 + note.age * 0.8 : 1;
     return (
       <span
-        className="absolute inset-0 rounded-full border-[6px]"
-        style={{ borderColor: hitColor, transform: `scale(${1 + ring.age * 0.5})`, opacity: 1 - ring.age }}
-      />
+        className="absolute top-1/2 flex size-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-white ring-[3px] ring-white sm:size-11"
+        style={{
+          left,
+          background: color,
+          opacity: fade,
+          scale: `${scale}`,
+          boxShadow: `0 2px 6px ${color}88`,
+        }}
+      >
+        <Icon className="size-5" strokeWidth={2.4} />
+      </span>
     );
   }
-  const scale = 1 + (1 - ring.progress) * 1.4;
-  const release = ring.type === "release";
+  const width = `${Math.max(0, note.x2 - note.x) * 100}%`;
   return (
     <span
-      className={cn("absolute inset-0 rounded-full", release ? "border-4 border-dashed" : "border-[5px]")}
+      className="absolute top-1/2 flex h-10 -translate-y-1/2 items-center rounded-full ring-[3px] ring-white sm:h-11"
       style={{
-        borderColor: release ? "#7c2d12" : color,
-        transform: `scale(${scale})`,
-        opacity: Math.min(1, ring.progress * 2.5),
-        boxShadow: release ? "0 0 8px rgba(124,45,18,0.35)" : undefined,
-      }}
-    />
-  );
-}
-
-// レシピ譜の音
-function SheetMark({ note, color }: { note: SheetNote; color: string }) {
-  const fill = note.state === "ahead" ? color : HIT_COLORS[note.state];
-  const faded = note.state !== "ahead";
-  if (note.kind === "tap") {
-    return (
-      <span
-        className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white"
-        style={{ left: `${note.from * 100}%`, background: fill, opacity: faded ? 0.55 : 1 }}
-      />
-    );
-  }
-  return (
-    <span
-      className="absolute top-1/2 h-3 -translate-y-1/2 rounded-full ring-2 ring-white"
-      style={{
-        left: `${note.from * 100}%`,
-        width: `${(note.to - note.from) * 100}%`,
+        left: `calc(${left} - 1.25rem)`,
+        width: `calc(${width} + 2.5rem)`,
+        opacity: fade,
         background:
           note.kind === "mash"
-            ? `repeating-linear-gradient(135deg, ${fill} 0 5px, #ffffff 5px 8px)`
-            : `linear-gradient(to right, ${fill}, ${fill}aa)`,
-        opacity: faded ? 0.55 : 1,
+            ? `repeating-linear-gradient(135deg, ${color} 0 8px, ${color}99 8px 14px)`
+            : `linear-gradient(to right, ${color}, ${color}cc)`,
+        boxShadow: `0 2px 6px ${color}66`,
       }}
-    />
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center text-white sm:size-11">
+        <Icon className="size-5" strokeWidth={2.4} />
+      </span>
+      {note.kind === "mash" && note.x2 - note.x > 0.12 && (
+        <span className="text-xs font-black whitespace-nowrap text-white">連打！</span>
+      )}
+    </span>
   );
 }
 
@@ -244,71 +233,44 @@ export function OryouriRhythmGame(props: GameProps) {
               })}
             </div>
 
-            {/* レシピ譜（今の作業の2小節と、左右の余白。右の余白に次の作業の最初が先に出る） */}
-            <div className="relative mt-2 h-9 overflow-hidden rounded-xl bg-white/85 ring-1 ring-orange-200">
-              <span className="absolute inset-y-0 left-0 bg-orange-100/80" style={{ width: `${v.margin * 100}%` }} />
-              <span className="absolute inset-y-0 right-0 bg-orange-100/80" style={{ width: `${v.margin * 100}%` }} />
-              <div className="absolute inset-0">
-                {Array.from({ length: SHEET_BEATS + 1 }, (_, i) => {
-                  const bar = (i - SHEET_MARGIN_BEATS) % 4 === 0;
-                  return (
-                    <span
-                      key={i}
-                      className={cn("absolute w-px", bar ? "inset-y-1 bg-orange-300" : "inset-y-2.5 bg-orange-200/70")}
-                      style={{ left: `${(i / SHEET_BEATS) * 100}%` }}
-                    />
-                  );
-                })}
-                {v.sheet.map((note) => (
-                  <SheetMark key={note.key} note={note} color={STEP_INFO[note.step].color} />
+            {/* 調理台（音が右から流れてきて、左の道具の丸に重なったら押す） */}
+            <div className="relative mt-2 h-[clamp(150px,24dvh,210px)] overflow-hidden rounded-2xl bg-white/45 ring-1 ring-orange-200">
+              {/* 音が流れる台 */}
+              <div className="absolute inset-x-0 top-1/2 h-16 -translate-y-1/2 bg-amber-50/90 shadow-[inset_0_2px_4px_rgba(194,65,12,0.15)] sm:h-[4.5rem]">
+                {v.beats.map((line) => (
+                  <span
+                    key={line.key}
+                    className={cn("absolute w-px", line.bar ? "inset-y-0 bg-orange-300" : "inset-y-3 bg-orange-200")}
+                    style={{ left: `${line.x * 100}%` }}
+                  />
                 ))}
+                {/* 合図の線 */}
                 <span
-                  className="absolute inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-orange-900/70"
-                  style={{ left: `${v.playhead * 100}%` }}
+                  className="absolute inset-y-0 w-1 -translate-x-1/2 bg-orange-400/60"
+                  style={{ left: `${HIT_X * 100}%` }}
                 />
-              </div>
-            </div>
-
-            {/* 調理台 */}
-            <div className="relative mt-2 flex h-[clamp(170px,34dvh,300px)] items-center justify-center overflow-hidden rounded-2xl bg-white/45 ring-1 ring-orange-200">
-              <div className="relative aspect-square h-[44%]">
-                {v.rings.map((ring) => (
-                  <ApproachRing key={ring.key} ring={ring} color={STEP_INFO[ring.kind].color} />
-                ))}
-                {/* 道具（まんなかの丸） */}
+                {/* 道具の丸（ここに重なったら押す） */}
                 <span
-                  className="absolute inset-0 flex items-center justify-center rounded-full text-white shadow-lg"
+                  className="absolute top-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-dashed bg-white/70 sm:size-16"
                   style={{
-                    background: info.color,
-                    transform: `scale(${1 + 0.05 * bounce})`,
-                    boxShadow: `0 0 ${12 + 10 * bounce}px ${info.color}88`,
+                    left: `${HIT_X * 100}%`,
+                    borderColor: info.color,
+                    scale: `${1 + 0.06 * bounce}`,
                   }}
                 >
-                  <ToolIcon className="size-[46%]" strokeWidth={2.2} />
-                </span>
-                {pressed !== null && v.stage === "cook" && (
-                  <span
-                    key={pressed}
-                    aria-hidden
-                    className="absolute inset-0 animate-flash rounded-full bg-white motion-reduce:animate-none"
-                  />
-                )}
-                {/* 長押しの進み */}
-                {v.holding !== null && (
-                  <svg viewBox="0 0 100 100" className="pointer-events-none absolute -inset-[14%] -rotate-90">
-                    <circle cx="50" cy="50" r="46" fill="none" stroke="#ffffff66" strokeWidth="6" />
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r="46"
-                      fill="none"
-                      stroke="#ffffff"
-                      strokeWidth="6"
-                      strokeLinecap="round"
-                      strokeDasharray={`${v.holding * 289} 289`}
+                  <ToolIcon className="size-6 opacity-40" style={{ color: info.color }} />
+                  {pressed !== null && v.stage === "cook" && (
+                    <span
+                      key={pressed}
+                      aria-hidden
+                      className="absolute inset-0 animate-flash rounded-full motion-reduce:animate-none"
+                      style={{ background: info.color }}
                     />
-                  </svg>
-                )}
+                  )}
+                </span>
+                {v.lane.map((note) => (
+                  <LaneMark key={note.key} note={note} />
+                ))}
               </div>
 
               {/* 長押し・連打の文字 */}
@@ -333,7 +295,7 @@ export function OryouriRhythmGame(props: GameProps) {
 
               {/* 注文（カウント） */}
               {v.stage === "order" && phase === "playing" && (
-                // 上の帯に出して、まんなかの丸と近づく輪は隠さない（最初の音の輪がカウントの間から見える）
+                // 上に小さく出して、流れてくる音は隠さない（最初の音がカウントの間から見える）
                 <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center">
                   <span className="flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-sm font-black text-orange-900 shadow">
                     <span className="text-[10px] font-bold text-orange-700">ご注文</span>
@@ -353,8 +315,12 @@ export function OryouriRhythmGame(props: GameProps) {
               {judgement && phase === "playing" && (
                 <span
                   key={judgement.id}
-                  className="pointer-events-none absolute inset-x-0 bottom-7 animate-result-pop text-center text-base font-black motion-reduce:animate-none"
-                  style={{ color: HIT_COLORS[judgement.hit], textShadow: "0 1px 2px rgba(255,255,255,0.9)" }}
+                  className="pointer-events-none absolute bottom-[calc(50%+2.75rem)] -translate-x-1/2 animate-result-pop text-base font-black whitespace-nowrap motion-reduce:animate-none"
+                  style={{
+                    left: `${HIT_X * 100 + 4}%`,
+                    color: HIT_COLORS[judgement.hit],
+                    textShadow: "0 1px 2px rgba(255,255,255,0.9)",
+                  }}
                 >
                   {HIT_LABELS[judgement.hit]}
                 </span>
