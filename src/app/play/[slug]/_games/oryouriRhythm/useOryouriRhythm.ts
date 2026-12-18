@@ -4,13 +4,14 @@ import { getAudioContext, primeAudio } from "@/app/play/[slug]/_sound/audio";
 import {
   BAD_WINDOW,
   BONUS_DISH_CAP,
-  BARS_PER_STEP,
   FLASH_MS,
   GAME_OVER_DELAY_MS,
   GREAT_POINTS,
   LEAD_BEATS,
   LIVES,
   PERFECT_POINTS,
+  HIT_X,
+  LANE_BEATS,
   STEPS_PER_DISH,
 } from "@/app/play/[slug]/_games/oryouriRhythm/constants";
 import {
@@ -89,10 +90,18 @@ type Dish = {
   failed: boolean;
 };
 
-// 画面に出す輪（target が合図の時刻。progress は 0: 出たばかり〜1: 合図）
-export type Ring = { key: string; type: "press" | "release"; progress: number; state: "ahead" | Hit; age: number };
-// レシピ譜（今の作業の2小節）の音。from・to は 0〜1
-export type SheetNote = { key: string; kind: CookNote["kind"]; from: number; to: number; state: "ahead" | Hit };
+// 流れてくる音。x は今の位置、x2 は長押し・連打の終わりの位置（0: 左の端〜1: 右の端。HIT_X が合図の線）
+export type LaneNote = {
+  key: string;
+  kind: CookNote["kind"];
+  // その音の作業（色・絵）
+  step: StepKind;
+  x: number;
+  x2: number;
+  state: "ahead" | "holding" | Hit;
+  // たたいた・逃したあとの経過（0〜1。消えていく）
+  age: number;
+};
 
 export type OryouriView = {
   stage: "order" | "cook" | "serve";
@@ -104,10 +113,9 @@ export type OryouriView = {
   // 今の小節の中の位置（0〜1）と、拍の頭からの経過（0〜1）
   position: number;
   beatPhase: number;
-  // レシピ譜と、その上の今の位置（0〜1）
-  sheet: SheetNote[];
-  playhead: number;
-  rings: Ring[];
+  // 右から流れてくる音と、拍の線（bar: 小節の頭）
+  lane: LaneNote[];
+  beats: { key: number; x: number; bar: boolean }[];
   // 長押し中（0〜1: 離すまでの進み）
   holding: number | null;
   // 連打中
@@ -128,9 +136,8 @@ const EMPTY_VIEW: OryouriView = {
   stepKind: FIRST_RECIPE.steps[0],
   position: 0,
   beatPhase: 0,
-  sheet: [],
-  playhead: 0,
-  rings: [],
+  lane: [],
+  beats: [],
   holding: null,
   mash: null,
   bar: -1,
@@ -563,63 +570,81 @@ function viewAt(run: Run, now: number): OryouriView {
   const position = Math.max(0, Math.min(1, (now - current.start) / current.length));
   const lead = (current.length / 4) * LEAD_BEATS;
   const flash = FLASH_MS / 1000;
-
-  // 今の作業（注文の間は最初の作業、完成の間は最後の作業）の2小節
+  // 今の作業（注文の間は最初の作業、完成の間は最後の作業）
   const step = current.kind === "cook" ? current.step : current.kind === "order" ? 0 : STEPS_PER_DISH - 1;
-  const page = bars.filter((bar) => bar.dish === current.dish && bar.kind === "cook" && bar.step === step);
-  const pageStart = page[0]?.start ?? current.start;
-  const pageLength = current.length * BARS_PER_STEP;
-  const sheet: SheetNote[] = page.flatMap((bar) =>
-    bar.items.map((item, i) => ({
-      key: `${bar.number}-${i}`,
-      kind: item.note.kind,
-      from: (item.start - pageStart) / pageLength,
-      to: (item.end - pageStart) / pageLength,
-      state:
-        item.hit === null ? ("ahead" as const) : item.note.kind === "hold" && item.release ? item.release : item.hit,
-    })),
-  );
 
-  const rings: Ring[] = [];
+  // 音の時刻から横の位置へ（右の端から LANE_BEATS 拍かけて合図の線に届く）
+  const beat = current.length / 4;
+  const xAt = (time: number) => HIT_X + ((time - now) / (beat * LANE_BEATS)) * (1 - HIT_X);
+  const lane: LaneNote[] = [];
   let holding: number | null = null;
   let mash: OryouriView["mash"] = null;
   for (const bar of bars) {
-    if (bar.kind !== "cook" || bar.start > now + lead || bar.start + bar.length < now - 2) continue;
+    if (bar.kind !== "cook" || bar.start > now + beat * LANE_BEATS + 0.1 || bar.start + bar.length < now - 2) continue;
+    const kind = run.dishes[bar.dish].recipe.steps[bar.step];
     bar.items.forEach((item, i) => {
       const key = `${bar.number}-${i}`;
+      const x = xAt(item.start);
+      const x2 = xAt(item.end);
+      if (x > 1.05) return;
       if (item.note.kind === "mash") {
-        if (now >= item.start - lead && now <= item.end && item.hit === null) {
-          mash = {
-            count: item.mashCount,
-            target: item.note.target,
-            left: Math.max(0, Math.min(1, (item.end - now) / (item.end - item.start))),
-          };
+        if (item.hit === null) {
+          if (now >= item.start - lead && now <= item.end) {
+            mash = {
+              count: item.mashCount,
+              target: item.note.target,
+              left: Math.max(0, Math.min(1, (item.end - now) / (item.end - item.start))),
+            };
+          }
+          // 連打の間は、合図の線より左に流れていかない
+          lane.push({ key, kind: "mash", step: kind, x: Math.max(HIT_X, x), x2, state: "ahead", age: 0 });
+        } else if (now - item.hitAt < flash) {
+          lane.push({
+            key,
+            kind: "mash",
+            step: kind,
+            x: HIT_X,
+            x2: HIT_X,
+            state: item.hit,
+            age: (now - item.hitAt) / flash,
+          });
         }
         return;
       }
-      const until = item.start - now;
       if (item.hit === null) {
-        if (until <= lead) rings.push({ key, type: "press", progress: 1 - until / lead, state: "ahead", age: 0 });
-      } else if (now - item.hitAt < flash) {
-        rings.push({ key, type: "press", progress: 1, state: item.hit, age: (now - item.hitAt) / flash });
+        lane.push({ key, kind: item.note.kind, step: kind, x, x2, state: "ahead", age: 0 });
+        return;
       }
-      if (item.note.kind === "hold" && item.hit !== null && item.hit !== "miss") {
-        if (item.release === null) {
-          holding = Math.max(0, Math.min(1, (now - item.start) / (item.end - item.start)));
-          const untilEnd = item.end - now;
-          if (untilEnd <= lead)
-            rings.push({ key: `${key}-r`, type: "release", progress: 1 - untilEnd / lead, state: "ahead", age: 0 });
-        } else if (now - item.releaseAt < flash) {
-          rings.push({
-            key: `${key}-r`,
-            type: "release",
-            progress: 1,
-            state: item.release,
-            age: (now - item.releaseAt) / flash,
-          });
-        }
+      if (item.note.kind === "hold" && item.hit !== "miss" && item.release === null) {
+        // 押している間は、長い帯の残りが合図の線に向かって縮んでいく
+        holding = Math.max(0, Math.min(1, (now - item.start) / (item.end - item.start)));
+        lane.push({ key, kind: "hold", step: kind, x: HIT_X, x2: Math.max(HIT_X, x2), state: "holding", age: 0 });
+        return;
       }
+      const result = item.note.kind === "hold" && item.release ? item.release : item.hit;
+      const at = item.note.kind === "hold" && item.release ? item.releaseAt : item.hitAt;
+      if (now - at >= flash) return;
+      // たたけた音は合図の線で光って消え、逃した音はそのまま流れて消える
+      const missed = result === "miss";
+      lane.push({
+        key,
+        kind: item.note.kind,
+        step: kind,
+        x: missed ? x : HIT_X,
+        x2: missed ? x2 : HIT_X,
+        state: result,
+        age: (now - at) / flash,
+      });
     });
+  }
+
+  // 拍の線も一緒に流す（音と線が重なるので、タイミングが読みやすい）
+  const beats: OryouriView["beats"] = [];
+  const first = Math.floor((now - current.start) / beat) - 1;
+  for (let k = first; k <= first + LANE_BEATS + 2; k++) {
+    const x = xAt(current.start + beat * k);
+    if (x < -0.02 || x > 1.02) continue;
+    beats.push({ key: current.number * 16 + k, x, bar: ((k % 4) + 4) % 4 === 0 });
   }
 
   return {
@@ -631,9 +656,8 @@ function viewAt(run: Run, now: number): OryouriView {
     stepKind: dish.recipe.steps[step],
     position,
     beatPhase: (position * 4) % 1,
-    sheet,
-    playhead: Math.max(0, Math.min(1, (now - pageStart) / pageLength)),
-    rings,
+    lane,
+    beats,
     holding,
     mash,
     bar: current.number,
