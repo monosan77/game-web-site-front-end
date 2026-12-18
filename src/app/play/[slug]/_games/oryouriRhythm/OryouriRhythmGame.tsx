@@ -86,20 +86,23 @@ function ApproachRing({ ring, color }: { ring: Ring; color: string }) {
 }
 
 // レシピ譜（今の作業の2小節）の音
-function SheetMark({ note, color }: { note: SheetNote; color: string }) {
+function SheetMark({ note, color, small = false }: { note: SheetNote; color: string; small?: boolean }) {
   const fill = note.state === "ahead" ? color : HIT_COLORS[note.state];
   const faded = note.state !== "ahead";
   if (note.kind === "tap") {
     return (
       <span
-        className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white"
+        className={cn(
+          "absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-white",
+          small ? "size-2 ring-1" : "size-3 ring-2",
+        )}
         style={{ left: `${note.from * 100}%`, background: fill, opacity: faded ? 0.55 : 1 }}
       />
     );
   }
   return (
     <span
-      className={cn("absolute top-1/2 h-3 -translate-y-1/2 rounded-full ring-2 ring-white")}
+      className={cn("absolute top-1/2 -translate-y-1/2 rounded-full ring-white", small ? "h-2 ring-1" : "h-3 ring-2")}
       style={{
         left: `${note.from * 100}%`,
         width: `${(note.to - note.from) * 100}%`,
@@ -163,6 +166,7 @@ export function OryouriRhythmGame(props: GameProps) {
   const ToolIcon = info.icon;
   const DishIcon = RECIPE_ICONS[v.recipe.icon];
   const bounce = playing ? Math.max(0, 1 - v.beatPhase * 4) : 0;
+  const nextColor = v.next ? STEP_INFO[v.next.kind].color : info.color;
 
   const onDown = (event: PointerEvent<HTMLButtonElement>) => {
     event.preventDefault();
@@ -251,8 +255,9 @@ export function OryouriRhythmGame(props: GameProps) {
                     style={{ left: `${(i / 8) * 100}%` }}
                   />
                 ))}
-                {v.stage === "cook" &&
-                  v.sheet.map((note) => <SheetMark key={note.key} note={note} color={info.color} />)}
+                {v.sheet.map((note) => (
+                  <SheetMark key={note.key} note={note} color={info.color} />
+                ))}
                 {v.stage === "cook" && (
                   <span
                     className="absolute inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-orange-900/70"
@@ -261,12 +266,26 @@ export function OryouriRhythmGame(props: GameProps) {
                 )}
               </div>
             </div>
+            {/* 次の作業（先に見ておける） */}
+            <div className="mt-1 flex h-5 items-center gap-1.5 opacity-80">
+              <span className="w-[4.5rem] shrink-0 truncate text-[10px] font-extrabold text-orange-900/80">
+                {v.next ? `つぎ: ${STEP_INFO[v.next.kind].label}` : ""}
+              </span>
+              <div className="relative h-full flex-1 rounded-lg bg-white/50">
+                <div className="absolute inset-x-2 inset-y-0">
+                  {v.next?.sheet.map((note) => (
+                    <SheetMark key={note.key} note={note} color={nextColor} small />
+                  ))}
+                </div>
+              </div>
+            </div>
 
             {/* 調理台 */}
             <div className="relative mt-2 flex h-[clamp(170px,34dvh,300px)] items-center justify-center overflow-hidden rounded-2xl bg-white/45 ring-1 ring-orange-200">
               <div className="relative aspect-square h-[44%]">
-                {v.stage === "cook" &&
-                  v.rings.map((ring) => <ApproachRing key={ring.key} ring={ring} color={info.color} />)}
+                {v.rings.map((ring) => (
+                  <ApproachRing key={ring.key} ring={ring} color={STEP_INFO[ring.kind].color} />
+                ))}
                 {/* 道具（まんなかの丸） */}
                 <span
                   className="absolute inset-0 flex items-center justify-center rounded-full text-white shadow-lg"
@@ -325,17 +344,18 @@ export function OryouriRhythmGame(props: GameProps) {
 
               {/* 注文（カウント） */}
               {v.stage === "order" && phase === "playing" && (
-                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 bg-orange-50/85">
-                  <span className="text-xs font-bold text-orange-800">ご注文</span>
-                  <span className="flex items-center gap-1.5 text-2xl font-black text-orange-900">
-                    <DishIcon className="size-7" />
+                // 上の帯に出して、まんなかの丸と近づく輪は隠さない（最初の音の輪がカウントの間から見える）
+                <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center">
+                  <span className="flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-sm font-black text-orange-900 shadow">
+                    <span className="text-[10px] font-bold text-orange-700">ご注文</span>
+                    <DishIcon className="size-4" />
                     {v.recipe.name}
-                  </span>
-                  <span
-                    key={Math.floor(v.position * 4)}
-                    className="animate-result-pop text-3xl font-black text-orange-600 motion-reduce:animate-none"
-                  >
-                    {4 - Math.min(3, Math.floor(v.position * 4))}
+                    <span
+                      key={Math.floor(v.position * 4)}
+                      className="ml-1 inline-block w-5 animate-result-pop text-center text-xl text-orange-600 motion-reduce:animate-none"
+                    >
+                      {4 - Math.min(3, Math.floor(v.position * 4))}
+                    </span>
                   </span>
                 </div>
               )}

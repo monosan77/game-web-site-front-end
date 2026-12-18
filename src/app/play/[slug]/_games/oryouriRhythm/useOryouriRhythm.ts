@@ -90,7 +90,15 @@ type Dish = {
 };
 
 // 画面に出す輪（target が合図の時刻。progress は 0: 出たばかり〜1: 合図）
-export type Ring = { key: string; type: "press" | "release"; progress: number; state: "ahead" | Hit; age: number };
+export type Ring = {
+  key: string;
+  type: "press" | "release";
+  // その音の作業（輪の色）
+  kind: StepKind;
+  progress: number;
+  state: "ahead" | Hit;
+  age: number;
+};
 // レシピ譜（今の作業の2小節）の音。from・to は 0〜1
 export type SheetNote = { key: string; kind: CookNote["kind"]; from: number; to: number; state: "ahead" | Hit };
 
@@ -107,6 +115,8 @@ export type OryouriView = {
   // レシピ譜と、その上の今の位置（0〜1）
   sheet: SheetNote[];
   playhead: number;
+  // 次の作業（先に見ておけるように）。最後の作業のあとは次の料理の最初の作業
+  next: { kind: StepKind; sheet: SheetNote[] } | null;
   rings: Ring[];
   // 長押し中（0〜1: 離すまでの進み）
   holding: number | null;
@@ -130,6 +140,7 @@ const EMPTY_VIEW: OryouriView = {
   beatPhase: 0,
   sheet: [],
   playhead: 0,
+  next: null,
   rings: [],
   holding: null,
   mash: null,
@@ -569,22 +580,21 @@ function viewAt(run: Run, now: number): OryouriView {
   const page = bars.filter((bar) => bar.dish === current.dish && bar.kind === "cook" && bar.step === step);
   const pageStart = page[0]?.start ?? current.start;
   const pageLength = current.length * BARS_PER_STEP;
-  const sheet: SheetNote[] = page.flatMap((bar) =>
-    bar.items.map((item, i) => ({
-      key: `${bar.number}-${i}`,
-      kind: item.note.kind,
-      from: (item.start - pageStart) / pageLength,
-      to: (item.end - pageStart) / pageLength,
-      state:
-        item.hit === null ? ("ahead" as const) : item.note.kind === "hold" && item.release ? item.release : item.hit,
-    })),
-  );
+  const sheet = sheetOf(page);
+
+  // 次の作業（同じ料理の次の作業か、次の料理の最初の作業）
+  const after = bars.find((bar) => bar.kind === "cook" && bar.start >= pageStart + pageLength - 0.001);
+  const nextPage = after
+    ? bars.filter((bar) => bar.dish === after.dish && bar.kind === "cook" && bar.step === after.step)
+    : [];
+  const next = after ? { kind: run.dishes[after.dish].recipe.steps[after.step], sheet: sheetOf(nextPage) } : null;
 
   const rings: Ring[] = [];
   let holding: number | null = null;
   let mash: OryouriView["mash"] = null;
   for (const bar of bars) {
     if (bar.kind !== "cook" || bar.start > now + lead || bar.start + bar.length < now - 2) continue;
+    const kind = run.dishes[bar.dish].recipe.steps[bar.step];
     bar.items.forEach((item, i) => {
       const key = `${bar.number}-${i}`;
       if (item.note.kind === "mash") {
@@ -599,20 +609,28 @@ function viewAt(run: Run, now: number): OryouriView {
       }
       const until = item.start - now;
       if (item.hit === null) {
-        if (until <= lead) rings.push({ key, type: "press", progress: 1 - until / lead, state: "ahead", age: 0 });
+        if (until <= lead) rings.push({ key, type: "press", kind, progress: 1 - until / lead, state: "ahead", age: 0 });
       } else if (now - item.hitAt < flash) {
-        rings.push({ key, type: "press", progress: 1, state: item.hit, age: (now - item.hitAt) / flash });
+        rings.push({ key, type: "press", kind, progress: 1, state: item.hit, age: (now - item.hitAt) / flash });
       }
       if (item.note.kind === "hold" && item.hit !== null && item.hit !== "miss") {
         if (item.release === null) {
           holding = Math.max(0, Math.min(1, (now - item.start) / (item.end - item.start)));
           const untilEnd = item.end - now;
           if (untilEnd <= lead)
-            rings.push({ key: `${key}-r`, type: "release", progress: 1 - untilEnd / lead, state: "ahead", age: 0 });
+            rings.push({
+              key: `${key}-r`,
+              type: "release",
+              kind,
+              progress: 1 - untilEnd / lead,
+              state: "ahead",
+              age: 0,
+            });
         } else if (now - item.releaseAt < flash) {
           rings.push({
             key: `${key}-r`,
             type: "release",
+            kind,
             progress: 1,
             state: item.release,
             age: (now - item.releaseAt) / flash,
@@ -633,6 +651,7 @@ function viewAt(run: Run, now: number): OryouriView {
     beatPhase: (position * 4) % 1,
     sheet,
     playhead: Math.max(0, Math.min(1, (now - pageStart) / pageLength)),
+    next,
     rings,
     holding,
     mash,
@@ -640,4 +659,21 @@ function viewAt(run: Run, now: number): OryouriView {
     barMs: current.length * 1000,
     pattern: current.items.map((item) => item.note),
   };
+}
+
+// レシピ譜の音（作業の2小節の中の位置 0〜1）
+function sheetOf(page: Bar[]): SheetNote[] {
+  if (page.length === 0) return [];
+  const start = page[0].start;
+  const length = page[0].length * BARS_PER_STEP;
+  return page.flatMap((bar) =>
+    bar.items.map((item, i) => ({
+      key: `${bar.number}-${i}`,
+      kind: item.note.kind,
+      from: (item.start - start) / length,
+      to: (item.end - start) / length,
+      state:
+        item.hit === null ? ("ahead" as const) : item.note.kind === "hold" && item.release ? item.release : item.hit,
+    })),
+  );
 }
