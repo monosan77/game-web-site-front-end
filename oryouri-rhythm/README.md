@@ -132,3 +132,9 @@
 
 <img src="fix-order-count.png" width="300" title="カウントの間から輪が見える">
 <img src="fix-next-step.png" width="300" title="次の作業を先に見られる">
+
+## レシピ譜の左右の余白と、次の作業の先出し
+
+左から: カウント中（左の余白から線が始まる）→ 作業の終わる前（右の余白に次の作業の最初の音）→ めくったあと（残りの音は左の余白に見える）。
+
+<img src="fix-sheet-margin.png" width="900" title="レシピ譜の余白">
