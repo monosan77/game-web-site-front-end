@@ -11,6 +11,7 @@ import {
   LEAD_BEATS,
   LIVES,
   PERFECT_POINTS,
+  SHEET_MARGIN_BEATS,
   STEPS_PER_DISH,
 } from "@/app/play/[slug]/_games/oryouriRhythm/constants";
 import {
@@ -100,7 +101,15 @@ export type Ring = {
   age: number;
 };
 // レシピ譜（今の作業の2小節）の音。from・to は 0〜1
-export type SheetNote = { key: string; kind: CookNote["kind"]; from: number; to: number; state: "ahead" | Hit };
+export type SheetNote = {
+  key: string;
+  kind: CookNote["kind"];
+  // その音の作業（色）
+  step: StepKind;
+  from: number;
+  to: number;
+  state: "ahead" | Hit;
+};
 
 export type OryouriView = {
   stage: "order" | "cook" | "serve";
@@ -115,8 +124,8 @@ export type OryouriView = {
   // レシピ譜と、その上の今の位置（0〜1）
   sheet: SheetNote[];
   playhead: number;
-  // 次の作業（先に見ておけるように）。最後の作業のあとは次の料理の最初の作業
-  next: { kind: StepKind; sheet: SheetNote[] } | null;
+  // レシピ譜の左右の余白の幅（0〜1。レシピ譜全体に対して）
+  margin: number;
   rings: Ring[];
   // 長押し中（0〜1: 離すまでの進み）
   holding: number | null;
@@ -140,7 +149,7 @@ const EMPTY_VIEW: OryouriView = {
   beatPhase: 0,
   sheet: [],
   playhead: 0,
-  next: null,
+  margin: SHEET_MARGIN_BEATS / (BARS_PER_STEP * 4 + SHEET_MARGIN_BEATS * 2),
   rings: [],
   holding: null,
   mash: null,
@@ -575,19 +584,9 @@ function viewAt(run: Run, now: number): OryouriView {
   const lead = (current.length / 4) * LEAD_BEATS;
   const flash = FLASH_MS / 1000;
 
-  // 今の作業（注文の間は最初の作業、完成の間は最後の作業）の2小節
+  // 今の作業（注文の間は最初の作業、完成の間は最後の作業）
   const step = current.kind === "cook" ? current.step : current.kind === "order" ? 0 : STEPS_PER_DISH - 1;
-  const page = bars.filter((bar) => bar.dish === current.dish && bar.kind === "cook" && bar.step === step);
-  const pageStart = page[0]?.start ?? current.start;
-  const pageLength = current.length * BARS_PER_STEP;
-  const sheet = sheetOf(page);
-
-  // 次の作業（同じ料理の次の作業か、次の料理の最初の作業）
-  const after = bars.find((bar) => bar.kind === "cook" && bar.start >= pageStart + pageLength - 0.001);
-  const nextPage = after
-    ? bars.filter((bar) => bar.dish === after.dish && bar.kind === "cook" && bar.step === after.step)
-    : [];
-  const next = after ? { kind: run.dishes[after.dish].recipe.steps[after.step], sheet: sheetOf(nextPage) } : null;
+  const { sheet, playhead, margin } = sheetAt(run, now);
 
   const rings: Ring[] = [];
   let holding: number | null = null;
@@ -650,8 +649,8 @@ function viewAt(run: Run, now: number): OryouriView {
     position,
     beatPhase: (position * 4) % 1,
     sheet,
-    playhead: Math.max(0, Math.min(1, (now - pageStart) / pageLength)),
-    next,
+    playhead,
+    margin,
     rings,
     holding,
     mash,
@@ -661,19 +660,42 @@ function viewAt(run: Run, now: number): OryouriView {
   };
 }
 
-// レシピ譜の音（作業の2小節の中の位置 0〜1）
-function sheetOf(page: Bar[]): SheetNote[] {
-  if (page.length === 0) return [];
-  const start = page[0].start;
-  const length = page[0].length * BARS_PER_STEP;
-  return page.flatMap((bar) =>
-    bar.items.map((item, i) => ({
-      key: `${bar.number}-${i}`,
-      kind: item.note.kind,
-      from: (item.start - start) / length,
-      to: (item.end - start) / length,
-      state:
-        item.hit === null ? ("ahead" as const) : item.note.kind === "hold" && item.release ? item.release : item.hit,
-    })),
-  );
+// レシピ譜。今の作業の2小節に、左右 SHEET_MARGIN_BEATS 拍の余白を足して出す。
+// 作業が終わる SHEET_MARGIN_BEATS 拍前に次の作業へめくるので、次の作業の音は右の余白に先に出て、
+// めくったあとも今たたいている残りの音は左の余白に見える（線が急に出てこない）
+function sheetAt(run: Run, now: number): { sheet: SheetNote[]; playhead: number; margin: number } {
+  const pages = run.bars.filter((bar) => bar.kind === "cook" && isFirstOfStep(run, bar));
+  const marginOf = (bar: Bar) => (bar.length / 4) * SHEET_MARGIN_BEATS;
+  // 余白の分だけ早くめくる。まだどれも始まっていなければ、最初の作業
+  let page = pages[0];
+  for (const candidate of pages) if (candidate.start - marginOf(candidate) <= now) page = candidate;
+  const beats = BARS_PER_STEP * 4 + SHEET_MARGIN_BEATS * 2;
+  const margin = SHEET_MARGIN_BEATS / beats;
+  if (!page) return { sheet: [], playhead: 0, margin };
+  const windowStart = page.start - marginOf(page);
+  const windowLength = (page.length / 4) * beats;
+  const windowEnd = windowStart + windowLength;
+  const sheet: SheetNote[] = [];
+  for (const bar of run.bars) {
+    if (bar.kind !== "cook" || bar.start > windowEnd || bar.start + bar.length < windowStart) continue;
+    const kind = run.dishes[bar.dish].recipe.steps[bar.step];
+    bar.items.forEach((item, i) => {
+      if (item.end < windowStart || item.start > windowEnd) return;
+      sheet.push({
+        key: `${bar.number}-${i}`,
+        kind: item.note.kind,
+        step: kind,
+        from: Math.max(0, (item.start - windowStart) / windowLength),
+        to: Math.min(1, (item.end - windowStart) / windowLength),
+        state: item.hit === null ? "ahead" : item.note.kind === "hold" && item.release ? item.release : item.hit,
+      });
+    });
+  }
+  return { sheet, playhead: Math.max(0, Math.min(1, (now - windowStart) / windowLength)), margin };
+}
+
+// 作業の最初の小節か
+function isFirstOfStep(run: Run, bar: Bar): boolean {
+  const before = run.bars[bar.number - 1];
+  return !before || before.kind !== "cook" || before.step !== bar.step || before.dish !== bar.dish;
 }

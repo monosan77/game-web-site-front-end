@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
 import { useSoundEnabled } from "@/app/play/[slug]/_sound/soundSetting";
-import { KEYS, LIVES } from "@/app/play/[slug]/_games/oryouriRhythm/constants";
+import { BARS_PER_STEP, KEYS, LIVES, SHEET_MARGIN_BEATS } from "@/app/play/[slug]/_games/oryouriRhythm/constants";
 import type { RecipeIcon, StepKind } from "@/app/play/[slug]/_games/oryouriRhythm/logic";
 import {
   useOryouriRhythm,
@@ -49,6 +49,9 @@ const STEP_INFO: Record<StepKind, { label: string; sound: string; hint: string; 
   },
   plate: { label: "盛る", sound: "トン・トン", hint: "輪が重なったら押す", icon: HandPlatter, color: "#10b981" },
 };
+
+// レシピ譜の拍の数（2小節と左右の余白）
+const SHEET_BEATS = BARS_PER_STEP * 4 + SHEET_MARGIN_BEATS * 2;
 
 const RECIPE_ICONS: Record<RecipeIcon, LucideIcon> = {
   salad: Salad,
@@ -85,24 +88,21 @@ function ApproachRing({ ring, color }: { ring: Ring; color: string }) {
   );
 }
 
-// レシピ譜（今の作業の2小節）の音
-function SheetMark({ note, color, small = false }: { note: SheetNote; color: string; small?: boolean }) {
+// レシピ譜の音
+function SheetMark({ note, color }: { note: SheetNote; color: string }) {
   const fill = note.state === "ahead" ? color : HIT_COLORS[note.state];
   const faded = note.state !== "ahead";
   if (note.kind === "tap") {
     return (
       <span
-        className={cn(
-          "absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-white",
-          small ? "size-2 ring-1" : "size-3 ring-2",
-        )}
+        className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white"
         style={{ left: `${note.from * 100}%`, background: fill, opacity: faded ? 0.55 : 1 }}
       />
     );
   }
   return (
     <span
-      className={cn("absolute top-1/2 -translate-y-1/2 rounded-full ring-white", small ? "h-2 ring-1" : "h-3 ring-2")}
+      className="absolute top-1/2 h-3 -translate-y-1/2 rounded-full ring-2 ring-white"
       style={{
         left: `${note.from * 100}%`,
         width: `${(note.to - note.from) * 100}%`,
@@ -166,7 +166,6 @@ export function OryouriRhythmGame(props: GameProps) {
   const ToolIcon = info.icon;
   const DishIcon = RECIPE_ICONS[v.recipe.icon];
   const bounce = playing ? Math.max(0, 1 - v.beatPhase * 4) : 0;
-  const nextColor = v.next ? STEP_INFO[v.next.kind].color : info.color;
 
   const onDown = (event: PointerEvent<HTMLButtonElement>) => {
     event.preventDefault();
@@ -245,38 +244,28 @@ export function OryouriRhythmGame(props: GameProps) {
               })}
             </div>
 
-            {/* レシピ譜（今の作業の2小節） */}
-            <div className="relative mt-2 h-8 rounded-xl bg-white/80 ring-1 ring-orange-200">
-              <div className="absolute inset-x-3 inset-y-0">
-                {Array.from({ length: 9 }, (_, i) => (
-                  <span
-                    key={i}
-                    className={cn("absolute inset-y-1.5 w-px", i % 4 === 0 ? "bg-orange-300" : "bg-orange-200/70")}
-                    style={{ left: `${(i / 8) * 100}%` }}
-                  />
-                ))}
+            {/* レシピ譜（今の作業の2小節と、左右の余白。右の余白に次の作業の最初が先に出る） */}
+            <div className="relative mt-2 h-9 overflow-hidden rounded-xl bg-white/85 ring-1 ring-orange-200">
+              <span className="absolute inset-y-0 left-0 bg-orange-100/80" style={{ width: `${v.margin * 100}%` }} />
+              <span className="absolute inset-y-0 right-0 bg-orange-100/80" style={{ width: `${v.margin * 100}%` }} />
+              <div className="absolute inset-0">
+                {Array.from({ length: SHEET_BEATS + 1 }, (_, i) => {
+                  const bar = (i - SHEET_MARGIN_BEATS) % 4 === 0;
+                  return (
+                    <span
+                      key={i}
+                      className={cn("absolute w-px", bar ? "inset-y-1 bg-orange-300" : "inset-y-2.5 bg-orange-200/70")}
+                      style={{ left: `${(i / SHEET_BEATS) * 100}%` }}
+                    />
+                  );
+                })}
                 {v.sheet.map((note) => (
-                  <SheetMark key={note.key} note={note} color={info.color} />
+                  <SheetMark key={note.key} note={note} color={STEP_INFO[note.step].color} />
                 ))}
-                {v.stage === "cook" && (
-                  <span
-                    className="absolute inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-orange-900/70"
-                    style={{ left: `${v.playhead * 100}%` }}
-                  />
-                )}
-              </div>
-            </div>
-            {/* 次の作業（先に見ておける） */}
-            <div className="mt-1 flex h-5 items-center gap-1.5 opacity-80">
-              <span className="w-[4.5rem] shrink-0 truncate text-[10px] font-extrabold text-orange-900/80">
-                {v.next ? `つぎ: ${STEP_INFO[v.next.kind].label}` : ""}
-              </span>
-              <div className="relative h-full flex-1 rounded-lg bg-white/50">
-                <div className="absolute inset-x-2 inset-y-0">
-                  {v.next?.sheet.map((note) => (
-                    <SheetMark key={note.key} note={note} color={nextColor} small />
-                  ))}
-                </div>
+                <span
+                  className="absolute inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-orange-900/70"
+                  style={{ left: `${v.playhead * 100}%` }}
+                />
               </div>
             </div>
 

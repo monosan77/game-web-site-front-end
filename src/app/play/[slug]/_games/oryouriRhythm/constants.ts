@@ -14,6 +14,9 @@ export const BPM_MAX = 150;
 
 // 音（輪）が出てから合図まで（拍）
 export const LEAD_BEATS = 2;
+// レシピ譜の左右の余白（拍）。右の余白に次の作業の最初を先に出し、
+// 今の作業が終わるこの拍数前に次の作業へめくる（めくったあとも、残りの音は左の余白に見える）
+export const SHEET_MARGIN_BEATS = 2;
 
 // 1つの判定の点（PERFECT / GREAT）。長押しは「押す」と「離す」で2つ
 export const PERFECT_POINTS = 100;
