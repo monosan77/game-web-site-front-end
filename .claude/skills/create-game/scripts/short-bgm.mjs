@@ -1,60 +1,140 @@
 // 紹介動画の BGM（オリジナル）を合成する。capture-short.mjs が使う。単体でも使える:
 //
-//   node .claude/skills/create-game/scripts/short-bgm.mjs <出力.wav> <長さ（秒）> <最後の画面が始まる秒> [前奏の小節数]
+//   node .claude/skills/create-game/scripts/short-bgm.mjs <出力.wav> <長さ（秒）> <最後の画面が始まる秒> [曲調] [種]
 //
-// 曲は一から作ったもの（100BPM・ハ長調・F G Em Am の繰り返し）なので、著作権の心配はない。
-// ゲーム感の強いピコピコした音は、ユーザーが「強すぎる」と感じたので使わない（エレピとマリンバのような柔らかい音にする）。
-// 最後の画面が始まるところで本編を止め、C の和音でおさめて、最後の2秒でフェードアウトする。
+// 曲は一から作る（借りない）ので、著作権の心配はない。動画ごとに同じ曲にならないよう、次の3つで変える:
+//   - 曲調（style）: calm（パズル向けのゆったり）・pop（明るい）・drive（アクション向けのノリ）。テンポ・コード・音色・ドラムが変わる
+//   - 種（seed）: メロディと調をここから作る。ゲームの slug を渡すと、ゲームごとにちがうメロディになる
+//   - 見どころ（accents）: 動画の見どころの秒に音を重ねる。big は4ライン消しや爆弾のような大きい見せ場（きらっと上がる音とシンバル）、
+//     small はリンゴを食べたなどの小さい出来事（鈴の音1つ）
+// ゲーム感の強いピコピコした音（矩形波）は、ユーザーが「強すぎる」と感じたので使わない。
+// 最後の画面が始まるところで本編を止め、主和音でおさめて、最後の2秒でフェードアウトする。
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SR = 44100;
-const BPM = 100;
-const BEAT = 60 / BPM;
-const BAR = BEAT * 4;
-const E8 = BEAT / 2;
 const TAU = 2 * Math.PI;
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
-const CHORDS = [
-  { root: 41, notes: [60, 64, 65, 69] }, // Fmaj7
-  { root: 43, notes: [59, 62, 67, 71] }, // G
-  { root: 40, notes: [59, 62, 64, 67] }, // Em7
-  { root: 45, notes: [60, 64, 67, 69] }, // Am7
+// 曲調。chords は [根音, 和音の音] の並び（ハ長調で書き、調は種で移す）
+const STYLES = {
+  calm: {
+    bpm: 88,
+    chords: [
+      [41, [60, 64, 65, 69]], // Fmaj7
+      [40, [59, 62, 64, 67]], // Em7
+      [38, [60, 62, 65, 69]], // Dm7
+      [36, [59, 60, 64, 67]], // Cmaj7
+    ],
+    home: [36, [60, 64, 67, 71, 74]],
+    drums: "soft",
+    lead: "bell",
+  },
+  pop: {
+    bpm: 100,
+    chords: [
+      [41, [60, 64, 65, 69]], // Fmaj7
+      [43, [59, 62, 67, 71]], // G
+      [40, [59, 62, 64, 67]], // Em7
+      [45, [60, 64, 67, 69]], // Am7
+    ],
+    home: [36, [60, 64, 67, 71, 74]],
+    drums: "pop",
+    lead: "mallet",
+  },
+  drive: {
+    bpm: 116,
+    chords: [
+      [45, [60, 64, 67, 69]], // Am7
+      [41, [60, 65, 69, 72]], // F
+      [36, [60, 64, 67, 72]], // C
+      [43, [59, 62, 67, 71]], // G
+    ],
+    home: [45, [57, 60, 64, 67, 71]],
+    drums: "drive",
+    lead: "pluck",
+  },
+};
+const SCALE = [0, 2, 4, 5, 7, 9, 11];
+// 1小節（8分音符8つ）のリズムの型。数字は長さ（8分いくつ分）。負の数は休み
+const RHYTHMS = [
+  [2, 1, 1, 3, 1],
+  [1, 1, 2, 1, 1, 2],
+  [3, 1, 2, 2],
+  [2, 2, 1, 1, 2],
+  [1, 1, 1, 1, 2, -1, 1],
+  [2, 1, 1, 2, 2],
 ];
-// メロディ（[音の高さ, 8分音符いくつ分]。null は休み）。4小節 × 2通り
-const MELODY = [
-  [
-    [[72, 2], [69, 1], [72, 1], [76, 3], [74, 1]],
-    [[74, 2], [71, 1], [74, 1], [79, 2], [76, 1], [74, 1]],
-    [[76, 2], [74, 1], [71, 1], [67, 3], [71, 1]],
-    [[72, 5], [null, 1], [69, 1], [71, 1]],
-  ],
-  [
-    [[72, 1], [76, 1], [81, 2], [79, 1], [77, 1], [76, 2]],
-    [[74, 1], [76, 1], [79, 2], [74, 2], [71, 2]],
-    [[71, 1], [74, 1], [76, 2], [79, 1], [76, 1], [74, 2]],
-    [[76, 6], [null, 2]],
-  ],
-];
-// コードを弾く8分の位置
-const COMP = [0, 3, 4, 6];
+
+function hash(text) {
+  let h = 2166136261;
+  for (const c of String(text)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return h || 1;
+}
+
+// 種からメロディを作る。4小節ずつ「型 → 同じ型を次の和音で → 新しい型 → 長い音でおさめる」にし、2回目は少し高いところで動かす
+function makeMelody(style, random) {
+  const phrases = [];
+  for (let v = 0; v < 2; v++) {
+    const motif = RHYTHMS[Math.floor(random() * RHYTHMS.length)];
+    let answer = RHYTHMS[Math.floor(random() * RHYTHMS.length)];
+    if (answer === motif) answer = RHYTHMS[(RHYTHMS.indexOf(motif) + 1) % RHYTHMS.length];
+    const shapes = [motif, motif, answer, [4, 2, -2]];
+    // 2回目は少し高いところから始める
+    let prev = v === 0 ? 72 : 76;
+    const bars = shapes.map((rhythm, bar) => {
+      const tones = style.chords[bar][1].map((m) => m + 12);
+      return rhythm.map((len, i) => {
+        if (len < 0) return [null, -len];
+        // 強い拍は和音の音、それ以外は音階の近い音へ動く
+        const strong = i === 0 || len >= 2;
+        let next;
+        if (strong) {
+          next = tones.reduce((a, b) => (Math.abs(b - prev) < Math.abs(a - prev) ? b : a));
+          if (random() < 0.25) next = tones[Math.floor(random() * tones.length)];
+        } else {
+          const step = random() < 0.5 ? 1 : -1;
+          const deg = SCALE.indexOf(((prev % 12) + 12) % 12);
+          const d = deg < 0 ? 0 : deg + step;
+          next = prev - (((prev % 12) + 12) % 12) + SCALE[(d + 7) % 7] + (d >= 7 ? 12 : d < 0 ? -12 : 0);
+        }
+        next = Math.max(67, Math.min(88, next));
+        prev = next;
+        return [next, len];
+      });
+    });
+    // 最後の音は根音か3度でおさめる
+    const last = bars[3][0];
+    last[0] = style.chords[3][1][1] + 12;
+    phrases.push(bars);
+  }
+  return phrases;
+}
 
 /**
  * BGM を作り、WAV（16bit・ステレオ）のバイト列を返す。
- * @param {{ total: number, end: number, introBars?: number }} options
- *   total: 曲の長さ（秒）。end: 最後の画面が始まる秒（ここで和音を鳴らしておさめる）。
- *   introBars: 前奏（ドラムとメロディのない静かな部分）の小節数。ゲームの動画は 0（すぐ見どころが始まるため）
+ * @param {{ total: number, end: number, style?: "calm" | "pop" | "drive", seed?: string,
+ *   accents?: { at: number, kind: "big" | "small" }[], introBars?: number }} options
+ *   total: 曲の長さ（秒）。end: 最後の画面が始まる秒。introBars: 前奏（ドラムとメロディのない部分）の小節数。ゲームの動画は 0
  */
-export function makeBgm({ total, end, introBars = 0 }) {
+export function makeBgm({ total, end, style: styleName = "pop", seed = "pikopla", accents = [], introBars = 0 }) {
+  const style = STYLES[styleName] ?? STYLES.pop;
+  const BEAT = 60 / style.bpm;
+  const BAR = BEAT * 4;
+  const E8 = BEAT / 2;
+  let state = (hash(seed) % 2147483646) + 1;
+  const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
+  // 調: ハ長調から −2〜+3 半音の範囲で移す
+  const key = [0, 2, -2, 1, 3, -1][hash(seed + "key") % 6];
+  const melody = makeMelody(style, random);
   const n = Math.floor(SR * total);
-  // 本編と最後の和音を分けて作り、本編は最後の画面が始まるところで消す
+  // 本編・最後の和音・見どころの音を分けて作り、本編は最後の画面で消す
   const body = [new Float32Array(n), new Float32Array(n)];
   const outro = [new Float32Array(n), new Float32Array(n)];
   let target = body;
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+  let noise = 7;
+  const rnd = () => ((noise = (noise * 16807) % 2147483647) / 2147483647) * 2 - 1;
   let lp = 0;
   let hp = 0;
 
@@ -64,14 +144,16 @@ export function makeBgm({ total, end, introBars = 0 }) {
     const gl = gain * Math.min(1, 1 - pan);
     const gr = gain * Math.min(1, 1 + pan);
     for (let i = 0; i < len && s0 + i < n; i++) {
+      if (s0 + i < 0) continue;
       const v = fn(i / SR, i / len);
       target[0][s0 + i] += v * gl;
       target[1][s0 + i] += v * gr;
     }
   }
+  const tone = (m) => mtof(m + key);
   // エレピ（やわらかい FM）
   const keys = (t0, m, dur, g, pan = 0) => {
-    const f = mtof(m);
+    const f = tone(m);
     add(
       t0,
       dur + 0.6,
@@ -85,25 +167,32 @@ export function makeBgm({ total, end, introBars = 0 }) {
       pan,
     );
   };
-  // マリンバのような音（メロディ）と、そのこだま
-  const mallet = (t0, m, dur, g = 0.2) => {
-    const f = mtof(m);
-    add(
-      t0,
-      Math.max(dur, 0.4) + 0.8,
-      (t) =>
-        (Math.sin(TAU * f * t) +
-          0.35 * Math.sin(TAU * 4 * f * t) * Math.exp(-t * 25) +
-          0.15 * Math.sin(TAU * 2 * f * t) * Math.exp(-t * 5)) *
-        Math.exp(-t * 2.6) *
-        Math.min(1, t * 600),
-      g,
-      -0.1,
-    );
+  // メロディの音色
+  const LEADS = {
+    // マリンバのような音
+    mallet: (f) => (t) =>
+      (Math.sin(TAU * f * t) +
+        0.35 * Math.sin(TAU * 4 * f * t) * Math.exp(-t * 25) +
+        0.15 * Math.sin(TAU * 2 * f * t) * Math.exp(-t * 5)) *
+      Math.exp(-t * 2.6),
+    // 鉄琴のような音（ゆったり）
+    bell: (f) => (t) =>
+      (Math.sin(TAU * f * t) + 0.4 * Math.sin(TAU * f * 3.01 * t) * Math.exp(-t * 4)) * Math.exp(-t * 1.6),
+    // 弦をはじいたような音（倍音を少し足した、角のない音）
+    pluck: (f) => (t) => {
+      let v = 0;
+      for (let h = 1; h <= 6; h++) v += (Math.sin(TAU * h * f * t) / h) * Math.exp(-t * (3 + h * 1.5));
+      return v * 0.9;
+    },
+  };
+  const lead = (t0, m, dur, g = 0.2) => {
+    const f = tone(m);
+    const voice = LEADS[style.lead](f);
+    add(t0, Math.max(dur, 0.4) + 0.8, (t) => voice(t) * Math.min(1, t * 600), g, -0.1);
     add(t0 + BEAT * 0.75, 1.2, (t) => Math.sin(TAU * f * t) * Math.exp(-t * 3.5), g * 0.18, 0.55);
   };
   const bass = (t0, m, dur, g = 0.3) => {
-    const f = mtof(m);
+    const f = tone(m);
     add(
       t0,
       dur,
@@ -128,6 +217,8 @@ export function makeBgm({ total, end, introBars = 0 }) {
       g,
       0.1,
     );
+  const rim = (t0, g = 0.05) =>
+    add(t0, 0.06, (t) => Math.sin(TAU * 1700 * t) * Math.exp(-t * 90) + rnd() * 0.3 * Math.exp(-t * 150), g, -0.2);
   const shaker = (t0, g) =>
     add(
       t0,
@@ -141,9 +232,22 @@ export function makeBgm({ total, end, introBars = 0 }) {
       g,
       0.35,
     );
+  const cymbal = (t0, g = 0.07) =>
+    add(
+      t0,
+      2,
+      (t) => {
+        const x = rnd();
+        const y = x - hp;
+        hp = x * 0.5;
+        return y * Math.exp(-t * 2.2) * Math.min(1, t * 80);
+      },
+      g,
+      -0.2,
+    );
   const pad = (t0, notes, dur, g = 0.03) => {
     for (const [i, m] of notes.entries()) {
-      const f = mtof(m);
+      const f = tone(m);
       add(
         t0,
         dur,
@@ -153,6 +257,16 @@ export function makeBgm({ total, end, introBars = 0 }) {
         i % 2 ? 0.45 : -0.45,
       );
     }
+  };
+  const chime = (t0, m, g, pan = 0) => {
+    const f = tone(m);
+    add(
+      t0,
+      2,
+      (t) => (Math.sin(TAU * f * t) + 0.3 * Math.sin(TAU * f * 2.76 * t) * Math.exp(-t * 6)) * Math.exp(-t * 2.2),
+      g,
+      pan,
+    );
   };
   const swell = (t0, dur, g = 0.05) =>
     add(
@@ -164,58 +278,78 @@ export function makeBgm({ total, end, introBars = 0 }) {
       },
       g,
     );
-  const chime = (t0, m, g) => {
-    const f = mtof(m);
-    add(
-      t0,
-      2,
-      (t) => (Math.sin(TAU * f * t) + 0.3 * Math.sin(TAU * f * 2.76 * t) * Math.exp(-t * 6)) * Math.exp(-t * 2.2),
-      g,
-      rnd() * 0.6,
-    );
-  };
 
   // 本編
-  const intro = introBars * BAR;
+  const chordAt = (t) => style.chords[Math.floor(Math.max(0, t) / BAR) % 4];
   for (let b = 0; b * BAR < end - 0.01; b++) {
     const t = b * BAR;
-    const chord = CHORDS[b % 4];
+    const [root, notes] = style.chords[b % 4];
     if (b < introBars) {
-      pad(t, chord.notes.map((m) => m + 12), BAR + 0.3, 0.045);
-      chord.notes.forEach((m, i) => keys(t + i * 0.09, m, BAR * 0.9, 0.09, i % 2 ? 0.3 : -0.3));
-      keys(t + BEAT * 2, chord.notes[3] + 12, BEAT * 1.5, 0.06, 0.4);
+      pad(t, notes.map((m) => m + 12), BAR + 0.3, 0.045);
+      notes.forEach((m, i) => keys(t + i * 0.09, m, BAR * 0.9, 0.09, i % 2 ? 0.3 : -0.3));
       continue;
     }
-    pad(t, chord.notes.map((m) => m + 12), BAR + 0.3, 0.022);
-    for (const s of COMP) {
-      chord.notes.forEach((m, i) => keys(t + s * E8 + i * 0.006, m, E8 * (s === 4 ? 1.6 : 0.9), 0.045, i % 2 ? 0.3 : -0.3));
+    pad(t, notes.map((m) => m + 12), BAR + 0.3, 0.022);
+    const comp = style.drums === "drive" ? [0, 2, 3, 5, 6] : [0, 3, 4, 6];
+    for (const s of comp) {
+      notes.forEach((m, i) => keys(t + s * E8 + i * 0.006, m, E8 * (s === 4 ? 1.6 : 0.9), 0.042, i % 2 ? 0.3 : -0.3));
     }
-    bass(t, chord.root, BEAT * 1.4);
-    bass(t + BEAT * 1.5, chord.root + 12, BEAT * 0.45, 0.18);
-    bass(t + BEAT * 2, chord.root + 7, BEAT * 1.4, 0.26);
-    bass(t + BEAT * 3.5, chord.root, BEAT * 0.45, 0.2);
-    kick(t);
-    kick(t + BEAT * 2.5, 0.22);
-    clap(t + BEAT);
-    clap(t + BEAT * 3);
-    for (let i = 0; i < 16; i++) shaker(t + (i * E8) / 2, i % 4 === 2 ? 0.05 : 0.025);
+    if (style.drums === "drive") {
+      for (let i = 0; i < 8; i++) bass(t + i * E8, root + (i % 4 === 3 ? 12 : 0), E8 * 0.8, 0.26);
+      for (let i = 0; i < 4; i++) kick(t + i * BEAT, 0.3);
+      clap(t + BEAT, 0.11);
+      clap(t + BEAT * 3, 0.11);
+      for (let i = 0; i < 8; i++) shaker(t + i * E8 + E8 / 2, 0.05);
+      if (b % 4 === 3) cymbal(t + BAR - 0.02, 0.025);
+    } else if (style.drums === "pop") {
+      bass(t, root, BEAT * 1.4);
+      bass(t + BEAT * 1.5, root + 12, BEAT * 0.45, 0.18);
+      bass(t + BEAT * 2, root + 7, BEAT * 1.4, 0.26);
+      bass(t + BEAT * 3.5, root, BEAT * 0.45, 0.2);
+      kick(t);
+      kick(t + BEAT * 2.5, 0.22);
+      clap(t + BEAT);
+      clap(t + BEAT * 3);
+      for (let i = 0; i < 16; i++) shaker(t + (i * E8) / 2, i % 4 === 2 ? 0.05 : 0.025);
+    } else {
+      bass(t, root, BEAT * 1.9, 0.28);
+      bass(t + BEAT * 2, root + 7, BEAT * 1.9, 0.22);
+      kick(t, 0.24);
+      rim(t + BEAT * 2);
+      rim(t + BEAT * 3.5, 0.03);
+      for (let i = 0; i < 8; i++) shaker(t + i * E8, i % 2 ? 0.03 : 0.015);
+    }
     const k = b - introBars;
     let p = t;
-    for (const [m, len] of MELODY[Math.floor(k / 4) % 2][k % 4]) {
-      if (m && p < end) mallet(p, m, len * E8);
+    for (const [m, len] of melody[Math.floor(k / 4) % 2][k % 4]) {
+      if (m && p < end) lead(p, m, len * E8, style.lead === "pluck" ? 0.17 : 0.2);
       p += len * E8;
     }
   }
-  if (introBars > 0) swell(Math.max(0, intro - BAR), BAR);
+  if (introBars > 0) swell(Math.max(0, introBars * BAR - BAR), BAR);
 
-  // 最後の画面: C の和音でおさめる
+  // 見どころの音（最後の画面のあとも消さない）
   target = outro;
-  bass(end, 36, 3.8, 0.3);
+  for (const { at, kind } of accents) {
+    if (at >= end) continue;
+    const notes = chordAt(at)[1];
+    if (kind === "big") {
+      cymbal(at, 0.08);
+      kick(at, 0.3);
+      [...notes, ...notes.map((m) => m + 12)].forEach((m, i) => chime(at + i * 0.045, m + 12, 0.05, i % 2 ? 0.5 : -0.5));
+    } else {
+      chime(at, notes[Math.floor(at * 7) % notes.length] + 24, 0.035, 0.3);
+    }
+  }
+  // 最後の画面: 主和音でおさめる
+  const [homeRoot, homeNotes] = style.home;
+  bass(end, homeRoot, 3.8, 0.3);
   kick(end, 0.28);
-  [48, 55, 60, 64, 67, 71, 74].forEach((m, i) => keys(end + i * 0.05, m, 3.2, 0.05, i % 2 ? 0.35 : -0.35));
-  pad(end, [72, 76, 79, 83], 4, 0.025);
-  [84, 88, 91, 95].forEach((m, i) => chime(end + 0.3 + i * 0.22, m, 0.035));
-  mallet(end, 79, 2, 0.18);
+  cymbal(end, 0.05);
+  [homeRoot + 12, ...homeNotes].forEach((m, i) => keys(end + i * 0.05, m, 3.2, 0.05, i % 2 ? 0.35 : -0.35));
+  pad(end, homeNotes.map((m) => m + 12), 4, 0.025);
+  homeNotes.slice(1).forEach((m, i) => chime(end + 0.3 + i * 0.22, m + 24, 0.03, i % 2 ? 0.4 : -0.4));
+  lead(end, homeNotes[2] + 12, 2, 0.16);
 
   // 仕上げ: 本編を最後の画面で消し、少しこもらせて柔らかく押さえ、最後の2秒でフェードアウト
   const out = [new Float32Array(n), new Float32Array(n)];
@@ -253,11 +387,11 @@ export function makeBgm({ total, end, introBars = 0 }) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [out, total, end, introBars] = process.argv.slice(2);
+  const [out, total, end, style, seed] = process.argv.slice(2);
   if (!out || !total || !end) {
-    console.error("使い方: node short-bgm.mjs <出力.wav> <長さ（秒）> <最後の画面が始まる秒> [前奏の小節数]");
+    console.error("使い方: node short-bgm.mjs <出力.wav> <長さ（秒）> <最後の画面が始まる秒> [曲調] [種]");
     process.exit(1);
   }
-  writeFileSync(out, makeBgm({ total: Number(total), end: Number(end), introBars: Number(introBars ?? 0) }));
+  writeFileSync(out, makeBgm({ total: Number(total), end: Number(end), style, seed }));
   console.log(`${out} を作りました`);
 }

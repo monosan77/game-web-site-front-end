@@ -4,6 +4,8 @@ export const title = "ブロックドロップ";
 export const catchCopy = "4ライン同時消しが気持ちいい";
 export const takes = 3;
 export const playSeconds = 20;
+// BGM の曲調（calm・pop・drive）。テンポよく積んで消していくので、ノリのある drive
+export const bgm = { style: "drive" };
 
 // 撮影のときだけ、ゲームの状態とロジックを window.__bd から読めるようにする
 export const patches = [
@@ -148,13 +150,16 @@ export async function prepare(page) {
 }
 
 // 4ライン消しの回数を点数にする。ゲームオーバーの画面が映らないよう、積み上がりすぎたら切り上げる
-export async function play(page, { until }) {
+export async function play(page, { until, mark }) {
   let fourLines = 0;
   let { lines } = await status(page);
   while (Date.now() < until) {
     await placeOne(page, 55);
     const st = await status(page);
-    if (st.lines - lines >= 4) fourLines++;
+    if (st.lines - lines >= 4) {
+      fourLines++;
+      mark("big");
+    } else if (st.lines > lines) mark("small");
     lines = st.lines;
     if (st.over || st.height >= 14) break;
   }

@@ -5,7 +5,8 @@
 // シナリオ（.claude/skills/create-game/shorts/<slug>.mjs）は、ゲームを自動で遊ばせる手順を書いた ES モジュール。
 // スマホの大きさ（360×640）の画面を3倍の解像度で録画し、上下に文字の帯を重ね、最後にサイト名の画面を出す。
 // 何回か撮って（シナリオの takes）、play が返した点数がいちばん高い回を MP4 にする。
-// 音は、オリジナルの BGM（short-bgm.mjs）を入れる。最後の画面が始まるところで曲をおさめる。
+// 音は、オリジナルの BGM（short-bgm.mjs）を入れる。曲調はシナリオの bgm.style、メロディは slug から作る。
+// play に渡す mark("big" | "small") を見どころで呼ぶと、その瞬間に音を重ねる。最後の画面が始まるところで曲をおさめる。
 //
 // 開発サーバー（npm run dev）を相手にする。シナリオの patches（撮影のときだけゲームの状態を外から読むためのコード）を
 // 書き換えてから撮り、終わったら元に戻す。書き換えをすぐ反映させるため、ビルドしたものではなく開発サーバーを使う。
@@ -131,21 +132,26 @@ async function recordTake(browser) {
     while (latest && frames.length < due) frames.push(latest);
   }, 1000 / FPS / 2);
 
-  const result = (await scenario.play(page, { until: Date.now() + playSeconds * 1000 })) ?? {};
+  // 見どころの瞬間（録画の何秒目か）。判定は出来事より少し遅れるので、0.1 秒前に寄せる
+  const accents = [];
+  const mark = (kind = "big") => accents.push({ at: Math.max(0, (Date.now() - startedAt) / 1000 - 0.1), kind });
+  const result = (await scenario.play(page, { until: Date.now() + playSeconds * 1000, mark })) ?? {};
   const endFrame = frames.length;
   await page.evaluate(() => document.getElementById("short-end").classList.add("show"));
   await page.waitForTimeout(END_SECONDS * 1000);
   clearInterval(timer);
   await cdp.send("Page.stopScreencast");
   await page.close();
-  return { frames, endAt: endFrame / FPS, score: result.score ?? 0, note: result.note ?? "" };
+  // 待つ間にページが重くなると、最後の画面が長く撮れることがある。最後の画面は END_SECONDS で切る
+  frames.length = Math.min(frames.length, endFrame + Math.round(END_SECONDS * FPS));
+  return { frames, endAt: endFrame / FPS, accents, score: result.score ?? 0, note: result.note ?? "" };
 }
 
-// 録画の画像と BGM を MP4 にする。endAt は最後の画面が始まる秒
-async function encode(frames, endAt, out) {
+// 録画の画像と BGM を MP4 にする。endAt は最後の画面が始まる秒、accents は見どころの瞬間
+async function encode({ frames, endAt, accents }, out) {
   const total = frames.length / FPS;
   const wavPath = `${out}.bgm.wav`;
-  await writeFile(wavPath, makeBgm({ total, end: endAt }));
+  await writeFile(wavPath, makeBgm({ total, end: endAt, style: scenario.bgm?.style, seed: scenario.slug, accents }));
   const ffmpeg = spawn(ffmpegPath(), [
     "-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", String(FPS), "-i", "pipe:0",
     "-i", wavPath, "-map", "0:v", "-map", "1:a",
@@ -181,7 +187,7 @@ try {
   }
   for (let i = 0; i < takes; i++) {
     const take = await recordTake(browser);
-    console.log(`${i + 1} 回目: 点数 ${take.score}${take.note ? `（${take.note}）` : ""}、${(take.frames.length / FPS).toFixed(1)} 秒`);
+    console.log(`${i + 1} 回目: 点数 ${take.score}${take.note ? `（${take.note}）` : ""}、${(take.frames.length / FPS).toFixed(1)} 秒、見どころの音 ${take.accents.length} 回`);
     if (!best || take.score > best.score) best = take;
   }
   await browser.close();
@@ -190,5 +196,5 @@ try {
 }
 
 await mkdir(path.dirname(path.resolve(outPath)), { recursive: true });
-await encode(best.frames, best.endAt, outPath);
+await encode(best, outPath);
 console.log(`${outPath} を作りました（点数 ${best.score}、${(best.frames.length / FPS).toFixed(1)} 秒）`);

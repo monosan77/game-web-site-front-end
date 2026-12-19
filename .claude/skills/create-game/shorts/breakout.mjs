@@ -5,6 +5,8 @@ export const title = "ブロック崩し";
 export const catchCopy = "爆弾でまとめて壊せる";
 export const takes = 3;
 export const playSeconds = 20;
+// BGM の曲調（calm・pop・drive）。ボールが飛び交い爆弾が弾けるので、ノリのある drive
+export const bgm = { style: "drive" };
 
 // 見どころの多いステージ3から始める（撮影のときだけ）
 export const patches = [
@@ -72,9 +74,21 @@ export async function prepare(page) {
 }
 
 // 録画のあいだに取った点を点数にする
-export async function play(page, { until }) {
+export async function play(page, { until, mark }) {
   const before = await score(page);
+  // 爆弾などで一度に 100 点以上入ったら、大きい音を鳴らす（続けて鳴りすぎないよう 0.8 秒あける）
+  let last = before;
+  let lastMark = 0;
+  const watch = setInterval(async () => {
+    const now = await score(page).catch(() => last);
+    if (now - last >= 100 && Date.now() - lastMark > 800) {
+      mark("big");
+      lastMark = Date.now();
+    }
+    last = now;
+  }, 150);
   await follow(page, until);
+  clearInterval(watch);
   const gained = (await score(page)) - before;
   return { score: gained, note: `${gained} 点` };
 }
