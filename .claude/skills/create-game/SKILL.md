@@ -106,9 +106,11 @@ description: ピコプラ（game-web-site）に新しいブラウザゲームや
 
 1. **back-end を先に push して PR を作る**。front-end の CI は、動いた時点で back-end に同じ名前のブランチがなければ main を使い、「contents に登録されていない」で失敗する。front-end を先に push してしまったら、back-end を push したあとで front-end の PR の CI を Re-run する。back-end の PR の CI の E2E は front-end の main を相手に動くが、下書きは一覧に出ず、本体もまだないので対象にならず、通る
 2. **画面とサムネイルを撮り、自分で見て直す**（クラウドでは必ず。`references/preview.md`）。サムネイルの候補の1つ目を front-end の PR に入れ、端末サイズごとの画像・GIF・サムネイルの候補を `previews` ブランチに push する
+   - **ゲームは、紹介動画も撮る**（X・YouTube ショート用の縦長の MP4。`references/preview.md`「7. 紹介動画」）。自動で遊ばせるシナリオを `shorts/<slug>.mjs` に書いて撮り、自分で見てから doc-repo の `07-sns/videos/<slug>.mp4` に入れて、doc-repo の main に push する。X の紹介ドラフトのタスクが、公開後にこの動画のリンクを通知に付ける。自動操作を作るのが難しいゲーム（リズム系・言葉で遊ぶものなど）とツールは撮らない
 3. **front-end を push して PR を作る**
 4. **下書きができたことを報告する（フェーズ7）**。ここまでを済ませてから、1回の返答にまとめる。途中（画像だけ・PR の片方だけ）で区切って返さない
    - 画像の URL（`previews`）と、画像で気づいたこと。サムネイルの候補がいくつあり、どれを PR に入れたか（ほかにしたいときは番号で伝えてもらう）
+   - 紹介動画のリンク（`https://github.com/monosan77/game-web-site-doc-repo/blob/main/07-sns/videos/<slug>.mp4`）と、どんな場面が入っているか。撮らなかったときは、その理由
    - back-end・front-end の PR の URL。**マージは back-end → front-end の順**で、それぞれ CI が通ってからにしてもらう（back-end は下書きなので、本番に出ても誰にも見えない）
    - マージしたあとに確かめる本番の URL
    - 画像を見て見た目を直したくなったら、マージの前に直して撮り直し、同じ PR に push する（push の前に、PR がマージ済みでないかを確かめる。doc-repo の 05-workflow/workflow.md）
@@ -131,6 +133,7 @@ description: ピコプラ（game-web-site）に新しいブラウザゲームや
   - PR の URL（front-end・back-end のそれぞれ）
   - push したブランチ: `https://github.com/monosan77/<リポジトリ>/tree/<ブランチ>`
   - 画面の画像: `https://github.com/monosan77/game-web-site-front-end/tree/previews/<slug>`
+  - 紹介動画: `https://github.com/monosan77/game-web-site-doc-repo/blob/main/07-sns/videos/<slug>.mp4`
   - マージしたあとに確かめるところ: `https://pikopla.com/contents/<slug>` と `https://pikopla.com/play/<slug>`
 
 既存のゲーム・ツールを直すとき（公開済み）は、下書きは関係ない。今までどおり同じ名前のブランチで作り、front-end → back-end の順にマージする（説明・遊び方だけなら back-end だけでよい）。
