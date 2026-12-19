@@ -23,6 +23,7 @@ const GAMES: Record<string, GameDefinition> = {
       ssr: false,
     }),
     pausable: true,
+    sound: true,
     size: "wide",
     controls: {
       pointer: "矢印キー / WASD で操作 ・ スペースで一時停止",
