@@ -5,16 +5,18 @@
 // シナリオ（.claude/skills/create-game/shorts/<slug>.mjs）は、ゲームを自動で遊ばせる手順を書いた ES モジュール。
 // スマホの大きさ（360×640）の画面を3倍の解像度で録画し、上下に文字の帯を重ね、最後にサイト名の画面を出す。
 // 何回か撮って（シナリオの takes）、play が返した点数がいちばん高い回を MP4 にする。
+// 音は、オリジナルの BGM（short-bgm.mjs）を入れる。最後の画面が始まるところで曲をおさめる。
 //
 // 開発サーバー（npm run dev）を相手にする。シナリオの patches（撮影のときだけゲームの状態を外から読むためのコード）を
 // 書き換えてから撮り、終わったら元に戻す。書き換えをすぐ反映させるため、ビルドしたものではなく開発サーバーを使う。
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "@playwright/test";
+import { makeBgm } from "./short-bgm.mjs";
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
 // patches を当てる front-end（既定は、このスクリプトがあるリポジトリ）
@@ -23,6 +25,8 @@ const FPS = 30;
 const VIEWPORT = { width: 360, height: 640 };
 const SCALE = 3;
 const END_SECONDS = 3.5;
+// 音量（YouTube の基準の -14 LUFS より小さめ。-14 では大きいと言われた）
+const LOUDNESS = -17;
 
 const [scenarioPath, outPath] = process.argv.slice(2);
 if (!scenarioPath || !outPath) {
@@ -128,24 +132,33 @@ async function recordTake(browser) {
   }, 1000 / FPS / 2);
 
   const result = (await scenario.play(page, { until: Date.now() + playSeconds * 1000 })) ?? {};
+  const endFrame = frames.length;
   await page.evaluate(() => document.getElementById("short-end").classList.add("show"));
   await page.waitForTimeout(END_SECONDS * 1000);
   clearInterval(timer);
   await cdp.send("Page.stopScreencast");
   await page.close();
-  return { frames, score: result.score ?? 0, note: result.note ?? "" };
+  return { frames, endAt: endFrame / FPS, score: result.score ?? 0, note: result.note ?? "" };
 }
 
-async function encode(frames, out) {
+// 録画の画像と BGM を MP4 にする。endAt は最後の画面が始まる秒
+async function encode(frames, endAt, out) {
+  const total = frames.length / FPS;
+  const wavPath = `${out}.bgm.wav`;
+  await writeFile(wavPath, makeBgm({ total, end: endAt }));
   const ffmpeg = spawn(ffmpegPath(), [
     "-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", String(FPS), "-i", "pipe:0",
-    "-c:v", "libx264", "-preset", "slow", "-crf", "27", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out,
+    "-i", wavPath, "-map", "0:v", "-map", "1:a",
+    "-c:v", "libx264", "-preset", "slow", "-crf", "27", "-pix_fmt", "yuv420p",
+    "-af", `loudnorm=I=${LOUDNESS}:TP=-2:LRA=11`, "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
+    "-shortest", "-movflags", "+faststart", out,
   ], { stdio: ["pipe", "ignore", "inherit"] });
   for (const frame of frames) {
     if (!ffmpeg.stdin.write(frame)) await new Promise((resolve) => ffmpeg.stdin.once("drain", resolve));
   }
   ffmpeg.stdin.end();
   const code = await new Promise((resolve) => ffmpeg.on("close", resolve));
+  await rm(wavPath, { force: true });
   if (code !== 0) throw new Error(`ffmpeg が失敗した（${code}）`);
 }
 
@@ -177,5 +190,5 @@ try {
 }
 
 await mkdir(path.dirname(path.resolve(outPath)), { recursive: true });
-await encode(best.frames, outPath);
+await encode(best.frames, best.endAt, outPath);
 console.log(`${outPath} を作りました（点数 ${best.score}、${(best.frames.length / FPS).toFixed(1)} 秒）`);
