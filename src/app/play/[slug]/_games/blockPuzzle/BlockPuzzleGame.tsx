@@ -18,7 +18,10 @@ import type { Shape } from "@/app/play/[slug]/_games/blockPuzzle/pieces";
 import { playMiss, playPickUp } from "@/app/play/[slug]/_games/blockPuzzle/sounds";
 import { useBlockPuzzle, type MoveEffect } from "@/app/play/[slug]/_games/blockPuzzle/useBlockPuzzle";
 
-const BLOCK = "absolute inset-0 rounded-[18%]";
+// ブロック1マス。after でつや（上の明るい帯）を重ねて、ぷっくりした立体に見せる
+const GLOSS =
+  "after:pointer-events-none after:absolute after:inset-x-[14%] after:top-[9%] after:h-[22%] after:rounded-full after:bg-white/40";
+const BLOCK = cn("absolute inset-0 rounded-[18%]", GLOSS);
 // 破片の大きさ（マスに対する割合）
 const SHARD_SIZE = 0.4;
 
@@ -83,14 +86,41 @@ const BoardCell = memo(function BoardCell({
       </div>
     );
   }
-  return <div className="relative rounded-[18%] bg-slate-200/70">{block}</div>;
+  return (
+    <div className="relative rounded-[18%] bg-white/[0.07] shadow-[inset_0_2px_3px_rgba(0,0,0,0.35)]">{block}</div>
+  );
 });
 
-// 消えたマスから飛び散る破片と、ライン消しの得点
+// 消えた行・列（消えたマスの中で、1列すべてそろっているもの）
+function clearedLines(cleared: MoveEffect["clearedCells"]): { rows: number[]; cols: number[] } {
+  const set = new Set(cleared.map((c) => c.index));
+  const all = Array.from({ length: BOARD_SIZE }, (_, i) => i);
+  return {
+    rows: all.filter((row) => all.every((col) => set.has(row * BOARD_SIZE + col))),
+    cols: all.filter((col) => all.every((row) => set.has(row * BOARD_SIZE + col))),
+  };
+}
+
+// 消えたマスから飛び散る破片と、消えた行・列を走る光の帯、ライン消しの得点
 function ClearEffects({ effect }: { effect: MoveEffect }) {
   const cellPercent = 100 / BOARD_SIZE;
+  const lines = clearedLines(effect.clearedCells);
   return (
     <div key={effect.key} className="pointer-events-none absolute inset-0 motion-reduce:hidden">
+      {lines.rows.map((row) => (
+        <div
+          key={`row-${row}`}
+          className="absolute inset-x-0 origin-left animate-line-beam rounded-full bg-gradient-to-r from-white/0 via-white to-white/0 shadow-[0_0_16px_6px_rgba(255,255,255,0.7)]"
+          style={{ top: `${(row + 0.3) * cellPercent}%`, height: `${cellPercent * 0.4}%` }}
+        />
+      ))}
+      {lines.cols.map((col) => (
+        <div
+          key={`col-${col}`}
+          className="absolute inset-y-0 origin-top animate-line-beam-y rounded-full bg-gradient-to-b from-white/0 via-white to-white/0 shadow-[0_0_16px_6px_rgba(255,255,255,0.7)]"
+          style={{ left: `${(col + 0.3) * cellPercent}%`, width: `${cellPercent * 0.4}%` }}
+        />
+      ))}
       {effect.shards.map((shard) => {
         const row = Math.floor(shard.index / BOARD_SIZE);
         const col = shard.index % BOARD_SIZE;
@@ -140,7 +170,7 @@ function ShapeView({ shape, cellSize, gap }: { shape: Shape; cellSize: string; g
       {shape.cells.map((cell) => (
         <div
           key={`${cell.row}-${cell.col}`}
-          className={cn("rounded-[18%]", BLOCK_STYLES[shape.color])}
+          className={cn("relative rounded-[18%]", GLOSS, BLOCK_STYLES[shape.color])}
           style={{ gridRow: cell.row + 1, gridColumn: cell.col + 1 }}
         />
       ))}
@@ -238,7 +268,7 @@ export function BlockPuzzleGame(props: GameProps) {
           role="application"
           aria-label={`ブロックパズルの盤面（スコア ${state.score}）`}
           className={cn(
-            "relative w-full rounded-2xl bg-slate-300 p-1.5 sm:p-2",
+            "relative w-full rounded-2xl bg-gradient-to-b from-slate-700 to-slate-800 p-1.5 shadow-[inset_0_2px_8px_rgba(0,0,0,0.35)] sm:p-2",
             state.over && "animate-shake motion-reduce:animate-none",
           )}
         >
@@ -275,7 +305,7 @@ export function BlockPuzzleGame(props: GameProps) {
               {banner.map((text) => (
                 <p
                   key={text}
-                  className="rounded-full bg-slate-900/70 px-5 py-1 text-2xl font-black tracking-wide text-white sm:text-3xl"
+                  className="bg-gradient-to-b from-yellow-200 to-amber-400 bg-clip-text px-2 text-3xl font-black tracking-wide text-transparent drop-shadow-[0_2px_0_rgba(15,23,42,0.9)] [-webkit-text-stroke:1px_rgba(120,53,15,0.6)] sm:text-4xl"
                 >
                   {text}
                 </p>
@@ -294,7 +324,7 @@ export function BlockPuzzleGame(props: GameProps) {
       <div className="grid w-full grid-cols-3 gap-2 sm:gap-3">
         {state.hand.map((piece, index) => {
           if (!piece) {
-            return <div key={`empty-${index}`} className="aspect-[5/4] rounded-2xl bg-slate-100" />;
+            return <div key={`empty-${index}`} className="aspect-[5/4] rounded-2xl bg-slate-800/60" />;
           }
           const placeable = canPlaceAnywhere(state.board, piece.shape);
           return (
@@ -302,7 +332,7 @@ export function BlockPuzzleGame(props: GameProps) {
               key={piece.id}
               aria-label={placeable ? "ピース（ドラッグして盤面に置く）" : "置ける場所のないピース"}
               className={cn(
-                "@container flex aspect-[5/4] touch-none items-center justify-center rounded-2xl bg-slate-100",
+                "@container flex aspect-[5/4] touch-none items-center justify-center rounded-2xl bg-gradient-to-b from-slate-700 to-slate-800 shadow-[inset_0_2px_6px_rgba(0,0,0,0.3)]",
                 placeable && !state.over && "cursor-grab active:cursor-grabbing",
               )}
               {...dragHandlers(index)}

@@ -64,6 +64,9 @@
   --animate-gem-clear: gem-clear 220ms ease-in forwards;
   /* ジュエルマッチで宝石が消える: 明るく膨らんでから弾ける */
   --animate-gem-pop: gem-pop 220ms ease-out forwards;
+  /* ブロックパズルで消えた行・列を、光の帯が端から端へ走る */
+  --animate-line-beam: line-beam 420ms ease-out forwards;
+  --animate-line-beam-y: line-beam-y 420ms ease-out forwards;
   --animate-flash: flash 350ms ease-out forwards;
   --animate-spin-slow: spin 3s linear infinite;
   --animate-special-glow: special-glow 1.2s ease-in-out infinite;
@@ -291,6 +294,36 @@
   @keyframes gem-drop {
     from {
       transform: translateY(calc(var(--drop) * -110%));
+    }
+  }
+
+  @keyframes line-beam {
+    0% {
+      opacity: 1;
+      transform: scaleX(0);
+    }
+    45% {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+    100% {
+      opacity: 0;
+      transform: scaleX(1) scaleY(2.2);
+    }
+  }
+
+  @keyframes line-beam-y {
+    0% {
+      opacity: 1;
+      transform: scaleY(0);
+    }
+    45% {
+      opacity: 1;
+      transform: scaleY(1);
+    }
+    100% {
+      opacity: 0;
+      transform: scaleY(1) scaleX(2.2);
     }
   }
 
