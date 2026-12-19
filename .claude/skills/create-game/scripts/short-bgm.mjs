@@ -8,7 +8,7 @@
 //   - 見どころ（accents）: 動画の見どころの秒に音を重ねる。big は4ライン消しや爆弾のような大きい見せ場（きらっと上がる音とシンバル）、
 //     small はリンゴを食べたなどの小さい出来事（鈴の音1つ）
 // ゲーム感の強いピコピコした音（矩形波）は、ユーザーが「強すぎる」と感じたので使わない。
-// 最後の画面が始まるところで本編を止め、主和音でおさめて、最後の2秒でフェードアウトする。
+// 最後の画面が始まるところで本編を止め、主和音でおさめて、最後の2秒（最後の画面が短いときはもっと短く）でフェードアウトする。
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -353,13 +353,15 @@ export function makeBgm({ total, end, style: styleName = "pop", seed = "pikopla"
 
   // 仕上げ: 本編を最後の画面で消し、少しこもらせて柔らかく押さえ、最後の2秒でフェードアウト
   const out = [new Float32Array(n), new Float32Array(n)];
+  // 最後の画面が短い（ショートの 1.5 秒など）ときは、和音を少し聴かせてから消す
+  const fadeLength = Math.min(2, Math.max(0.6, total - end - 0.4));
   let peak = 0;
   for (let c = 0; c < 2; c++) {
     let f = 0;
     for (let i = 0; i < n; i++) {
       const t = i / SR;
       const cut = t < end ? 1 : Math.max(0, 1 - (t - end) / 0.25);
-      const fade = t > total - 2 ? Math.max(0, (total - t) / 2) : 1;
+      const fade = t > total - fadeLength ? Math.max(0, (total - t) / fadeLength) : 1;
       f += (body[c][i] * cut + outro[c][i] - f) * 0.45;
       out[c][i] = Math.tanh(f * 1.1) * fade;
       peak = Math.max(peak, Math.abs(out[c][i]));
