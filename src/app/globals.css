@@ -74,6 +74,9 @@
   --animate-clear-score: clear-score 900ms ease-out forwards;
   --animate-combo-glow: combo-glow 900ms ease-in-out infinite;
   --animate-card-flip: card-flip 220ms ease-out;
+  /* ソリティアのクリア: 組札のカードが跳ねる・紙吹雪が舞う（遅れの間も元の位置に置くため both） */
+  --animate-card-bounce: card-bounce 650ms ease-out both;
+  --animate-confetti: confetti 1700ms cubic-bezier(0.2, 0.6, 0.4, 1) both;
   /* 二角取り: つないだ線が消えていく・消えたペアの牌が縮んで消える（線を見せてから縮めるため遅れを付け、待ちの間も元の見た目にする both） */
   --animate-link-line: flash 420ms ease-out forwards;
   --animate-pair-clear: gem-clear 240ms ease-in 140ms both;
@@ -156,6 +159,39 @@
     100% {
       transform: scaleX(1);
       background: var(--stone-to);
+    }
+  }
+
+  /* ソリティアのクリアで、組札のカードが2回跳ねる */
+  @keyframes card-bounce {
+    0%,
+    100% {
+      transform: translateY(0) rotate(0);
+    }
+    30% {
+      transform: translateY(-38%) rotate(-6deg);
+    }
+    55% {
+      transform: translateY(0) rotate(0);
+    }
+    75% {
+      transform: translateY(-14%) rotate(3deg);
+    }
+  }
+
+  /* 紙吹雪: 打ち上がってから --dx / --dy へ落ちていく。--rot は回る角度 */
+  @keyframes confetti {
+    0% {
+      opacity: 1;
+      transform: translate(0, 0) rotate(0);
+    }
+    30% {
+      opacity: 1;
+      transform: translate(calc(var(--dx) * 0.6), var(--up)) rotate(calc(var(--rot) * 0.4));
+    }
+    100% {
+      opacity: 0;
+      transform: translate(var(--dx), var(--dy)) rotate(var(--rot));
     }
   }
 

@@ -11,6 +11,7 @@ import { useDragDrop, type DragPoint } from "@/app/play/[slug]/_games/useDragDro
 import { primeAudio } from "@/app/play/[slug]/_sound/audio";
 import {
   BOARD_ASPECT,
+  CONFETTI_COUNT,
   GIVE_UP_CONFIRM_MS,
   MOVE_ANIMATION_MS,
   TAP_TOLERANCE_PX,
@@ -42,10 +43,54 @@ function formatTime(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+// 紙吹雪の色（盤面の緑の上で目立つ色）
+const CONFETTI_COLORS = ["#facc15", "#f43f5e", "#38bdf8", "#a3e635", "#fb923c", "#ffffff"];
+// 組札のカードが跳ねるときの、マークごとのずれ（ms）
+const BOUNCE_STAGGER_MS = 110;
+
+// クリアしたときの紙吹雪。出たときに1回だけ位置と動きを決める
+function Confetti() {
+  const [pieces] = useState(() =>
+    Array.from({ length: CONFETTI_COUNT }, (_, i) => ({
+      left: 15 + Math.random() * 70,
+      size: 6 + Math.random() * 5,
+      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      delay: Math.random() * 250,
+      dx: (Math.random() - 0.5) * 260,
+      up: -(60 + Math.random() * 140),
+      dy: 220 + Math.random() * 280,
+      rot: (Math.random() - 0.5) * 1080,
+    })),
+  );
+  return (
+    <div className="pointer-events-none absolute inset-0 z-[1900] motion-reduce:hidden">
+      {pieces.map((piece, i) => (
+        <span
+          key={i}
+          className="absolute top-[35%] animate-confetti rounded-[2px]"
+          style={
+            {
+              left: `${piece.left}%`,
+              width: piece.size,
+              height: piece.size * 0.6,
+              background: piece.color,
+              animationDelay: `${piece.delay}ms`,
+              "--dx": `${piece.dx}px`,
+              "--up": `${piece.up}px`,
+              "--dy": `${piece.dy}px`,
+              "--rot": `${piece.rot}deg`,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
 function Slot({ layout, slot, y, children }: { layout: Layout; slot: number; y: number; children?: ReactNode }) {
   return (
     <div
-      className="absolute flex items-center justify-center rounded-[10%] border-2 border-slate-400/50 bg-slate-200/40"
+      className="absolute flex items-center justify-center rounded-[10%] border-2 border-white/25 bg-black/10"
       style={{ left: slotX(layout, slot), top: y, width: layout.cardW, height: layout.cardH }}
     >
       {children}
@@ -142,6 +187,7 @@ export function SolitaireGame(props: GameProps) {
   const ratio = remainingMs / timeLimitMs;
   const warning = seconds <= WARNING_SECONDS;
   const over = phase === "over";
+  const cleared = phase === "cleared";
   const stockEmpty = board.stock.length === 0;
 
   return (
@@ -203,7 +249,8 @@ export function SolitaireGame(props: GameProps) {
         role="application"
         aria-label={`ソリティアの盤面（第 ${stage} 配り、組札 ${board.foundations.reduce((a, b) => a + b, 0)} / 52 枚）`}
         className={cn(
-          "relative isolate w-full touch-none overflow-hidden rounded-2xl bg-slate-300 select-none [-webkit-touch-callout:none]",
+          // 緑のフェルトの台（中央を明るく、ふちを暗く）
+          "relative isolate w-full touch-none overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_50%_35%,#16a34a_0%,#15803d_45%,#14532d_100%)] shadow-[inset_0_0_24px_rgba(0,0,0,0.35)] select-none [-webkit-touch-callout:none]",
           over && "pointer-events-none animate-shake motion-reduce:animate-none",
         )}
         style={{ aspectRatio: `1 / ${BOARD_ASPECT}` }}
@@ -213,14 +260,14 @@ export function SolitaireGame(props: GameProps) {
             {/* 置き場所の枠 */}
             <Slot layout={layout} slot={STOCK_SLOT} y={layout.pad}>
               {stockEmpty && board.waste.length > 0 && (
-                <RotateCcw className="text-slate-500" size={layout.cardW * 0.45} />
+                <RotateCcw className="text-white/60" size={layout.cardW * 0.45} />
               )}
             </Slot>
             <Slot layout={layout} slot={WASTE_SLOT} y={layout.pad} />
             {SUITS.map((suit, i) => (
               <Slot key={suit} layout={layout} slot={FOUNDATION_SLOT + i} y={layout.pad}>
                 <span
-                  className={cn("leading-none opacity-40", isRedSuit(i) ? "text-rose-600" : "text-slate-700")}
+                  className={cn("leading-none opacity-40", isRedSuit(i) ? "text-rose-200" : "text-white")}
                   style={{ fontSize: layout.cardW * 0.55 }}
                 >
                   {SUIT_SYMBOLS[suit]}
@@ -239,6 +286,8 @@ export function SolitaireGame(props: GameProps) {
                 const x = place.x + (isDragging && offset ? offset.x : 0);
                 const y = place.y + (isDragging && offset ? offset.y : 0);
                 const z = place.z + (isDragging ? Z_DRAGGING : movedSet.has(card) ? Z_MOVED : 0);
+                // クリアしたら、組札の一番上のカードを跳ねさせる
+                const bounce = cleared && place.source?.kind === "foundation" ? place.source.suit : null;
                 const style: CSSProperties = {
                   width: layout.cardW,
                   height: layout.cardH,
@@ -258,12 +307,17 @@ export function SolitaireGame(props: GameProps) {
                     style={style}
                     {...(place.source ? dragHandlers(place.source) : {})}
                   >
-                    <PlayingCard
-                      key={place.faceUp ? "up" : "down"}
-                      card={card}
-                      faceUp={place.faceUp}
-                      className={place.faceUp ? "animate-card-flip motion-reduce:animate-none" : undefined}
-                    />
+                    <div
+                      className={cn("size-full", bounce !== null && "animate-card-bounce motion-reduce:animate-none")}
+                      style={bounce !== null ? { animationDelay: `${bounce * BOUNCE_STAGGER_MS}ms` } : undefined}
+                    >
+                      <PlayingCard
+                        key={place.faceUp ? "up" : "down"}
+                        card={card}
+                        faceUp={place.faceUp}
+                        className={place.faceUp ? "animate-card-flip motion-reduce:animate-none" : undefined}
+                      />
+                    </div>
                   </div>
                 );
               })}
@@ -293,18 +347,19 @@ export function SolitaireGame(props: GameProps) {
             aria-live="polite"
             className="pointer-events-none absolute inset-0 z-[2000] flex animate-stage-banner items-center justify-center motion-reduce:hidden"
           >
-            <span className="text-4xl font-extrabold text-foreground drop-shadow-[0_2px_6px_rgba(255,255,255,0.9)]">
+            <span className="text-4xl font-extrabold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]">
               第 {stage} 配り
             </span>
           </div>
         )}
 
+        {clearResult && <Confetti />}
         {clearResult && (
           <div
             aria-live="polite"
             className="pointer-events-none absolute inset-0 z-[2000] flex items-center justify-center"
           >
-            <div className="flex flex-col items-center gap-1 rounded-2xl bg-foreground/80 px-6 py-4 text-background shadow-lg">
+            <div className="flex animate-result-pop flex-col items-center gap-1 rounded-2xl bg-foreground/80 px-6 py-4 text-background shadow-lg motion-reduce:animate-none">
               <span className="text-2xl font-extrabold tracking-widest">CLEAR!</span>
               <span className="text-sm font-bold tabular-nums">クリア +{clearResult.clear}</span>
               <span className="text-sm font-bold tabular-nums">タイムボーナス +{clearResult.time}</span>

@@ -60,7 +60,7 @@ src/app/play/[slug]/
 ├── _hooks/useRecordPlay.ts   ← 開いたときに1回だけ POST /contents/{slug}/plays（ゲーム・ツール共通）
 ├── _hooks/useStoredState.ts  ← localStorage に覚えておく useState（読み書きの失敗は無視。ゲーム・ツール共通）
 ├── _sound/
-│   ├── audio.ts              ← 共通の AudioContext・primeAudio()（iPhone の audioSession の設定もここ。効果音はほかの音楽と混ぜる ambient、アラームは playback）・playTone()
+│   ├── audio.ts              ← 共通の AudioContext・primeAudio()（iPhone の audioSession の設定もここ。効果音はほかの音楽と混ぜる ambient、アラームは playback）・playTone()・playNoise()
 │   └── soundSetting.ts       ← 効果音のオン・オフ（useSyncExternalStore。localStorage "playhub:sound"）
 └── _tools/
     ├── types.ts              ← ToolDefinition { component; sound? }
