@@ -6,6 +6,8 @@ export const title = "スネーク";
 export const catchCopy = "どこまで長くなれる？";
 export const takes = 3;
 export const playSeconds = 20;
+// BGM の曲調（calm・pop・drive）。のんびり長くなっていくので、明るい pop
+export const bgm = { style: "pop" };
 
 const GRID = 22;
 
@@ -97,8 +99,16 @@ export async function prepare(page) {
 }
 
 // 最後の体の長さを点数にする。ぶつかった回は、ゲームオーバーの画面が映るので選ばれないようにする
-export async function play(page, { until }) {
+export async function play(page, { until, mark }) {
+  // リンゴを食べて長くなるたびに、小さい音を鳴らす
+  let last = await length(page);
+  const watch = setInterval(async () => {
+    const n = await length(page).catch(() => last);
+    if (n > last) mark("small");
+    last = n;
+  }, 200);
   await chase(page, until, state);
+  clearInterval(watch);
   const n = await length(page);
   return { score: state.over ? n - 100 : n, note: `長さ ${n}${state.over ? "、ぶつかった" : ""}` };
 }
