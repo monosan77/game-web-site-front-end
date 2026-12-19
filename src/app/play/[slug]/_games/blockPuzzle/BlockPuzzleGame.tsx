@@ -324,7 +324,12 @@ export function BlockPuzzleGame(props: GameProps) {
       <div className="grid w-full grid-cols-3 gap-2 sm:gap-3">
         {state.hand.map((piece, index) => {
           if (!piece) {
-            return <div key={`empty-${index}`} className="aspect-[5/4] rounded-2xl bg-slate-800/60" />;
+            return (
+              <div
+                key={`empty-${index}`}
+                className="aspect-[5/4] rounded-2xl border-2 border-dashed border-slate-300"
+              />
+            );
           }
           const placeable = canPlaceAnywhere(state.board, piece.shape);
           return (
@@ -344,7 +349,8 @@ export function BlockPuzzleGame(props: GameProps) {
                   !placeable && "opacity-35 grayscale",
                 )}
               >
-                <ShapeView shape={piece.shape} cellSize="14cqw" gap="2cqw" />
+                {/* 5マスの直線でも、置き場（高さは幅の 80%）の上下に余白が残る大きさ */}
+                <ShapeView shape={piece.shape} cellSize="12cqw" gap="2cqw" />
               </div>
             </div>
           );
