@@ -78,6 +78,7 @@ const GAMES: Record<string, GameDefinition> = {
     // スペースはハードドロップに使う
     pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
     size: "wide",
+    sound: true,
     controls: {
       pointer:
         "← → で移動 ・ ↑ / X で右回転 ・ Z で左回転 ・ ↓ で速く落とす ・ スペースで一気に落とす ・ C でホールド ・ P で一時停止",
