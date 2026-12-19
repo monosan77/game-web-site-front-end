@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { tileFontSize, tileStyle } from "@/app/play/[slug]/_games/game2048/constants";
+import { BIG_MERGE_VALUE, tileFontSize, tileStyle } from "@/app/play/[slug]/_games/game2048/constants";
 import type { Tile } from "@/app/play/[slug]/_games/game2048/logic";
 
 // 描画上の役割。merged は合体後のタイル、source はその下で移動先まで動いて隠れる合体元
@@ -31,13 +31,26 @@ export function Tile2048({ tile, kind }: Tile2048Props) {
     >
       <div
         className={cn(
-          "flex size-full items-center justify-center rounded-lg font-extrabold tabular-nums tracking-tight motion-reduce:animate-none",
+          "relative flex size-full items-center justify-center rounded-lg font-extrabold tabular-nums tracking-tight motion-reduce:animate-none",
           tileStyle(tile.value),
           ANIMATIONS[kind],
         )}
         style={{ fontSize: tileFontSize(tile.value) }}
       >
-        {tile.value}
+        {/* 上を明るく・下を暗くして、ぷっくりした立体に見せる */}
+        <span className="pointer-events-none absolute inset-0 rounded-lg bg-gradient-to-b from-white/25 to-transparent to-50% shadow-[inset_0_-0.25rem_0_rgba(0,0,0,0.14)]" />
+        <span className="relative drop-shadow-[0_1px_0_rgba(0,0,0,0.12)]">{tile.value}</span>
+        {/* 合体した瞬間に広がる光の輪。大きな数字ほど金色で大きく */}
+        {kind === "merged" && (
+          <span
+            className={cn(
+              "pointer-events-none absolute inset-0 animate-dot-burst rounded-lg border-4 motion-reduce:hidden",
+              tile.value >= BIG_MERGE_VALUE
+                ? "border-amber-300 shadow-[0_0_16px_rgba(252,211,77,0.9)] [--burst:1.7]"
+                : "border-white/80 [--burst:1.35]",
+            )}
+          />
+        )}
       </div>
     </div>
   );

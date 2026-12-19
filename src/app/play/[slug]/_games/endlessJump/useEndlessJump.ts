@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
+import { primeAudio } from "@/app/play/[slug]/_sound/audio";
 import {
   FIELD_HEIGHT,
   FIELD_WIDTH,
@@ -10,6 +11,7 @@ import {
   addEffects,
   createEffects,
   drawFrame,
+  recordTrail,
   updateEffects,
   type Effects,
 } from "@/app/play/[slug]/_games/endlessJump/draw";
@@ -24,6 +26,18 @@ import {
   type RunnerEvent,
   type RunnerState,
 } from "@/app/play/[slug]/_games/endlessJump/logic";
+import { playArea, playCoin, playJump, playLand, playMiss } from "@/app/play/[slug]/_games/endlessJump/sounds";
+
+// 起きたことに合わせて効果音を鳴らす
+function playEventSounds(events: RunnerEvent[]) {
+  for (const event of events) {
+    if (event.type === "jump") playJump(event.double);
+    else if (event.type === "land") playLand(event.impact);
+    else if (event.type === "coin") playCoin();
+    else if (event.type === "area") playArea();
+    else if (event.type === "miss") playMiss(event.cause);
+  }
+}
 
 // 盤面の上に表示する情報
 export type RunnerHud = { distance: number; coins: number; area: number };
@@ -99,6 +113,7 @@ export function useEndlessJump(
     gameRef.current = state;
     if (events.length > 0) {
       addEffects(effectsRef.current!, events, state);
+      playEventSounds(events);
     }
     const score = scoreOf(state);
     if (score !== scoreOf(before)) {
@@ -117,6 +132,8 @@ export function useEndlessJump(
 
   const press = useCallback(
     (source: "key" | "pointer") => {
+      // スマホでは、押したときと離したときの両方で呼ばないと音を鳴らせるようにならない
+      primeAudio();
       const wasPressing = pressingRef.current.key || pressingRef.current.pointer;
       pressingRef.current[source] = true;
       if (pausedRef.current || wasPressing) return;
@@ -127,6 +144,7 @@ export function useEndlessJump(
   );
 
   const release = useCallback((source: "key" | "pointer") => {
+    primeAudio();
     pressingRef.current[source] = false;
     if (pressingRef.current.key || pressingRef.current.pointer) return;
     gameRef.current = releaseJump(gameRef.current!);
@@ -152,6 +170,7 @@ export function useEndlessJump(
         const result = update(gameRef.current!, dt);
         commit(result.state, result.events);
         updateEffects(effects, dt);
+        recordTrail(effects, result.state, dt);
         const nextHud = hudOf(result.state);
         if (nextHud.distance !== lastHud.distance || nextHud.coins !== lastHud.coins) {
           lastHud = nextHud;

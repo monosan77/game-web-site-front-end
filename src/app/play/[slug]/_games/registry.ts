@@ -12,6 +12,7 @@ const GAMES: Record<string, GameDefinition> = {
     }),
     pausable: false,
     size: "compact",
+    sound: true,
     controls: {
       pointer: "矢印キー / WASD で移動",
       touch: "スワイプで移動",
@@ -97,6 +98,7 @@ const GAMES: Record<string, GameDefinition> = {
     // スペースはジャンプに使う
     pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
     size: "wide",
+    sound: true,
     controls: {
       pointer: "スペース / ↑ / クリックでジャンプ（長く押すと高く跳ぶ・空中でもう1回跳べる） ・ P で一時停止",
       touch: "タップでジャンプ（長く押すと高く跳ぶ・空中でもう1回跳べる）",
