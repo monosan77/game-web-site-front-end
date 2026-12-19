@@ -35,6 +35,7 @@ const GAMES: Record<string, GameDefinition> = {
       ssr: false,
     }),
     pausable: true,
+    sound: true,
     size: "wide",
     controls: {
       pointer: "マウス / ← → で操作 ・ クリック / ↑ で発射 ・ スペースで一時停止",
