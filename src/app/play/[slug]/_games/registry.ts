@@ -48,6 +48,7 @@ const GAMES: Record<string, GameDefinition> = {
     ),
     pausable: true,
     size: "wide",
+    sound: true,
     controls: {
       pointer: "クリックで選んで隣をクリック（ドラッグでも可）で入れ替え ・ スペースで一時停止",
       touch: "スワイプで入れ替え（タップで選んで隣をタップでも可）",

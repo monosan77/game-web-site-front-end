@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Direction, GameProps } from "@/app/play/[slug]/_games/types";
+import { primeAudio } from "@/app/play/[slug]/_sound/audio";
 import {
   CLEAR_MS,
   COMBO_LABELS,
@@ -8,11 +9,15 @@ import {
   FEVER_SCORE_MULTIPLIER,
   FEVER_SECONDS,
   FEVER_SPAWN_SPECIAL_RATE,
+  GEM_STYLES,
+  IMPACT_MS,
   RESHUFFLE_MS,
+  SPARKS_PER_GEM,
   SPECIAL_LABELS,
   SWAP_MS,
   TIME_BONUS_PER_SPECIAL,
   TIME_LIMIT,
+  TIME_WARNING,
 } from "@/app/play/[slug]/_games/jewelMatch/constants";
 import {
   BOARD_SIZE,
@@ -25,6 +30,18 @@ import {
   type Cell,
   type PlacedGem,
 } from "@/app/play/[slug]/_games/jewelMatch/logic";
+import {
+  playBomb,
+  playClear,
+  playFever,
+  playInvalid,
+  playLine,
+  playRainbow,
+  playSpecialCreated,
+  playSwap,
+  playTimeUp,
+  playWarning,
+} from "@/app/play/[slug]/_games/jewelMatch/sounds";
 
 // ready: 最初の入れ替え待ち / idle: 入れ替えを受け付ける / animating: 演出の再生中 / over: 終了
 export type JewelPhase = "ready" | "idle" | "animating" | "over";
@@ -33,6 +50,20 @@ export type JewelPhase = "ready" | "idle" | "animating" | "over";
 export type Flash = { id: number; rows: [number, number]; cols: [number, number]; round: boolean };
 // 得点などの浮き上がる文字（row, col はマス単位。小数可）
 export type Popup = { id: number; row: number; col: number; text: string; big: boolean };
+// 消えた宝石から広がる輪と、飛び散る粒（sx, sy は粒の大きさに対する飛ぶ先の割合）
+export type Burst = { id: number; row: number; col: number; color: string; sparks: { sx: number; sy: number }[] };
+// 盤面の揺れ: bump は弾む（連鎖・ライン）、shake は揺れる（ボム・レインボー・組み合わせ）
+export type Impact = "bump" | "shake";
+
+function burstFor({ row, col, gem }: PlacedGem): Omit<Burst, "id"> {
+  const color = gem.special === "rainbow" ? "#ffffff" : GEM_STYLES[gem.color].color;
+  const sparks = Array.from({ length: SPARKS_PER_GEM }, (_, i) => {
+    const angle = (i / SPARKS_PER_GEM) * Math.PI * 2 + Math.random() * 0.8;
+    const distance = 320 + Math.random() * 260;
+    return { sx: Math.cos(angle) * distance, sy: Math.sin(angle) * distance };
+  });
+  return { row, col, color, sparks };
+}
 
 const DIRECTION_OFFSETS: Record<Direction, Cell> = {
   up: { row: -1, col: 0 },
@@ -89,12 +120,16 @@ export function useJewelMatch({ onScoreChange, onGameOver, paused }: GameProps) 
   const [flashes, setFlashes] = useState<Flash[]>([]);
   const [popups, setPopups] = useState<Popup[]>([]);
   const [reshuffling, setReshuffling] = useState(false);
+  const [bursts, setBursts] = useState<Burst[]>([]);
+  const [impact, setImpact] = useState<Impact | null>(null);
+  const impactTimerRef = useRef(0);
   const transientIdRef = useRef(0);
 
   // 残り時間（ms）
   const [timeLeft, setTimeLeft] = useState(TIME_LIMIT * 1000);
   const timeLeftRef = useRef(TIME_LIMIT * 1000);
   const timeUpRef = useRef(false);
+  const warnedRef = useRef<number | null>(null);
   const scoreRef = useRef(0);
 
   // フィーバー: ゲージ（消した宝石の数）と、フィーバーの残り時間（ms。0 ならフィーバーではない）
@@ -136,6 +171,7 @@ export function useJewelMatch({ onScoreChange, onGameOver, paused }: GameProps) 
     changeSelected(null);
     feverLeftRef.current = 0;
     setFeverLeft(0);
+    playTimeUp();
     callbacksRef.current.onGameOver(scoreRef.current);
   }, [changePhase, changeSelected]);
 
@@ -155,6 +191,11 @@ export function useJewelMatch({ onScoreChange, onGameOver, paused }: GameProps) 
       }
       timeLeftRef.current = Math.max(0, timeLeftRef.current - delta);
       setTimeLeft(timeLeftRef.current);
+      const seconds = Math.ceil(timeLeftRef.current / 1000);
+      if (seconds > 0 && seconds <= TIME_WARNING && warnedRef.current !== seconds) {
+        warnedRef.current = seconds;
+        playWarning();
+      }
       if (timeLeftRef.current === 0) {
         timeUpRef.current = true;
         if (phaseRef.current === "idle") finish();
@@ -179,6 +220,23 @@ export function useJewelMatch({ onScoreChange, onGameOver, paused }: GameProps) 
     }, TRANSIENT_MS);
   }, []);
 
+  const addBursts = useCallback((gems: PlacedGem[]) => {
+    const added = gems.map((gem) => ({ ...burstFor(gem), id: ++transientIdRef.current }));
+    setBursts((prev) => [...prev, ...added]);
+    window.setTimeout(() => {
+      if (aliveRef.current) setBursts((prev) => prev.filter((b) => !added.includes(b)));
+    }, TRANSIENT_MS);
+  }, []);
+
+  // 盤面を揺らす。揺れている間に次が来たら、強いほう（shake）を優先して出し直す
+  const shakeBoard = useCallback((kind: Impact) => {
+    window.clearTimeout(impactTimerRef.current);
+    setImpact((prev) => (prev === "shake" ? "shake" : kind));
+    impactTimerRef.current = window.setTimeout(() => {
+      if (aliveRef.current) setImpact(null);
+    }, IMPACT_MS);
+  }, []);
+
   // 演出の待ち時間。待っている間にリスタートなどでコンポーネントがなくなったら false
   const wait = useCallback(
     (ms: number) => new Promise<boolean>((resolve) => window.setTimeout(() => resolve(aliveRef.current), ms)),
@@ -195,6 +253,7 @@ export function useJewelMatch({ onScoreChange, onGameOver, paused }: GameProps) 
         feverLeftRef.current = FEVER_SECONDS * 1000;
         setFeverLeft(feverLeftRef.current);
         addPopups([{ row: BOARD_SIZE / 2 - 0.5, col: BOARD_SIZE / 2 - 0.5, text: "FEVER!!", big: true }]);
+        playFever();
       }
       setFeverGauge(feverGaugeRef.current);
     },
@@ -212,9 +271,11 @@ export function useJewelMatch({ onScoreChange, onGameOver, paused }: GameProps) 
       });
       if (!result.valid && !isAdjacent(a, b)) return;
       changePhase("animating");
+      playSwap();
 
       // そろわない入れ替えは、入れ替えてから元に戻す
       if (!result.valid) {
+        playInvalid();
         setBoard(result.swapped);
         if (!(await wait(SWAP_MS))) return;
         setBoard(boardRef.current);
@@ -239,6 +300,18 @@ export function useJewelMatch({ onScoreChange, onGameOver, paused }: GameProps) 
         setDrops({});
         setBoard(step.afterClear);
         addFlashes(step.activated.flatMap(flashesFor));
+        addBursts(step.cleared);
+        playClear(step.chain, step.cleared.length);
+        if (step.created.length > 0) playSpecialCreated();
+        const effects = new Set(step.activated.map((g) => g.effect));
+        if (effects.has("line") || effects.has("bigCross")) playLine();
+        if (effects.has("bomb") || effects.has("bigBomb")) playBomb();
+        if (effects.has("rainbow")) playRainbow();
+        if (effects.has("bomb") || effects.has("bigBomb") || effects.has("rainbow") || effects.has("bigCross")) {
+          shakeBoard("shake");
+        } else if (step.chain >= 2 || effects.size > 0) {
+          shakeBoard("bump");
+        }
 
         const multiplier = feverLeftRef.current > 0 ? FEVER_SCORE_MULTIPLIER : 1;
         const gained = step.gained * multiplier;
@@ -292,12 +365,13 @@ export function useJewelMatch({ onScoreChange, onGameOver, paused }: GameProps) 
         changePhase("idle");
       }
     },
-    [changePhase, changeSelected, finish, wait, addFlashes, addPopups, chargeFever],
+    [changePhase, changeSelected, finish, wait, addFlashes, addPopups, addBursts, chargeFever, shakeBoard],
   );
 
   // タップ: 1つ目で選び、隣を選ぶと入れ替える（離れたマスなら選び直し、同じマスなら選択を外す）
   const handleTap = useCallback(
     (cell: Cell) => {
+      primeAudio();
       const current = phaseRef.current;
       if (pausedRef.current || (current !== "idle" && current !== "ready")) return;
       const selectedCell = selectedRef.current;
@@ -317,6 +391,7 @@ export function useJewelMatch({ onScoreChange, onGameOver, paused }: GameProps) 
   // スワイプ: 押したマスと、スワイプした方向の隣を入れ替える
   const handleSwipe = useCallback(
     (cell: Cell, direction: Direction) => {
+      primeAudio();
       const offset = DIRECTION_OFFSETS[direction];
       const next = { row: cell.row + offset.row, col: cell.col + offset.col };
       if (next.row < 0 || next.col < 0 || next.row >= BOARD_SIZE || next.col >= BOARD_SIZE) return;
@@ -335,6 +410,8 @@ export function useJewelMatch({ onScoreChange, onGameOver, paused }: GameProps) 
     flashes,
     popups,
     reshuffling,
+    bursts,
+    impact,
     timeLeft,
     feverGauge,
     feverLeft,

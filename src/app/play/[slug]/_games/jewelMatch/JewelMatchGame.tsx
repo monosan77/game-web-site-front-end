@@ -5,6 +5,7 @@ import { Flame, Timer } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
 import { useGridPointer } from "@/app/play/[slug]/_games/useGridPointer";
+import { primeAudio } from "@/app/play/[slug]/_sound/audio";
 import {
   FEVER_GAUGE_MAX,
   FEVER_SCORE_MULTIPLIER,
@@ -14,7 +15,7 @@ import {
 } from "@/app/play/[slug]/_games/jewelMatch/constants";
 import { CELL_SIZE, GemBody, GemView, cellTransform } from "@/app/play/[slug]/_games/jewelMatch/GemView";
 import { BOARD_SIZE, type Gem } from "@/app/play/[slug]/_games/jewelMatch/logic";
-import { useJewelMatch, type Flash, type Popup } from "@/app/play/[slug]/_games/jewelMatch/useJewelMatch";
+import { useJewelMatch, type Burst, type Flash, type Popup } from "@/app/play/[slug]/_games/jewelMatch/useJewelMatch";
 
 const CELL_COUNT = BOARD_SIZE * BOARD_SIZE;
 
@@ -85,7 +86,9 @@ function FlashView({ flash }: { flash: Flash }) {
     <div
       className={cn(
         "pointer-events-none absolute z-20 animate-flash motion-reduce:hidden",
-        flash.round ? "rounded-[40%] bg-amber-200" : "rounded-lg bg-white",
+        flash.round
+          ? "rounded-[40%] bg-[radial-gradient(circle,#fff7d6_0%,#fbbf24_55%,transparent_75%)]"
+          : "rounded-lg bg-white shadow-[0_0_18px_6px_rgba(255,255,255,0.75)]",
       )}
       style={{
         left: `calc(${colFrom} * (${CELL_SIZE} + var(--gap)))`,
@@ -105,12 +108,43 @@ function PopupView({ popup }: { popup: Popup }) {
     >
       <span
         className={cn(
-          "animate-score-gain font-extrabold whitespace-nowrap drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]",
-          popup.big ? "text-3xl text-primary" : "text-sm text-foreground",
+          "font-extrabold whitespace-nowrap motion-reduce:animate-none",
+          popup.big
+            ? "animate-clear-score bg-gradient-to-b from-yellow-200 to-amber-400 bg-clip-text text-4xl text-transparent drop-shadow-[0_2px_0_rgba(30,27,75,0.9)] [-webkit-text-stroke:1px_rgba(120,53,15,0.6)]"
+            : "animate-score-gain text-base text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]",
         )}
       >
         {popup.text}
       </span>
+    </div>
+  );
+}
+
+// 消えた宝石から広がる光の輪と、飛び散る粒
+function BurstView({ burst }: { burst: Burst }) {
+  return (
+    <div
+      className="pointer-events-none absolute z-20 flex items-center justify-center motion-reduce:hidden"
+      style={{ top: 0, left: 0, width: CELL_SIZE, height: CELL_SIZE, transform: cellTransform(burst.row, burst.col) }}
+    >
+      <span
+        className="absolute size-[80%] animate-dot-burst rounded-full border-[3px]"
+        style={{ borderColor: burst.color, boxShadow: `0 0 10px ${burst.color}`, "--burst": 1.8 } as CSSProperties}
+      />
+      {burst.sparks.map((spark, i) => (
+        <span
+          key={i}
+          className="absolute size-[16%] animate-drop-spark rounded-full"
+          style={
+            {
+              background: burst.color,
+              boxShadow: `0 0 6px ${burst.color}`,
+              "--sx": `${spark.sx}%`,
+              "--sy": `${spark.sy}%`,
+            } as CSSProperties
+          }
+        />
+      ))}
     </div>
   );
 }
@@ -156,6 +190,8 @@ export function JewelMatchGame(props: GameProps) {
     flashes,
     popups,
     reshuffling,
+    bursts,
+    impact,
     timeLeft,
     feverGauge,
     feverLeft,
@@ -185,13 +221,26 @@ export function JewelMatchGame(props: GameProps) {
 
       <div
         className={cn(
-          "relative aspect-square w-full touch-none rounded-2xl bg-slate-300 p-(--gap) transition-shadow select-none [--gap:0.2rem] sm:[--gap:0.3rem]",
+          // 夜空のような濃い色の台。宝石の色と光を引き立てる
+          "relative aspect-square w-full touch-none rounded-2xl bg-gradient-to-b from-indigo-950 via-slate-900 to-indigo-950 p-(--gap) shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] transition-shadow select-none [--gap:0.2rem] sm:[--gap:0.3rem]",
           // フィーバー中は盤面を金色に光らせる
-          fever && "bg-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.8)]",
+          fever &&
+            "from-amber-900 via-rose-950 to-amber-900 shadow-[0_0_28px_rgba(251,191,36,0.85),inset_0_0_0_2px_rgba(252,211,77,0.9)]",
+          impact === "shake" && "animate-shake motion-reduce:animate-none",
+          impact === "bump" && "animate-board-bump motion-reduce:animate-none",
           phase === "over" && "pointer-events-none",
         )}
         style={{ "--cells": BOARD_SIZE } as CSSProperties}
         {...pointerHandlers}
+        // スマホでは指を離したときでないと音を鳴らせるようにならないので、押したときと離したときの両方で呼ぶ
+        onPointerDown={(event) => {
+          primeAudio();
+          pointerHandlers.onPointerDown(event);
+        }}
+        onPointerUp={() => {
+          primeAudio();
+          pointerHandlers.onPointerUp();
+        }}
       >
         <div
           ref={gridRef}
@@ -206,7 +255,7 @@ export function JewelMatchGame(props: GameProps) {
               key={i}
               className={cn(
                 "rounded-md",
-                (Math.floor(i / BOARD_SIZE) + (i % BOARD_SIZE)) % 2 === 0 ? "bg-slate-100" : "bg-slate-200/80",
+                (Math.floor(i / BOARD_SIZE) + (i % BOARD_SIZE)) % 2 === 0 ? "bg-white/[0.09]" : "bg-white/[0.04]",
               )}
             />
           ))}
@@ -227,6 +276,9 @@ export function JewelMatchGame(props: GameProps) {
           ))}
           {clearing.map((c) => (
             <GemView key={`clearing-${c.gem.id}`} gem={c.gem} row={c.row} col={c.col} clearing />
+          ))}
+          {bursts.map((burst) => (
+            <BurstView key={burst.id} burst={burst} />
           ))}
           {flashes.map((flash) => (
             <FlashView key={flash.id} flash={flash} />
