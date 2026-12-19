@@ -534,6 +534,22 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "キーパッドで答えを打つ（桁がそろうと自動で判定）",
     },
   },
+  "oboete-touch": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/oboeteTouch/OboeteTouchGame").then((mod) => mod.OboeteTouchGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 答えるときに時間の制限がないので一時停止はいらない（一時停止の画面は透けるので、光っている間に止めると覚え放題になる）
+    pausable: false,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "光ったマスを覚えて、消えたらクリック（順番は自由）",
+      touch: "光ったマスを覚えて、消えたらタップ（順番は自由）",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
