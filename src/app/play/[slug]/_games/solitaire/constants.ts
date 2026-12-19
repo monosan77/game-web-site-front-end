@@ -24,6 +24,9 @@ export const GAME_OVER_DELAY_MS = 1200;
 // 裏のカードがなくなったあと、組札へ自動で片付けるときの1枚ごとの間隔（ms）
 export const AUTO_COMPLETE_STEP_MS = 90;
 
+// クリアしたときに舞う紙吹雪の数
+export const CONFETTI_COUNT = 48;
+
 // カードの縦横比（高さ ÷ 幅）
 export const CARD_ASPECT = 1.4;
 // 場札を重ねるときのずらし幅（カードの高さに対する割合）。列が長くて盤面に収まらないときは、表のカードの幅を詰める

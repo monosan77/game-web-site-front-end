@@ -13,6 +13,11 @@ const TILE_STYLES: Record<number, string> = {
   2048: "bg-gradient-to-br from-amber-300 to-amber-500 text-white shadow-[0_0_24px_rgba(251,191,36,0.7)] ring-2 ring-amber-200",
 };
 
+// この数字以上の合体で、盤面を弾ませてきらめきの音を足す
+export const BIG_MERGE_VALUE = 128;
+// 2048 に到達したときの紙吹雪の数
+export const WIN_CONFETTI_COUNT = 60;
+
 // 2048 を超えたタイル
 const SUPER_TILE_STYLE = "bg-slate-900 text-amber-300 shadow-lg shadow-slate-900/40";
 

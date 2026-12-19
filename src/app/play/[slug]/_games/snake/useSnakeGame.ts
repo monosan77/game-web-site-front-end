@@ -7,8 +7,11 @@ import {
   MAX_FRAME_DELTA,
   MAX_QUEUED_DIRECTIONS,
 } from "@/app/play/[slug]/_games/snake/constants";
-import { drawFrame } from "@/app/play/[slug]/_games/snake/draw";
+import { createEffects, drawFrame, pruneEffects, type Effects } from "@/app/play/[slug]/_games/snake/draw";
+import { playCrash, playEat, playStageUp, playTurn } from "@/app/play/[slug]/_games/snake/sounds";
+import { primeAudio } from "@/app/play/[slug]/_sound/audio";
 import {
+  FOODS_PER_STAGE,
   createInitialState,
   foodsToNextStage,
   isOpposite,
@@ -29,6 +32,15 @@ type Game = {
   queue: Direction[];
   // 前のマスに進んでからの経過時間（ms）
   elapsed: number;
+  effects: Effects;
+};
+
+// ぶつかった場所（進もうとしたマスとの境目）を返す
+const CRASH_OFFSETS: Record<Direction, Point> = {
+  up: { x: 0, y: -0.5 },
+  down: { x: 0, y: 0.5 },
+  left: { x: -0.5, y: 0 },
+  right: { x: 0.5, y: 0 },
 };
 
 // 盤面の上に表示する進み具合
@@ -44,7 +56,7 @@ function hudOf(state: SnakeState): SnakeHud {
 
 function newGame(difficulty: Difficulty): Game {
   const state = createInitialState(difficulty);
-  return { state, previousSnake: state.snake, queue: [], elapsed: 0 };
+  return { state, previousSnake: state.snake, queue: [], elapsed: 0, effects: createEffects() };
 }
 
 function readStoredDifficulty(): Difficulty {
@@ -125,10 +137,30 @@ export function useSnakeGame(
     let frameId = 0;
     let lastTime = performance.now();
 
-    function advance(game: Game) {
-      const result = step(game.state, game.queue.shift() ?? game.state.direction);
-      game.previousSnake = result.state.over ? result.state.snake : game.state.snake;
+    function advance(game: Game, now: number) {
+      const before = game.state;
+      const result = step(before, game.queue.shift() ?? before.direction);
+      game.previousSnake = result.state.over ? result.state.snake : before.snake;
       game.state = result.state;
+      if (result.state.over && !before.over && result.gained === 0) {
+        const head = result.state.snake[0];
+        const offset = CRASH_OFFSETS[result.state.direction];
+        game.effects.crash = { x: head.x + offset.x, y: head.y + offset.y, start: now };
+        playCrash();
+      } else if (result.state.direction !== before.direction) {
+        playTurn();
+      }
+      if (result.gained > 0 && before.food) {
+        const { x, y } = before.food;
+        game.effects.bursts.push({ x, y, start: now });
+        game.effects.popups.push({ x, y, text: `+${result.gained}`, start: now });
+        game.effects.bumpStart = now;
+        if (result.stageAdvanced) {
+          playStageUp();
+        } else {
+          playEat((result.state.eaten - 1) % FOODS_PER_STAGE);
+        }
+      }
       if (result.gained > 0) {
         setHud(hudOf(result.state));
         callbacksRef.current.onScoreChange(result.state.score);
@@ -152,7 +184,7 @@ export function useSnakeGame(
         game.elapsed += delta;
         while (phaseRef.current === "running" && game.elapsed >= interval(game)) {
           game.elapsed -= interval(game);
-          advance(game);
+          advance(game, now);
         }
       }
 
@@ -161,7 +193,14 @@ export function useSnakeGame(
         const ratio = canvas!.width / size;
         ctx!.setTransform(ratio, 0, 0, ratio, 0, 0);
         const progress = phaseRef.current === "running" ? game.elapsed / interval(game) : 1;
-        drawFrame(ctx!, size, { state: game.state, previousSnake: game.previousSnake, progress, time: now });
+        pruneEffects(game.effects, now);
+        drawFrame(ctx!, size, {
+          state: game.state,
+          previousSnake: game.previousSnake,
+          progress,
+          time: now,
+          effects: game.effects,
+        });
       }
       frameId = requestAnimationFrame(frame);
     }
@@ -188,6 +227,7 @@ export function useSnakeGame(
       if (!game || pausedRef.current || phaseRef.current === "over") {
         return;
       }
+      primeAudio();
       const last = game.queue.at(-1) ?? game.state.direction;
       if (direction === last && phaseRef.current === "running") {
         return;

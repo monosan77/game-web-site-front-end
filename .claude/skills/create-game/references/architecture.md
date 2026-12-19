@@ -39,7 +39,7 @@ src/app/play/[slug]/
 - スコア登録とプレイ履歴の記録は、外枠がゲーム終了時に自動で行う。ゲーム側で API を呼ぶ必要はない
 - プレイ回数（`playCount`）は、プレイ画面を開いたときに外枠（`_hooks/useRecordPlay`）が `POST /contents/{slug}/plays` で1回数える（ログイン不要。リスタートでは数えない。スコア登録では増やさない）
 - `page.tsx` はコンテンツの type で外枠を出し分ける（GAME → `GamePlayView`、TOOL → `ToolPlayView`）。ツールについては `tool-design.md`
-- 効果音の共通部品は `_sound/`（`audio.ts` の `primeAudio()`・`playTone()`、`soundSetting.ts` のオン・オフ）。ゲームに効果音を付けるときは、registry で `sound: true` にする（ヘッダーに音のオン・オフボタンが出る）。音はゲームの `sounds.ts` に関数としてまとめ、鳴らす前に `isSoundEnabled()` を確かめる（例: `blockPuzzle/sounds.ts`）。スマホでは指を離したとき（`pointerup`）でないと音を鳴らせるようにならないので、`primeAudio()` は押したときと離したときの両方で呼ぶ
+- 効果音の共通部品は `_sound/`（`audio.ts` の `primeAudio()`・`playTone()`（電子音）・`playNoise()`（フィルターをかけたノイズ。カードの「シュッ」「パチッ」など紙や物の音。例: `solitaire/sounds.ts`）、`soundSetting.ts` のオン・オフ）。ゲームに効果音を付けるときは、registry で `sound: true` にする（ヘッダーに音のオン・オフボタンが出る）。音はゲームの `sounds.ts` に関数としてまとめ、鳴らす前に `isSoundEnabled()` を確かめる（例: `blockPuzzle/sounds.ts`）。スマホでは指を離したとき（`pointerup`）でないと音を鳴らせるようにならないので、`primeAudio()` は押したときと離したときの両方で呼ぶ
 - ランキングは `ORDER BY best_score DESC`（高いほど上位）。スコアは `int`
 
 ## 2. 外枠とゲームの取り決め
@@ -139,6 +139,10 @@ import は `@/` から始める（相対パスは使わない）。
   - `onSecondaryTap`: マウスの右クリックで押したマス
   - どちらかを渡すと、戻り値の `onContextMenu` がブラウザのメニュー（右クリック・スマホの長押し）を止める。盤面の要素には `select-none` と `[-webkit-touch-callout:none]` も付ける（iOS の長押しメニュー対策）
 - 「タップで選んで隣をタップで入れ替え」のような選択状態は、ゲーム側で持つ
+
+`_games/Confetti.tsx`（ソリティアのクリアで追加）:
+
+- `<Confetti count={数} />`: クリア・達成のときの紙吹雪。親の要素（`relative`）いっぱいに重ねて舞わせる。出したときに1回だけ動きを決めるので、出したままにしてよい（終わると見えなくなる）。動きを減らす設定では出さない（2048 の達成でも使用）
 
 `_games/HoldButton.tsx`（ブロックドロップで追加）:
 

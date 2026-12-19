@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
 import { AUTO_REPEAT_DELAY, AUTO_REPEAT_INTERVAL, MAX_FRAME_DELTA } from "@/app/play/[slug]/_games/blockDrop/constants";
+import { primeAudio } from "@/app/play/[slug]/_sound/audio";
 import {
-  FIELD_HEIGHT,
-  FIELD_WIDTH,
   addEffects,
   createEffects,
   drawFrame,
   updateEffects,
   type Effects,
+  type FieldLayout,
 } from "@/app/play/[slug]/_games/blockDrop/draw";
 import {
   createInitialState,
@@ -21,6 +21,16 @@ import {
   type BlockDropState,
   type StepResult,
 } from "@/app/play/[slug]/_games/blockDrop/logic";
+import {
+  playClear,
+  playGameOver,
+  playHardDrop,
+  playHold,
+  playLevelUp,
+  playLock,
+  playMove,
+  playRotate,
+} from "@/app/play/[slug]/_games/blockDrop/sounds";
 
 // ready: 最初の操作待ち / playing: プレイ中 / over: 終了
 export type BlockDropPhase = "ready" | "playing" | "over";
@@ -43,7 +53,7 @@ const KEY_ACTIONS: Record<string, BlockDropAction> = {
   Shift: "hold",
 };
 
-// Canvas を親要素の幅に合わせ（高さは盤面の比率から決める）、devicePixelRatio 倍で描く
+// Canvas の表示の大きさ（大きさは BlockDropGame が CSS で決める）に合わせ、devicePixelRatio 倍で描く
 function useCanvasWidth(canvasRef: RefObject<HTMLCanvasElement | null>) {
   const widthRef = useRef(0);
 
@@ -53,10 +63,10 @@ function useCanvasWidth(canvasRef: RefObject<HTMLCanvasElement | null>) {
       return;
     }
     const observer = new ResizeObserver(([entry]) => {
-      const width = entry.contentRect.width;
+      const { width, height } = entry.contentRect;
       const ratio = window.devicePixelRatio || 1;
       canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(width * (FIELD_HEIGHT / FIELD_WIDTH) * ratio);
+      canvas.height = Math.round(height * ratio);
       widthRef.current = width;
     });
     observer.observe(canvas);
@@ -66,8 +76,21 @@ function useCanvasWidth(canvasRef: RefObject<HTMLCanvasElement | null>) {
   return widthRef;
 }
 
+// 起きたことに合わせて効果音を鳴らす
+function playEventSounds(events: StepResult["events"]) {
+  const hardDropped = events.some((event) => event.type === "hardDrop");
+  for (const event of events) {
+    if (event.type === "lock" && !hardDropped) playLock();
+    else if (event.type === "hardDrop") playHardDrop();
+    else if (event.type === "clear") playClear(event.rows.length, event.combo);
+    else if (event.type === "levelUp") playLevelUp();
+    else if (event.type === "gameOver") playGameOver();
+  }
+}
+
 export function useBlockDrop(
   canvasRef: RefObject<HTMLCanvasElement | null>,
+  layout: FieldLayout,
   { onScoreChange, onGameOver, paused }: GameProps,
 ) {
   const gameRef = useRef<BlockDropState | null>(null);
@@ -81,6 +104,10 @@ export function useBlockDrop(
   const [phase, setPhase] = useState<BlockDropPhase>("ready");
   const phaseRef = useRef<BlockDropPhase>("ready");
   const widthRef = useCanvasWidth(canvasRef);
+  const layoutRef = useRef(layout);
+  useEffect(() => {
+    layoutRef.current = layout;
+  }, [layout]);
 
   // 押している操作。左右は最後に押したほうを優先し、押し続けると連続で動かす
   const heldRef = useRef({ left: false, right: false, softDrop: false });
@@ -112,6 +139,7 @@ export function useBlockDrop(
       gameRef.current = state;
       if (events.length > 0) {
         addEffects(effectsRef.current!, events, before);
+        playEventSounds(events);
       }
       if (state.score !== before.score) {
         callbacksRef.current.onScoreChange(state.score);
@@ -125,6 +153,8 @@ export function useBlockDrop(
   );
 
   const startGame = useCallback(() => {
+    // スマホでは、押したときと離したときの両方で呼ばないと音を鳴らせるようにならない
+    primeAudio();
     if (pausedRef.current || phaseRef.current !== "ready") return;
     gameRef.current = start(gameRef.current!);
     changePhase("playing");
@@ -132,6 +162,7 @@ export function useBlockDrop(
 
   const press = useCallback(
     (action: BlockDropAction) => {
+      primeAudio();
       if (pausedRef.current) return;
       // 最初の操作でスタートする（その操作自体は行わない）
       if (phaseRef.current === "ready") {
@@ -147,28 +178,37 @@ export function useBlockDrop(
           const dx = action === "left" ? -1 : 1;
           directionRef.current = dx;
           repeatRef.current = { delay: 0, interval: 0 };
-          commit({ state: move(state, dx).state, events: [] });
+          const result = move(state, dx);
+          if (result.moved) playMove();
+          commit({ state: result.state, events: [] });
           break;
         }
         case "softDrop":
           heldRef.current.softDrop = true;
           break;
         case "rotateRight":
-        case "rotateLeft":
-          commit({ state: rotate(state, action === "rotateRight" ? 1 : -1).state, events: [] });
+        case "rotateLeft": {
+          const result = rotate(state, action === "rotateRight" ? 1 : -1);
+          if (result.rotated) playRotate();
+          commit({ state: result.state, events: [] });
           break;
+        }
         case "hardDrop":
           commit(hardDrop(state));
           break;
-        case "hold":
-          commit({ state: hold(state), events: [] });
+        case "hold": {
+          const next = hold(state);
+          if (next !== state) playHold();
+          commit({ state: next, events: [] });
           break;
+        }
       }
     },
     [commit, startGame],
   );
 
   const release = useCallback((action: BlockDropAction) => {
+    primeAudio();
     if (action === "left" || action === "right") {
       heldRef.current[action] = false;
       const other = action === "left" ? "right" : "left";
@@ -204,10 +244,14 @@ export function useBlockDrop(
           if (repeat.delay >= AUTO_REPEAT_DELAY) {
             repeat.interval += dt;
             let state = gameRef.current!;
+            let moved = false;
             while (repeat.interval >= AUTO_REPEAT_INTERVAL) {
               repeat.interval -= AUTO_REPEAT_INTERVAL;
-              state = move(state, direction).state;
+              const result = move(state, direction);
+              state = result.state;
+              moved ||= result.moved;
             }
+            if (moved) playMove();
             gameRef.current = state;
           }
         }
@@ -221,7 +265,7 @@ export function useBlockDrop(
       if (width > 0) {
         const ratio = canvas!.width / width;
         ctx!.setTransform(ratio, 0, 0, ratio, 0, 0);
-        drawFrame(ctx!, width, gameRef.current!, effects);
+        drawFrame(ctx!, width, layoutRef.current, gameRef.current!, effects);
       }
       frameId = requestAnimationFrame(frame);
     }

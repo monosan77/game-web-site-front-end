@@ -33,6 +33,10 @@ export const SWAP_MS = 160;
 export const CLEAR_MS = 220;
 export const FALL_MS = 260;
 export const RESHUFFLE_MS = 600;
+// 盤面が弾む・揺れる長さ（ms）
+export const IMPACT_MS = 400;
+// 消えた宝石1つから飛び散る粒の数
+export const SPARKS_PER_GEM = 5;
 
 // 宝石の見た目。色ごとに形も変えて、色の見分けが苦手な人にも区別できるようにする
 export const GEM_STYLES = [

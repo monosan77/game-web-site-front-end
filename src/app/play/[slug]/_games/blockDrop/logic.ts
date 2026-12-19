@@ -247,15 +247,15 @@ function lock(state: BlockDropState, random: () => number): StepResult {
       ...Array.from({ length: fullRows.length }, () => Array<BoardCell>(BOARD_WIDTH).fill(null)),
       ...remaining,
     ];
-    const tetris = fullRows.length === 4;
-    const backToBack = tetris && state.backToBack;
+    const fourLines = fullRows.length === 4;
+    const backToBack = fourLines && state.backToBack;
     const combo = state.combo + 1;
     const points = clearPoints(fullRows.length, state.level, combo, backToBack);
     const lines = state.lines + fullRows.length;
     const level = levelForLines(lines);
     events.push({ type: "clear", rows: fullRows, points, combo, backToBack });
     if (level > state.level) events.push({ type: "levelUp", level });
-    next = { ...next, board: cleared, score: state.score + points, lines, level, combo, backToBack: tetris };
+    next = { ...next, board: cleared, score: state.score + points, lines, level, combo, backToBack: fourLines };
   } else {
     next = { ...next, combo: -1 };
   }

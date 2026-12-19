@@ -25,7 +25,13 @@ type GemViewProps = {
   dimmed?: boolean;
 };
 
-// 宝石の見た目。特殊な宝石は光らせ、目印を大きくして、ふつうの宝石とひと目で見分けられるようにする
+// 宝石の面の色。color-mix で明るい色・暗い色を作り、上から光が当たったカットの面に見せる
+function facetBackground(color: string, angle: number): string {
+  return `linear-gradient(${angle}deg, color-mix(in oklab, ${color} 55%, white) 0%, ${color} 48%, color-mix(in oklab, ${color} 62%, black) 100%)`;
+}
+
+// 宝石の見た目。外側の面と、内側の小さな面（テーブル）に逆向きの明暗を付け、光の反射を重ねる。
+// 特殊な宝石は光らせ、目印を大きくして、ふつうの宝石とひと目で見分けられるようにする
 export function GemBody({ gem }: { gem: Gem }) {
   if (gem.special === "rainbow") {
     return (
@@ -44,15 +50,17 @@ export function GemBody({ gem }: { gem: Gem }) {
     <div
       className={cn("relative size-[88%]", special && "animate-special-glow motion-reduce:animate-none")}
       // 図形で切り抜くと box-shadow が消えるため、影は drop-shadow で付ける（特殊な宝石は animate-special-glow が光を付ける）
-      style={special ? undefined : { filter: "drop-shadow(0 2px 2px rgba(0,0,0,0.2))" }}
+      style={special ? undefined : { filter: "drop-shadow(0 3px 3px rgba(0,0,0,0.45))" }}
     >
       <div
         className="absolute inset-0"
-        style={{
-          clipPath: style.shape,
-          background: `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.65), transparent 42%), ${style.color}`,
-        }}
+        style={{ clipPath: style.shape, background: facetBackground(style.color, 160) }}
       >
+        <div
+          className="absolute inset-[24%] opacity-90"
+          style={{ clipPath: style.shape, background: facetBackground(style.color, 340) }}
+        />
+        <div className="absolute top-[16%] left-[24%] h-[16%] w-[30%] -rotate-[24deg] rounded-full bg-white/75 blur-[1px]" />
         {gem.special === "line" && (
           <>
             <div className="absolute inset-x-0 top-1/2 h-[26%] -translate-y-1/2 bg-white shadow-[0_0_0_1.5px_rgba(15,23,42,0.35)]" />
@@ -81,10 +89,10 @@ export function GemView({ gem, row, col, selected, drop, created, clearing, dimm
       <div
         className={cn(
           "flex size-full items-center justify-center rounded-lg transition-[scale,background-color] duration-150",
-          selected && "scale-110 bg-white/70 ring-3 ring-primary",
+          selected && "scale-110 bg-white/25 ring-3 ring-amber-300",
           drop && "animate-gem-drop motion-reduce:animate-none",
           created && "animate-tile-pop motion-reduce:animate-none",
-          clearing && "animate-gem-clear",
+          clearing && "animate-gem-pop",
           dimmed && "opacity-40 grayscale",
         )}
         style={drop ? ({ "--drop": drop } as CSSProperties) : undefined}

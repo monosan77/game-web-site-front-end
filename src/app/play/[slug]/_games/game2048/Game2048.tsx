@@ -1,6 +1,10 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { PartyPopper } from "lucide-react";
+import { primeAudio } from "@/app/play/[slug]/_sound/audio";
+import { Confetti } from "@/app/play/[slug]/_games/Confetti";
+import { WIN_CONFETTI_COUNT } from "@/app/play/[slug]/_games/game2048/constants";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
 import { Tile2048, type TileKind } from "@/app/play/[slug]/_games/game2048/Tile2048";
 import { BOARD_SIZE, WINNING_VALUE, type Tile } from "@/app/play/[slug]/_games/game2048/logic";
@@ -30,9 +34,20 @@ function renderedTiles(tiles: Tile[]): RenderedTile[] {
 }
 
 export function Game2048(props: GameProps) {
-  const { state, move } = useGame2048(props);
+  const { state, bump, move } = useGame2048(props);
   useKeyboardDirection(move);
   const swipeHandlers = useSwipeDirection(move);
+  const boardRef = useRef<HTMLDivElement>(null);
+
+  // 大きな合体で盤面を弾ませる。タイルを作り直さないよう、クラスではなく Web Animations で動かす
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!bump || !board || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    board.animate([{ transform: "scale(1)" }, { transform: "scale(1.03)" }, { transform: "scale(1)" }], {
+      duration: 260,
+      easing: "ease-out",
+    });
+  }, [bump]);
 
   return (
     <div className="flex w-full flex-col items-center gap-3">
@@ -46,12 +61,22 @@ export function Game2048(props: GameProps) {
       <div
         role="application"
         aria-label={`2048 の盤面（スコア ${state.score}）`}
-        className="relative aspect-square w-full cursor-grab touch-none rounded-2xl bg-slate-300 p-(--gap) select-none [--gap:0.5rem] active:cursor-grabbing sm:[--gap:0.75rem]"
+        ref={boardRef}
+        className="relative aspect-square w-full cursor-grab touch-none overflow-hidden rounded-2xl bg-gradient-to-b from-slate-700 to-slate-800 p-(--gap) shadow-[inset_0_2px_8px_rgba(0,0,0,0.35)] select-none [--gap:0.5rem] active:cursor-grabbing sm:[--gap:0.75rem]"
         {...swipeHandlers}
+        // スマホでは指を離したときでないと音を鳴らせるようにならないので、押したときと離したときの両方で呼ぶ
+        onPointerDown={(event) => {
+          primeAudio();
+          swipeHandlers.onPointerDown(event);
+        }}
+        onPointerUp={() => {
+          primeAudio();
+          swipeHandlers.onPointerUp();
+        }}
       >
         <div className="grid size-full grid-cols-4 grid-rows-4 gap-(--gap)">
           {Array.from({ length: CELL_COUNT }, (_, index) => (
-            <div key={index} className="rounded-lg bg-slate-200/70" />
+            <div key={index} className="rounded-lg bg-slate-600/60 shadow-[inset_0_2px_4px_rgba(0,0,0,0.25)]" />
           ))}
         </div>
 
@@ -60,6 +85,7 @@ export function Game2048(props: GameProps) {
             <Tile2048 key={tile.id} tile={tile} kind={kind} />
           ))}
         </div>
+        {state.won && <Confetti count={WIN_CONFETTI_COUNT} />}
       </div>
     </div>
   );
