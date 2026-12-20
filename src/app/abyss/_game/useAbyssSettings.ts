@@ -10,12 +10,14 @@ export type AbyssMapMode = "corner" | "center" | "off";
 export type AbyssSettings = {
   // 効果音の音量（0〜100）
   volume: number;
+  // BGM の音量（0〜100）
+  bgm: number;
   // 画面の揺れ・光を抑える（スタート画面の背景の動きも止める）
   calm: boolean;
   mapMode: AbyssMapMode;
 };
 
-const DEFAULT_SETTINGS: AbyssSettings = { volume: 100, calm: false, mapMode: "corner" };
+const DEFAULT_SETTINGS: AbyssSettings = { volume: 100, bgm: 60, calm: false, mapMode: "corner" };
 
 // 保存がなければ、画面の揺れ・光を抑えるかは OS の動きを減らす設定に合わせる
 function readSettings(): AbyssSettings {

@@ -1,13 +1,15 @@
 /* eslint-disable */
 // @ts-nocheck -- 試作（doc-repo/06-games/abyss/prototype.html）から、見た目と動きを変えないようにほぼそのまま移した。型付けと分割は次の段階で行う
 // 深淵の墓標のゲーム本体。root の中の決まった id の要素（AbyssGame.tsx が出す）を使って動く。
-// opts: { volume: 0〜100, calm: 画面の揺れ・光を抑えるか }。初めはキー入力を受け付けない（スタート画面の間）。
+// opts: { volume: 効果音 0〜100, bgm: BGM 0〜100, calm: 画面の揺れ・光を抑えるか }。初めはキー入力を受け付けない（スタート画面の間）。
 // onPause: Esc などで一時停止したとき。onTitle: 拠点の「スタート画面へ」を押したとき
 // 戻り値の stop を呼ぶと、描画の繰り返し・キー入力・大きさの監視を止める。ほかはスタート画面の設定から呼ぶ
 export function startAbyss(root, opts = {}) {
   let mapMode = opts.mapMode || "corner",
     inputOn = false,
     vol = (opts.volume ?? 100) / 100,
+    // BGM の音量（0〜1）
+    musVol = (opts.bgm ?? 60) / 100,
     calm = !!opts.calm;
   const offs = [];
   const on = (t, ev, fn) => {
@@ -1277,6 +1279,9 @@ export function startAbyss(root, opts = {}) {
     pierce: { t: "一筋", d: "矢が敵を貫く", only: "bow" },
     grave: { t: "弔い", d: "墓標の近くで攻撃力 +60%" },
   };
+  // 金の量の深さによる伸び。1階で0.6、10階で約1.4、30階で約3.2、50階で約5（2026-12-20 に、入りすぎていたので下げた。
+  // 前は「階そのもの」を掛けていて、地下30階では1階で約8000入っていた）
+  const gf = (n) => (1 + 0.15 * (n - 1)) * 0.6;
   function rollRar(n, boost = 0) {
     const w = [60, 25 + n * 0.5, 10 + n * 0.6, 3 + n * 0.35, 0.6 + n * 0.2];
     if (boost) {
@@ -1328,7 +1333,8 @@ export function startAbyss(root, opts = {}) {
       aff,
       skill,
       name,
-      value: Math.round((atk * 4 + aff.length * 10) * (1 + rar * 0.8)),
+      // 売値（倉庫があふれたとき・拠点で売るとき）。2026-12-20 に半分にした
+      value: Math.max(1, Math.round((atk * 4 + aff.length * 10) * (1 + rar * 0.8) * 0.5)),
     };
   }
   const affText = (f) =>
@@ -1423,6 +1429,8 @@ export function startAbyss(root, opts = {}) {
     TCOL = ["#d9d4c7", "#5aa9ff", "#ffa62b"];
   // 持っていて、今の武器で効く祝福か（武器だけの祝福は、その武器を持っているときだけ効く）
   const has = (k) => P.bl.includes(k) && (!BL[k].only || BL[k].only === P.w.type);
+  // 今の武器で、まだ授かれる祝福が残っているか
+  const blessLeft = () => BLESS.some((b) => !P.bl.includes(b.k) && (!b.only || b.only === P.w.type));
   const sysN = (sy) => P.bl.filter((k) => BL[k].sys === sy && has(k)).length;
   const res = (sy) => sy !== "weapon" && sy !== "any" && sysN(sy) >= 2;
   const wname = (w) => w.name + (w.lv ? ` +${w.lv}` : "");
@@ -1534,6 +1542,343 @@ export function startAbyss(root, opts = {}) {
       o.stop(t + d + 0.02);
     } catch (e) {}
   }
+
+  /* ---------- BGM ---------- */
+  // WebAudio でその場で鳴らす。曲は拠点・エリア5つ（10階ごと）・ボス戦（中ボスも）の7つ。
+  // 和音の進行・伴奏・太鼓の形は曲ごとに手で決め、旋律は曲ごとの種から決まった形で作る（いつ聞いても同じ曲）。
+  // 旋律は後半で前半をくり返し、3周に1周は旋律を休んで伴奏だけにする
+  const SCALES = {
+    major: [0, 2, 4, 5, 7, 9, 11],
+    minor: [0, 2, 3, 5, 7, 8, 10],
+    dorian: [0, 2, 3, 5, 7, 9, 10],
+    phryg: [0, 1, 3, 5, 7, 8, 10],
+    lydian: [0, 2, 4, 6, 7, 9, 11],
+    locr: [0, 1, 3, 5, 6, 8, 10],
+    hminor: [0, 2, 3, 5, 7, 8, 11],
+  };
+  // bass/arp/drum の形は16分音符16個ぶん。bass: R 根音・5 五度・O 1オクターブ上・- 伸ばす。arp: 数字は和音の何番目の音か
+  const SONGS = {
+    // 拠点: 焚き火のそばのような、ゆったりした長調
+    base: {
+      bpm: 76,
+      root: 55,
+      sc: "major",
+      prog: [0, 4, 5, 3, 0, 4, 3, 4],
+      lead: {
+        w: "triangle",
+        o: 12,
+        g: 0.05,
+        rhy: ["x...x...x.x.....", "x.....x.x...x...", "x...x.x.x.......", "x.x.x...x...x..."],
+      },
+      arp: { w: "triangle", g: 0.03, o: 12, pat: "0.1.2.1.0.1.2.1." },
+      bass: { w: "triangle", g: 0.09, pat: "R-------5-------" },
+      echo: 0.25,
+      seed: 3,
+    },
+    // 1〜10階 石の地下墓地: 静かで少し不気味な短調。遠くで鳴る足音のような太鼓
+    a0: {
+      bpm: 88,
+      root: 50,
+      sc: "minor",
+      prog: [0, 5, 6, 0, 3, 5, 4, 4],
+      lead: {
+        w: "square",
+        o: 12,
+        g: 0.022,
+        cut: 1800,
+        rhy: ["x.....x.x.......", "x...x...x...x...", "x.x...x.....x...", "x.......x.x.x..."],
+      },
+      arp: { w: "square", g: 0.012, o: 0, cut: 1200, pat: "0..2..1.0..2..3." },
+      bass: { w: "triangle", g: 0.1, pat: "R-------R---5---" },
+      drum: { g: 0.6, k: "x.......x.......", h: "....x.......x..." },
+      echo: 0.25,
+      seed: 7,
+    },
+    // 11〜20階 苔の水路: やわらかい音と、ときどき落ちる水滴
+    a1: {
+      bpm: 80,
+      root: 52,
+      sc: "dorian",
+      prog: [0, 3, 0, 6, 0, 3, 5, 4],
+      lead: {
+        w: "sine",
+        o: 12,
+        g: 0.05,
+        rhy: ["x.....x.....x...", "x...x.......x...", "x.x.....x.......", "x.....x.x.x....."],
+      },
+      arp: { w: "triangle", g: 0.02, o: 12, pat: "0...2...3...2..." },
+      pad: { w: "sine", g: 0.02 },
+      bass: { w: "sine", g: 0.11, pat: "R-----R---5-----" },
+      drum: { g: 0.4, h: "..x...x...x...x." },
+      drip: 0.05,
+      echo: 0.35,
+      seed: 13,
+    },
+    // 21〜30階 溶岩の炉: 速く重い。刻む低音と太鼓
+    a2: {
+      bpm: 116,
+      root: 45,
+      sc: "phryg",
+      prog: [0, 0, 1, 0, 0, 0, 6, 1],
+      lead: {
+        w: "square",
+        o: 24,
+        g: 0.022,
+        cut: 2500,
+        rhy: ["x.x.x...x.x.x...", "x...x...x.x.x.x.", "x.x...x.x...x...", "xx..x...x...x..."],
+      },
+      bass: { w: "sawtooth", g: 0.06, cut: 700, pat: "R.RR.R.RR.R.5.R." },
+      drum: { g: 1, k: "x...x...x...x...", s: "....x.......x.x.", h: "..x...x...x...x." },
+      echo: 0.1,
+      seed: 21,
+    },
+    // 31〜40階 氷の聖堂: ゆっくり、鐘のような高い音と長い響き
+    a3: {
+      bpm: 68,
+      root: 52,
+      sc: "lydian",
+      prog: [0, 1, 0, 1, 5, 4, 3, 4],
+      lead: {
+        w: "triangle",
+        o: 12,
+        g: 0.04,
+        max: 6,
+        rhy: ["x.......x.......", "x.....x.x.......", "x...........x...", "x.......x...x..."],
+      },
+      arp: { w: "sine", g: 0.035, o: 24, len: 4, pat: "0.2.3.2.1.2.3.2." },
+      pad: { w: "triangle", g: 0.018, cut: 1500 },
+      bass: { w: "sine", g: 0.09, pat: "R---------------" },
+      echo: 0.42,
+      seed: 31,
+    },
+    // 41〜50階 深淵: 低いうなりと心臓の音。旋律はまばら
+    a4: {
+      bpm: 58,
+      root: 47,
+      sc: "locr",
+      prog: [0, 1, 0, 1, 0, 4, 3, 1],
+      lead: {
+        w: "sine",
+        o: 12,
+        g: 0.035,
+        max: 8,
+        rhy: ["x...............", "x.......x.......", "........x.......", "x.....x........."],
+      },
+      pad: { w: "sawtooth", g: 0.022, cut: 450 },
+      bass: { w: "sine", g: 0.11, pat: "R---------------" },
+      drum: { g: 0.7, k: "x..x............" },
+      echo: 0.45,
+      seed: 41,
+    },
+    // ボス戦: 速い和声的短音階。休みなく刻む
+    boss: {
+      bpm: 148,
+      root: 52,
+      sc: "hminor",
+      prog: [0, 5, 3, 4, 0, 5, 1, 4],
+      lead: {
+        w: "square",
+        o: 12,
+        g: 0.03,
+        cut: 3000,
+        rhy: ["x.x.x.x.x...x...", "x...x.x.x.x.x.x.", "x.xxx...x.x.x...", "x.x.x...xxx.x..."],
+      },
+      arp: { w: "square", g: 0.014, o: 12, cut: 2000, len: 1, pat: "0123012301230123" },
+      bass: { w: "sawtooth", g: 0.06, cut: 900, pat: "RORORORORORORORO" },
+      drum: { g: 1, k: "x...x...x...x...", s: "....x.......x...", h: "x.x.x.x.x.x.x.x." },
+      echo: 0.08,
+      seed: 51,
+    },
+  };
+  // 旋律を作る。強拍（1拍目・3拍目）は和音の音、ほかは前の音から少し動く。前半の終わりと最後の小節は1音を伸ばす
+  function melody(S) {
+    const r = mulberry(S.seed),
+      L = S.prog.length,
+      bars = [];
+    let p = 7;
+    for (let b = 0; b < L * 2; b++) {
+      if (b >= L && b < L * 2 - 1) {
+        bars.push(bars[b - L]);
+        continue;
+      }
+      const deg = S.prog[b % L],
+        rh = S.lead.rhy[Math.floor(r() * S.lead.rhy.length)],
+        end = b === L - 1 || b === L * 2 - 1,
+        on = [],
+        notes = [];
+      for (let i = 0; i < 16; i++) if (rh[i] === "x") on.push(i);
+      on.forEach((st, k) => {
+        if (end && k > 0) return;
+        if (st % 8 === 0 || end) {
+          const ct = [deg, deg + 2, deg + 4, deg + 7, deg - 3].filter((i) => i >= 2 && i <= 12);
+          ct.sort((a, c) => Math.abs(a - p) - Math.abs(c - p));
+          p = end ? ct[0] : ct[Math.floor(r() * Math.min(2, ct.length))];
+        } else p = Math.max(2, Math.min(12, p + [-1, 1, -1, 1, -2, 2, 0][Math.floor(r() * 7)]));
+        const nx = end ? 16 : (on[k + 1] ?? 16);
+        notes.push({ s: st, p, d: Math.min(S.lead.max || 4, nx - st) });
+      });
+      bars.push(notes);
+    }
+    return bars;
+  }
+  const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  function tone(dst, f, t, d, w, g, a = 0.01, cut = 0) {
+    const o = ac.createOscillator(),
+      v = ac.createGain();
+    o.type = w;
+    o.frequency.setValueAtTime(f, t);
+    v.gain.setValueAtTime(0.0001, t);
+    v.gain.exponentialRampToValueAtTime(g, t + a);
+    v.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(d, a + 0.02));
+    let n = o;
+    if (cut) {
+      const fl = ac.createBiquadFilter();
+      fl.type = "lowpass";
+      fl.frequency.value = cut;
+      o.connect(fl);
+      n = fl;
+    }
+    n.connect(v).connect(dst);
+    o.start(t);
+    o.stop(t + d + 0.05);
+  }
+  let noiseBuf = null;
+  function noise(dst, t, d, g, type, f) {
+    if (!noiseBuf) {
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const c = noiseBuf.getChannelData(0);
+      for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1;
+    }
+    const src = ac.createBufferSource(),
+      fl = ac.createBiquadFilter(),
+      v = ac.createGain();
+    src.buffer = noiseBuf;
+    fl.type = type;
+    fl.frequency.value = f;
+    v.gain.setValueAtTime(g, t);
+    v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    src.connect(fl).connect(v).connect(dst);
+    src.start(t);
+    src.stop(t + d + 0.02);
+  }
+  function kick(dst, t, g) {
+    const o = ac.createOscillator(),
+      v = ac.createGain();
+    o.frequency.setValueAtTime(110, t);
+    o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
+    v.gain.setValueAtTime(0.14 * g, t);
+    v.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(v).connect(dst);
+    o.start(t);
+    o.stop(t + 0.2);
+  }
+  // 16分音符1つぶんを鳴らす
+  function playStep(m, n, t) {
+    const S = m.s,
+      st = n % 16,
+      bar = Math.floor(n / 16),
+      L = S.prog.length,
+      deg = S.prog[bar % L],
+      sd = 60 / S.bpm / 4,
+      sc = SCALES[S.sc],
+      semi = (i) => sc[((i % 7) + 7) % 7] + 12 * Math.floor(i / 7),
+      chord = [deg, deg + 2, deg + 4, deg + 7].map((i) => S.root + semi(i)),
+      dry = m.g,
+      wet = m.e || m.g;
+    if (S.bass) {
+      const c = S.bass.pat[st];
+      if (c !== "." && c !== "-") {
+        let len = 1;
+        while (st + len < 16 && S.bass.pat[st + len] === "-") len++;
+        const mm = (c === "5" ? chord[2] : chord[0]) - 12 + (c === "O" ? 12 : 0);
+        tone(dry, hz(mm), t, sd * len * 0.95, S.bass.w, S.bass.g, 0.01, S.bass.cut || 0);
+      }
+    }
+    if (S.pad && st === 0)
+      for (const mm of chord.slice(0, 3)) tone(wet, hz(mm), t, sd * 16, S.pad.w, S.pad.g, 0.4, S.pad.cut || 0);
+    if (S.arp) {
+      const c = S.arp.pat[st];
+      if (c >= "0" && c <= "3")
+        tone(wet, hz(chord[+c] + S.arp.o), t, sd * (S.arp.len || 2), S.arp.w, S.arp.g, 0.005, S.arp.cut || 0);
+    }
+    if (Math.floor(bar / (L * 2)) % 3 !== 2)
+      for (const no of m.mel[bar % m.mel.length])
+        if (no.s === st)
+          tone(wet, hz(S.root + S.lead.o + semi(no.p)), t, sd * no.d * 0.9, S.lead.w, S.lead.g, 0.01, S.lead.cut || 0);
+    if (S.drum) {
+      const D = S.drum;
+      if (D.k && D.k[st] === "x") kick(dry, t, D.g);
+      if (D.s && D.s[st] === "x") noise(dry, t, 0.12, 0.05 * D.g, "bandpass", 1800);
+      if (D.h && D.h[st] === "x") noise(dry, t, 0.035, 0.02 * D.g, "highpass", 7000);
+    }
+    if (S.drip && Math.random() < S.drip) tone(wet, hz(S.root + 36 + sc[R(7)]), t, 0.15, "sine", 0.025);
+  }
+  let musBus = null,
+    mus = null;
+  function startSong(key) {
+    const S = SONGS[key],
+      g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, ac.currentTime);
+    g.gain.setTargetAtTime(1, ac.currentTime, 0.5);
+    g.connect(musBus);
+    let e = null;
+    if (S.echo) {
+      // 響き: 付点8分の遅れで、少しずつ小さくなってくり返す
+      e = ac.createGain();
+      const dl = ac.createDelay(2),
+        fb = ac.createGain();
+      dl.delayTime.value = (60 / S.bpm) * 0.75;
+      fb.gain.value = S.echo;
+      e.connect(g);
+      e.connect(dl);
+      dl.connect(fb);
+      fb.connect(dl);
+      dl.connect(g);
+    }
+    return { key, s: S, g, e, n: 0, t: ac.currentTime + 0.1, mel: S.mel || (S.mel = melody(S)) };
+  }
+  // 今流す曲。拠点では拠点の曲、倒れたら止める、ボスと戦っている間はボス戦の曲、ほかはエリアの曲
+  function bgmWant() {
+    if (!musVol || mode === "dead") return null;
+    if (mode === "base" || mode === "home") return "base";
+    return bossOn && boss && !boss.dead ? "boss" : "a" + area;
+  }
+  // 毎フレーム呼ぶ。曲が変わったら1秒ほどで入れ替え、0.2秒先までの音を予約する。一時停止の間は小さくする
+  function bgmTick() {
+    if (!ac || ac.state !== "running") return;
+    if (!musBus) {
+      musBus = ac.createGain();
+      musBus.connect(ac.destination);
+    }
+    musBus.gain.setTargetAtTime(musVol * 0.6 * (mode === "pause" ? 0.35 : 1), ac.currentTime, 0.1);
+    const want = bgmWant();
+    if ((mus ? mus.key : null) !== want) {
+      if (mus) {
+        const old = mus.g;
+        old.gain.setTargetAtTime(0.0001, ac.currentTime, 0.4);
+        setTimeout(() => old.disconnect(), 3000);
+      }
+      mus = want ? startSong(want) : null;
+    }
+    if (!mus) return;
+    // タブを離れていた間に遅れた分は、飛ばして今から鳴らす
+    if (mus.t < ac.currentTime - 0.1) mus.t = ac.currentTime + 0.05;
+    const sd = 60 / mus.s.bpm / 4;
+    while (mus.t < ac.currentTime + 0.2) {
+      playStep(mus, mus.n, mus.t);
+      mus.n++;
+      mus.t += sd;
+    }
+  }
+  // ブラウザは、クリックかキーを押すまで音を出させない。最初に押したときに音の準備をする
+  const wakeAudio = () => {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === "suspended") ac.resume();
+    } catch (e) {}
+  };
+  on(window, "pointerdown", wakeAudio);
+  on(window, "keydown", wakeAudio);
 
   /* ---------- sample data for "other players" ---------- */
   const NAMES = [
@@ -2195,7 +2540,7 @@ export function startAbyss(root, opts = {}) {
       dmg: b.dmg,
       r: b.r,
       fly: b.fly,
-      gold: b.g * n,
+      gold: Math.max(1, Math.round(b.g * gf(n))),
       t: Math.random() * 3,
       kx: 0,
       ky: 0,
@@ -2386,7 +2731,7 @@ export function startAbyss(root, opts = {}) {
         msg: fakeMsg(),
         taken: gone,
         takenBy: gone ? pick(NAMES) : null,
-        loot: rnd() < 0.5 ? { gold: n * (8 + R(12)) } : { potion: 1 },
+        loot: rnd() < 0.5 ? { gold: Math.round(gf(n) * (8 + R(12))) } : { potion: 1 },
       });
     }
     decor = [];
@@ -2627,7 +2972,7 @@ export function startAbyss(root, opts = {}) {
     );
     for (let i = 0; i < 14; i++) {
       const a = Math.random() * 6.28;
-      coins.push({ x: e.x, y: e.y, v: floor * 3, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, t: 0 });
+      coins.push({ x: e.x, y: e.y, v: Math.round(gf(floor) * 8), vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, t: 0 });
     }
     for (const f of foes)
       if (f !== e && !f.dead) {
@@ -2756,7 +3101,7 @@ export function startAbyss(root, opts = {}) {
           else {
             o.on = false;
             o.done = true;
-            evReward(o, floor * 40);
+            evReward(o, gf(floor) * 120);
             banner(`<span style="color:${EVS.trial.c}">試練を越えた</span>`, "秘宝以上の武器が現れた");
             log("試練を越えた", EVS.trial.c);
           }
@@ -2769,7 +3114,7 @@ export function startAbyss(root, opts = {}) {
       } else if (!left) {
         o.on = false;
         o.done = true;
-        evReward(o, floor * 30);
+        evReward(o, gf(floor) * 100);
         log("呪いが解け、宝箱が開いた", EVS.cchest.c);
       }
     }
@@ -2786,9 +3131,9 @@ export function startAbyss(root, opts = {}) {
     if (!o.goods) {
       const w = makeWeapon(floor, Math.max(2, rollRar(floor, 1)));
       o.goods = [
-        { k: "pot", p: 20 + floor * 15 },
-        { k: "wep", w, p: [0, 0, 40, 90, 200][w.rar] * floor },
-        { k: "bless", p: 40 + floor * 25 },
+        { k: "pot", p: Math.round(30 * gf(floor)) },
+        { k: "wep", w, p: Math.round([0, 0, 100, 250, 600][w.rar] * gf(floor)) },
+        { k: "bless", p: Math.round(70 * gf(floor)) },
         { k: "whet" },
       ];
     }
@@ -2983,7 +3328,7 @@ export function startAbyss(root, opts = {}) {
           r < 0.2
             ? { weapon: makeWeapon(n, rollRar(n)) }
             : r < 0.6
-              ? { gold: n * (6 + R(12)) }
+              ? { gold: Math.round(gf(n) * (6 + R(12))) }
               : r < 0.82
                 ? { potion: 1 }
                 : {},
@@ -3022,7 +3367,7 @@ export function startAbyss(root, opts = {}) {
         coins.push({
           x: p.x + R(9) - 4,
           y: p.y + R(9) - 4,
-          v: n * (1 + R(3)) * (fmod && fmod.k === "gold" ? 2 : 1),
+          v: Math.max(1, Math.round(gf(n) * (1 + R(3)))) * (fmod && fmod.k === "gold" ? 2 : 1),
           vx: 0,
           vy: 0,
           t: Math.random() * 6,
@@ -3037,12 +3382,13 @@ export function startAbyss(root, opts = {}) {
       const p = spot(10);
       chests.push({ kind: "chest", x: p.x, y: p.y, open: false });
     }
-    // 祭壇: 潜り始めた階は必ず（すぐ近くに）、ほかの階は40%。代償の祭壇は地下3階から12%
+    // 祭壇は1つの階に1つまで。潜り始めた階は必ず（すぐ近くに）、ほかの階は30%（地下3階からは、そのうち4分の1が代償の祭壇）。
+    // 授かれる祝福が残っていなければ置かない
     if (firstAltar) {
       firstAltar = false;
       altars.push({ kind: "altar", tier: "normal", ...nearSpot(P.x, P.y, 18) });
-    } else if (Math.random() < 0.4) altars.push({ kind: "altar", tier: "normal", ...spot(8) });
-    if (n >= 3 && Math.random() < 0.12) altars.push({ kind: "altar", tier: "curse", ...spot(8) });
+    } else if (blessLeft() && Math.random() < 0.3)
+      altars.push({ kind: "altar", tier: n >= 3 && Math.random() < 0.25 ? "curse" : "normal", ...spot(8) });
     if (n >= 2 && Math.random() < 0.5) evs.push({ kind: "ev", t: rollEv(n), ...spot(8) });
     items = [];
     shots = [];
@@ -3341,7 +3687,9 @@ export function startAbyss(root, opts = {}) {
       burst(e.x, e.y - 6, elC(e), 24, 140);
       rings.push({ x: e.x, y: e.y, t: 0, T: 0.5, r: 30, c: elC(e) });
       log(`エリート「${e.ename}」を倒した`, elC(e));
-      if (Math.random() < 0.25) altars.push({ kind: "altar", tier: "normal", ...nearSpot(e.x, e.y, 16) });
+      // 祭壇はその階にまだなく、授かれる祝福が残っているときだけ
+      if (Math.random() < 0.25 && !altars.length && blessLeft())
+        altars.push({ kind: "altar", tier: "normal", ...nearSpot(e.x, e.y, 16) });
       if (elHas(e, "bomb")) warns.push({ x: e.x, y: e.y, r: 34, t: 0.8, max: 0.8, dmg: 2, c: ELITE.bomb.c, fire: 1 });
     } else if (Math.random() < (e.b.big ? 0.16 : 0.06)) dropWeapon(e.x, e.y, makeWeapon(floor, rollRar(floor)));
     if (e.b.split)
@@ -3572,7 +3920,14 @@ export function startAbyss(root, opts = {}) {
       dropWeapon(o.x, o.y + 4, w);
       for (let c = 0; c < 4; c++) {
         const a = Math.random() * 6.28;
-        coins.push({ x: o.x, y: o.y, v: floor * (1 + R(3)), vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, t: 0 });
+        coins.push({
+          x: o.x,
+          y: o.y,
+          v: Math.max(1, Math.round(gf(floor) * (1 + R(3)))),
+          vx: Math.cos(a) * 60,
+          vy: Math.sin(a) * 60,
+          t: 0,
+        });
       }
     } else readTomb(o);
   }
@@ -3944,8 +4299,14 @@ export function startAbyss(root, opts = {}) {
     altar = o;
     if (!o.opts) o.opts = rollBless(o.tier);
     if (!o.opts.length) {
+      // 祝福を取りきったときは、そのことを知らせて閉じるだけ
       o.used = true;
-      return log("もう授かれる祝福がない", "#a397ad");
+      mode = "bless";
+      for (const k in K) K[k] = false;
+      panel.innerHTML = `<h2>祭壇</h2><p>授かれる祝福は、もう残っていない（今の武器で選べる祝福を、すべて持っている）。</p><button class="go" data-a="bleave">閉じる（Esc）</button>`;
+      ov.classList.add("on");
+      panel.querySelector("button").focus();
+      return;
     }
     for (const k in K) K[k] = false;
     showAltar();
@@ -4936,7 +5297,9 @@ export function startAbyss(root, opts = {}) {
             : o.kind === "altar"
               ? o.tier === "curse"
                 ? "<kbd>E</kbd> 代償の祭壇に祈る（最大ハート −1 で大きな祝福）"
-                : `<kbd>E</kbd> ${o.tier === "boss" ? "ボスの" : ""}祭壇に祈る（祝福を選ぶ）`
+                : !o.opts && !blessLeft()
+                  ? "<kbd>E</kbd> 祭壇を調べる（授かれる祝福はもう残っていない）"
+                  : `<kbd>E</kbd> ${o.tier === "boss" ? "ボスの" : ""}祭壇に祈る（祝福を選ぶ）`
               : o.kind === "ev"
                 ? {
                     shop: "<kbd>E</kbd> 行商人と話す（買い物）",
@@ -6093,6 +6456,7 @@ export function startAbyss(root, opts = {}) {
     last = now;
     update(dt);
     draw();
+    bgmTick();
     if (mode === "play") {
       if (showMap) drawMap("full");
       else if (mapMode !== "off") drawMap(mapMode);
@@ -6148,6 +6512,9 @@ export function startAbyss(root, opts = {}) {
     },
     setVolume(n) {
       vol = n / 100;
+    },
+    setBgm(n) {
+      musVol = n / 100;
     },
     setCalm(b) {
       calm = b;

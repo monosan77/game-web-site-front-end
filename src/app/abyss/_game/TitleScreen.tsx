@@ -226,10 +226,25 @@ export function BackButton({ onClose }: { onClose: () => void }) {
 
 type FieldsProps = Pick<Props, "settings" | "onSettingsChange" | "fullscreen" | "onFullscreenChange">;
 
-// 音量・揺れ・地図・全画面の設定。スタート画面の設定と、ゲーム中の一時停止の設定で使う
+// BGM と効果音の音量・揺れ・地図・全画面の設定。スタート画面の設定と、ゲーム中の一時停止の設定で使う
 export function SettingsFields({ settings, onSettingsChange, fullscreen, onFullscreenChange }: FieldsProps) {
   return (
     <>
+      <div className="row">
+        <label htmlFor="abyss-bgm">BGM の音量</label>
+        <div className="volume">
+          <input
+            id="abyss-bgm"
+            type="range"
+            min={0}
+            max={100}
+            step={10}
+            value={settings.bgm}
+            onChange={(e) => onSettingsChange({ bgm: Number(e.target.value) })}
+          />
+          <span>{settings.bgm}%</span>
+        </div>
+      </div>
       <div className="row">
         <label htmlFor="abyss-volume">効果音の音量</label>
         <div className="volume">

@@ -69,6 +69,7 @@ export function AbyssGame() {
 
   useEffect(() => {
     ctlRef.current?.setVolume(settings.volume);
+    ctlRef.current?.setBgm(settings.bgm);
     ctlRef.current?.setCalm(settings.calm);
     ctlRef.current?.setMapMode(settings.mapMode);
   }, [settings, generation]);
