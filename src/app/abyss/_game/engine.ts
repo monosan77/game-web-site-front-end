@@ -6451,7 +6451,11 @@ export function startAbyss(root, opts = {}) {
     $("#hGold").textContent = playing ? P.gold : 0;
     $("#hPot").textContent = playing ? `${P.pot}/${POT_MAX}` : save.potions;
     const tl = (playing && P.tools) || save.tools;
-    $("#hTool").textContent = TOOLS.map((d) => `${d.short}${tl[d.k] || 0}`).join("・");
+    // 道具はアイコンと数（持っていない道具は薄く）
+    $("#hTool").innerHTML = TOOLS.map(
+      (d) =>
+        `<span class="hti${tl[d.k] ? "" : " none"}"><img src="${toolImg(d.k)}" alt="${d.name}" width="32" height="32">${tl[d.k] || 0}</span>`,
+    ).join("");
     $("#hBank").textContent = save.bank;
     const dt = $("#dbgTag");
     dt.style.display = save.debug ? "inline" : "none";

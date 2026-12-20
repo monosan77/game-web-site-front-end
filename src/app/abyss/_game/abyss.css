@@ -1359,6 +1359,23 @@
   color: var(--dim);
   font-size: 14px;
 }
+/* HUD の道具: アイコンと数。行の高さを変えないよう、上下をはみ出させる */
+#hTool {
+  display: inline-flex;
+  gap: 10px;
+  vertical-align: middle;
+}
+#hTool .hti {
+  display: inline-flex;
+  align-items: center;
+}
+#hTool .hti img {
+  margin: -9px 0 -9px -4px;
+  image-rendering: pixelated;
+}
+#hTool .hti.none {
+  opacity: 0.4;
+}
 #hBless b {
   margin-left: 4px;
 }
