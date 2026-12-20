@@ -114,6 +114,30 @@ test("潜り始めた階の祭壇で祝福を1つ選ぶと、HUD と一時停止
   await expect(page.getByRole("heading", { name: "祝福" })).toBeVisible();
 });
 
+test("行商人で回復薬を買うと、売り切れになり回復薬が1本増える（確認用のキーで出す）", async ({ page }) => {
+  await page.goto("/abyss/play");
+  await page.evaluate(() =>
+    localStorage.setItem("pikopla-abyss-v1", JSON.stringify({ debug: true, cheats: { keys: true } })),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: /続きから/ }).click();
+  await page.getByRole("button", { name: /地下1階から潜る/ }).click();
+  // 潜り始めた階の祭壇を先に使い、Y で金 +500、V で行商人を出す
+  await page.keyboard.press("e");
+  await page.keyboard.press("1");
+  await page.keyboard.press("y");
+  await page.keyboard.press("v");
+  await expect(page.locator("#prompt")).toContainText("行商人と話す");
+  await page.keyboard.press("e");
+  await expect(page.getByRole("heading", { name: "行商人" })).toBeVisible();
+  await expect(page.locator(".sgood")).toHaveCount(4);
+  await page.keyboard.press("1");
+  await expect(page.locator(".sgood").first()).toContainText("売り切れ");
+  await expect(page.locator("#hPot")).toHaveText("1");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "行商人" })).toBeHidden();
+});
+
 test.describe("スマホの幅", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

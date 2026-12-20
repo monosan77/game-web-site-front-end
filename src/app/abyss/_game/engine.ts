@@ -1749,6 +1749,8 @@ export function startAbyss(root, opts = {}) {
     altars = [],
     flames = [],
     decoy = null,
+    // 部屋の出来事（行商人・試練の石・癒しの泉・呪われた宝箱）
+    evs = [],
     // 足元に広がる光の輪（装備したとき・秘宝や伝説が出たとき）。t が負の間は出さない（遅れて出す）
     rings = [],
     // 伝説の武器が出たときの金色の光（画面全体）
@@ -2635,6 +2637,217 @@ export function startAbyss(root, opts = {}) {
     warns = [];
     eshots = [];
   }
+  // 部屋の出来事: 地下2階から、ボスの階を除いて半分の階に1つ置く。
+  // 行商人（持ち帰る金で買い物）・試練の石（40秒のうちに2回わく魔物を倒しきる）・
+  // 癒しの泉（体力が戻る。満タンなら最大ハート +1）・呪われた宝箱（守り手のエリートを倒すと開く）
+  const EVS = {
+    shop: { n: "行商人", w: 30, c: "#ffd36b" },
+    trial: { n: "試練の石", w: 30, c: "#ff6b6b" },
+    fount: { n: "癒しの泉", w: 25, c: "#7fe8cf" },
+    cchest: { n: "呪われた宝箱", w: 15, c: "#c08aff", from: 3 },
+  };
+  const TRIAL_T = 40;
+  function rollEv(n) {
+    const ks = Object.keys(EVS).filter((k) => !EVS[k].from || n >= EVS[k].from);
+    let r = Math.random() * ks.reduce((a, k) => a + EVS[k].w, 0);
+    for (const k of ks) if ((r -= EVS[k].w) < 0) return k;
+    return ks[0];
+  }
+  // 試練・呪われた宝箱で出す魔物（潜む手は出さない）。f.ev で出来事と結びつける
+  function evFoe(o, a, dist, elite) {
+    const pool = AREAS[area].pool.filter((t) => !FOE[t].lurk);
+    let p = { x: Math.round(o.x + Math.cos(a) * dist), y: Math.round(o.y + Math.sin(a) * dist) };
+    if (tileAt(p.x, p.y) !== 0 || blocked(p.x, p.y, 6)) p = nearSpot(o.x, o.y, dist);
+    const f = mkFoe(pick(pool), p.x, p.y, floor);
+    if (elite) makeElite(f, floor);
+    f.aware = true;
+    f.ev = o;
+    foes.push(f);
+    burst(p.x, p.y - 4, EVS[o.t].c, 10, 60);
+    return f;
+  }
+  // 試練と呪われた宝箱のごほうび: 秘宝以上の武器と金
+  function evReward(o, gold) {
+    dropWeapon(o.x, o.y + 6, makeWeapon(floor, Math.max(3, rollRar(floor, 1))));
+    for (let c = 0; c < 6; c++) {
+      const a = Math.random() * 6.28;
+      coins.push({ x: o.x, y: o.y, v: Math.round(gold / 6), vx: Math.cos(a) * 70, vy: Math.sin(a) * 70, t: 0 });
+    }
+    rings.push({ x: o.x, y: o.y, t: 0, T: 0.6, r: 34, c: EVS[o.t].c });
+    burst(o.x, o.y - 6, EVS[o.t].c, 20, 120);
+    [523, 784, 1047].forEach((f, i) => setTimeout(() => sfx(f, 0.14, "triangle", 0.045), i * 90));
+  }
+  function trialWave(o) {
+    o.wave++;
+    const c = Math.min(10, 4 + Math.floor(floor / 4)) + (o.wave === 2 ? 2 : 0);
+    for (let i = 0; i < c; i++)
+      evFoe(o, (i / c) * 6.28 + Math.random() * 0.5, 40 + R(30), o.wave === 2 && i === 0 && floor >= 6);
+    banner(`<span style="color:${EVS.trial.c}">試練 ${o.wave}/2</span>`, `残り ${Math.ceil(o.tl)} 秒`);
+    sfx(160, 0.35, "sawtooth", 0.04, 120);
+    shake = Math.max(shake, 3);
+  }
+  function useEv(o) {
+    if (o.t === "shop") return openShop(o);
+    if (o.t === "fount")
+      return ask(
+        "泉の水を飲みますか？",
+        P.hp >= ST.max
+          ? "体力が満タンなので、この回のあいだ最大ハートが1つ増える"
+          : "体力がすべて戻る（満タンのときに飲むと、最大ハートが1つ増える）",
+        () => {
+          o.used = true;
+          if (P.hp >= ST.max) {
+            P.mpen--;
+            applyWeapon(P.w);
+            P.hp = ST.max;
+            log("泉の力で、最大ハートが1つ増えた", EVS.fount.c);
+          } else {
+            P.hp = ST.max;
+            log("泉の水で、体力がすべて戻った", EVS.fount.c);
+          }
+          rings.push({ x: P.x, y: P.y, t: 0, T: 0.6, r: 28, c: EVS.fount.c });
+          for (let i = 0; i < 14; i++)
+            parts.push({
+              x: P.x + R(15) - 7,
+              y: P.y - R(6),
+              vx: 0,
+              vy: -30 - Math.random() * 30,
+              l: 0.7,
+              c: EVS.fount.c,
+              g: 0,
+            });
+          sfx(520, 0.3, "triangle", 0.05, 500);
+        },
+      );
+    if (o.t === "trial")
+      return ask(
+        "試練を始めますか？",
+        `${TRIAL_T} 秒のうちに、2回わき出る魔物を倒しきると、秘宝以上の武器が出る。間に合わなければ何も出ない`,
+        () => {
+          o.used = o.on = true;
+          o.wave = 0;
+          o.tl = TRIAL_T;
+          log("試練が始まった", EVS.trial.c);
+          trialWave(o);
+        },
+      );
+    const n = floor >= 11 ? 2 : 1;
+    ask(
+      "呪われた宝箱を開けますか？",
+      `守り手のエリートが ${n} 体現れる。倒しきると宝箱が開き、秘宝以上の武器と多めの金が出る`,
+      () => {
+        o.used = o.on = true;
+        for (let i = 0; i < n; i++) evFoe(o, i * 3.14 + Math.random(), 34, true);
+        log("宝箱の呪いが、守り手を呼び出した", EVS.cchest.c);
+        sfx(110, 0.5, "sawtooth", 0.045, 60);
+        shake = Math.max(shake, 4);
+      },
+    );
+  }
+  // 毎フレーム: 試練の時間と波、呪われた宝箱の守り手が残っているか
+  function evTick(dt) {
+    for (const o of evs) {
+      if (!o.on) continue;
+      const left = foes.some((f) => f.ev === o && !f.dead);
+      if (o.t === "trial") {
+        o.tl -= dt;
+        if (!left) {
+          if (o.wave < 2) trialWave(o);
+          else {
+            o.on = false;
+            o.done = true;
+            evReward(o, floor * 40);
+            banner(`<span style="color:${EVS.trial.c}">試練を越えた</span>`, "秘宝以上の武器が現れた");
+            log("試練を越えた", EVS.trial.c);
+          }
+        } else if (o.tl <= 0) {
+          o.on = false;
+          o.fail = true;
+          log("試練に失敗した（時間切れ）", "#a397ad");
+          sfx(150, 0.5, "triangle", 0.04, -80);
+        }
+      } else if (!left) {
+        o.on = false;
+        o.done = true;
+        evReward(o, floor * 30);
+        log("呪いが解け、宝箱が開いた", EVS.cchest.c);
+      }
+    }
+  }
+  // 行商人: 品は4つ、一つずつ。持ち帰る金（P.gold）で払う
+  const GOODS = {
+    pot: { t: "回復薬", d: "回復薬が1本増える" },
+    bless: { t: "祝福の巻物", d: "祝福を3つから1つ選ぶ（祭壇と同じ。選ばずに閉じると消える）" },
+    whet: { t: "砥石", d: "" },
+  };
+  const gPrice = (g) => (g.k === "whet" ? enhCost(P.w) * 2 : g.p);
+  let shop = null;
+  function openShop(o) {
+    if (!o.goods) {
+      const w = makeWeapon(floor, Math.max(2, rollRar(floor, 1)));
+      o.goods = [
+        { k: "pot", p: 20 + floor * 15 },
+        { k: "wep", w, p: [0, 0, 40, 90, 200][w.rar] * floor },
+        { k: "bless", p: 40 + floor * 25 },
+        { k: "whet" },
+      ];
+    }
+    shop = o;
+    for (const k in K) K[k] = false;
+    showShop();
+  }
+  function showShop() {
+    mode = "shop";
+    const o = shop;
+    panel.innerHTML = `<h2 style="color:${EVS.shop.c}">行商人</h2><p>「こんな深くまでようこそ。品は一つずつしかないよ」　代金は持ち帰る金から払う。今の所持金 <b>${P.gold}</b></p>
+  <div class="sgoods">${o.goods
+    .map((g, i) => {
+      const pr = gPrice(g),
+        max = g.k === "whet" && (P.w.lv || 0) >= ENH_MAX,
+        body =
+          g.k === "wep"
+            ? wcard(g.w, P.w)
+            : `<b>${GOODS[g.k].t}</b><small>${g.k === "whet" ? `装備中の ${wname(P.w)} を、その場で +${(P.w.lv || 0) + 1} に強化する` : GOODS[g.k].d}</small>`;
+      return `<div class="sgood${g.sold ? " sold" : ""}">${body}<button data-a="sbuy" data-i="${i}" ${g.sold || max || P.gold < pr ? "disabled" : ""}>${g.sold ? "売り切れ" : max ? "これ以上強化できない" : `買う（金 ${pr}）`}<kbd>${i + 1}</kbd></button></div>`;
+    })
+    .join("")}</div>
+  <button class="go" data-a="sclose">立ち去る（Esc）</button>`;
+    ov.classList.add("on");
+    (panel.querySelector('[data-a="sbuy"]:not([disabled])') || panel.querySelector('[data-a="sclose"]')).focus();
+  }
+  function closeShop() {
+    ov.classList.remove("on");
+    mode = "play";
+    shop = null;
+  }
+  function buy(i) {
+    const o = shop,
+      g = o && o.goods[i];
+    if (!g || g.sold) return;
+    const pr = gPrice(g);
+    if (P.gold < pr || (g.k === "whet" && (P.w.lv || 0) >= ENH_MAX)) return;
+    P.gold -= pr;
+    g.sold = true;
+    sfx(880, 0.08, "square", 0.03, 200);
+    setTimeout(() => sfx(1320, 0.1, "square", 0.03), 70);
+    if (g.k === "pot") (log("回復薬を買った（+1本）", "#ff8fb0"), P.pot++);
+    else if (g.k === "wep") {
+      closeShop();
+      dropWeapon(o.x + 14, o.y + 4, g.w);
+      log(`${g.w.name} を買った`, RCOL[g.w.rar]);
+      return;
+    } else if (g.k === "bless") {
+      closeShop();
+      log("祝福の巻物を開いた", "#c9a8ff");
+      openAltar({ kind: "altar", tier: "normal" });
+      return;
+    } else {
+      const r = enhance(P.w);
+      applyWeapon(P.w);
+      log(`砥石で ${wname(P.w)}：${r.out.join("・")}`, RCOL[P.w.rar]);
+    }
+    showShop();
+  }
   function genFloor(n) {
     torchOn = false;
     P.ret = 0;
@@ -2650,6 +2863,7 @@ export function startAbyss(root, opts = {}) {
     altars = [];
     flames = [];
     decoy = null;
+    evs = [];
     if (isBoss(n)) return bossGen(n, A);
     fmod = rnd() < 0.4 ? MODS[R(MODS.length)] : null;
     let d = null,
@@ -2829,6 +3043,7 @@ export function startAbyss(root, opts = {}) {
       altars.push({ kind: "altar", tier: "normal", ...nearSpot(P.x, P.y, 18) });
     } else if (Math.random() < 0.4) altars.push({ kind: "altar", tier: "normal", ...spot(8) });
     if (n >= 3 && Math.random() < 0.12) altars.push({ kind: "altar", tier: "curse", ...spot(8) });
+    if (n >= 2 && Math.random() < 0.5) evs.push({ kind: "ev", t: rollEv(n), ...spot(8) });
     items = [];
     shots = [];
     eshots = [];
@@ -3181,7 +3396,7 @@ export function startAbyss(root, opts = {}) {
     [
       "keys",
       "確認用のキー",
-      "N ですぐ下の階へ・G で無敵の切り替え・L で伝説の武器を落とす・H で近くに敵を出す・B で近くに祭壇を出す・U で近くにエリートを出す",
+      "N ですぐ下の階へ・G で無敵の切り替え・L で伝説の武器を落とす・H で近くに敵を出す・B で近くに祭壇を出す・U で近くにエリートを出す・V で近くに部屋の出来事を出す・Y で持ち帰る金 +500",
       "キー",
     ],
     ["info", "敵の情報を出す", "敵の上に体力・攻撃力・次の攻撃までの秒数を出す", "情報"],
@@ -3302,7 +3517,14 @@ export function startAbyss(root, opts = {}) {
   function nearest() {
     let best = null,
       bd = 20;
-    for (const o of [stairs, portal, ...tombs, ...chests.filter((c) => !c.open), ...altars.filter((a) => !a.used)]) {
+    for (const o of [
+      stairs,
+      portal,
+      ...tombs,
+      ...chests.filter((c) => !c.open),
+      ...altars.filter((a) => !a.used),
+      ...evs.filter((v) => !v.used),
+    ]) {
       if (!o) continue;
       const d = Math.hypot(o.x - P.x, o.y - P.y);
       if (d < bd) {
@@ -3341,6 +3563,7 @@ export function startAbyss(root, opts = {}) {
     } else if (o.kind === "portal")
       ask("地上へ戻りますか？", `今回の分（金 ${P.gold}・武器 ${P.bag.length} 本）を持ち帰って、拠点に戻る`, goHome);
     else if (o.kind === "altar") openAltar(o);
+    else if (o.kind === "ev") useEv(o);
     else if (o.kind === "chest") {
       o.open = true;
       sfx(520, 0.12, "square", 0.03, 300);
@@ -4008,6 +4231,8 @@ export function startAbyss(root, opts = {}) {
     } else if (a === "bclose") return closeBag();
     else if (a === "bpick") return pickBless(b.dataset.k);
     else if (a === "bleave") return closeAltar();
+    else if (a === "sbuy") return buy(+b.dataset.i);
+    else if (a === "sclose") return closeShop();
     else if (a === "breroll") {
       if (altar && P.gold >= rrCost()) {
         P.gold -= rrCost();
@@ -4040,6 +4265,7 @@ export function startAbyss(root, opts = {}) {
 
   /* ---------- input ---------- */
   const K = {};
+  let dbgEv = 0;
   on(window, "keydown", (e) => {
     if (!inputOn) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -4081,6 +4307,11 @@ export function startAbyss(root, opts = {}) {
       else if (altar && "123".includes(k) && altar.opts[+k - 1]) pickBless(altar.opts[+k - 1]);
       return;
     }
+    if (mode === "shop") {
+      if (k === "Escape") closeShop();
+      else if ("1234".includes(k)) buy(+k - 1);
+      return;
+    }
     if (mode === "confirm") {
       // ボタンにフォーカスがあるときの Enter はそのボタンを押す（ブラウザに任せる）
       const onBtn =
@@ -4117,6 +4348,13 @@ export function startAbyss(root, opts = {}) {
       makeElite(f, floor);
       f.aware = true;
       foes.push(f);
+    }
+    // 確認用: 持ち帰る金を 500 増やす（行商人を試すため）
+    if (cheat("keys") && k === "y") P.gold += 500;
+    // 確認用: すぐ近くに部屋の出来事を出す（押すたびに 行商人→試練→泉→呪われた宝箱）
+    if (cheat("keys") && k === "v") {
+      const ks = Object.keys(EVS);
+      evs.push({ kind: "ev", t: ks[dbgEv++ % ks.length], ...nearSpot(P.x, P.y, 16) });
     }
     // 確認用: すぐ近くに祭壇を出す（祝福を試すため）
     if (cheat("keys") && k === "b") altars.push({ kind: "altar", tier: "normal", ...nearSpot(P.x, P.y, 14) });
@@ -4622,6 +4860,7 @@ export function startAbyss(root, opts = {}) {
         hurt(e.state === 2 || (b.boss && e.mv === "charge" && e.ph === 1) ? edmg(e) : 1, ux, uy);
     }
     reap();
+    evTick(dt);
     for (const s of eshots) {
       s.l -= dt;
       s.x += s.vx * dt;
@@ -4698,9 +4937,16 @@ export function startAbyss(root, opts = {}) {
               ? o.tier === "curse"
                 ? "<kbd>E</kbd> 代償の祭壇に祈る（最大ハート −1 で大きな祝福）"
                 : `<kbd>E</kbd> ${o.tier === "boss" ? "ボスの" : ""}祭壇に祈る（祝福を選ぶ）`
-              : o.kind === "chest"
-                ? "<kbd>E</kbd> 宝箱を開ける"
-                : "<kbd>E</kbd> 墓標を調べる";
+              : o.kind === "ev"
+                ? {
+                    shop: "<kbd>E</kbd> 行商人と話す（買い物）",
+                    trial: "<kbd>E</kbd> 試練の石に触れる（試練を始める）",
+                    fount: "<kbd>E</kbd> 癒しの泉の水を飲む",
+                    cchest: "<kbd>E</kbd> 呪われた宝箱を開ける（守り手が出る）",
+                  }[o.t]
+                : o.kind === "chest"
+                  ? "<kbd>E</kbd> 宝箱を開ける"
+                  : "<kbd>E</kbd> 墓標を調べる";
     } else pr.style.display = "none";
   }
   function updFx(dt) {
@@ -4930,6 +5176,96 @@ export function startAbyss(root, opts = {}) {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(x - 1, y - 12 + b, 2, 2);
     if (Math.random() < 0.15) parts.push({ x: o.x + R(9) - 4, y: o.y - 10, vx: 0, vy: -20, l: 0.6, c, g: 0 });
+  }
+  // 部屋の出来事の見た目
+  function drawEv(o, x, y) {
+    x = Math.round(x);
+    y = Math.round(y);
+    const c = EVS[o.t].c;
+    if (o.t === "shop") {
+      // 行商人: 緑の外套と頭巾、背中の荷、手に提げたランタン
+      shadow(x, y + 4, 7);
+      ctx.fillStyle = "#5a4030";
+      ctx.fillRect(x + 2, y - 11, 6, 9);
+      ctx.fillStyle = "#7a5a40";
+      ctx.fillRect(x + 3, y - 10, 4, 3);
+      ctx.fillStyle = "#3a5a4a";
+      ctx.fillRect(x - 5, y - 8, 9, 11);
+      ctx.fillRect(x - 4, y - 14, 7, 7);
+      ctx.fillStyle = "#4e7560";
+      ctx.fillRect(x - 4, y - 8, 2, 10);
+      ctx.fillRect(x - 4, y - 14, 7, 1);
+      ctx.fillStyle = "#151018";
+      ctx.fillRect(x - 3, y - 12, 5, 4);
+      ctx.fillStyle = "#ffe08a";
+      ctx.fillRect(x - 2, y - 11, 1, 1);
+      ctx.fillRect(x + 1, y - 11, 1, 1);
+      const b = Math.round(Math.sin(time * 2) * 0.6);
+      ctx.fillStyle = "#3a3448";
+      ctx.fillRect(x - 8, y - 4 + b, 3, 1);
+      ctx.fillStyle = c;
+      ctx.fillRect(x - 8, y - 3 + b, 3, 3);
+      return;
+    }
+    if (o.t === "fount") {
+      // 癒しの泉: 石の水盤。飲むと水が消える
+      shadow(x, y + 5, 10);
+      ctx.fillStyle = "#3a3448";
+      ctx.fillRect(x - 9, y - 3, 18, 7);
+      ctx.fillStyle = "#5a5268";
+      ctx.fillRect(x - 8, y - 4, 16, 2);
+      ctx.fillStyle = o.used ? "#2a2438" : "#2f8f86";
+      ctx.fillRect(x - 7, y - 2, 14, 4);
+      if (!o.used) {
+        ctx.fillStyle = c;
+        ctx.fillRect(x - 6 + Math.round((Math.sin(time * 2) + 1) * 4), y - 2, 2, 1);
+        ctx.fillRect(x + 3 - Math.round((Math.sin(time * 1.6) + 1) * 3), y, 2, 1);
+        if (Math.random() < 0.12) parts.push({ x: o.x + R(13) - 6, y: o.y - 3, vx: 0, vy: -16, l: 0.6, c, g: 0 });
+      }
+      return;
+    }
+    if (o.t === "trial") {
+      // 試練の石: 赤い印の刻まれた石柱。試練の間は足元に赤い輪
+      if (o.on) {
+        ctx.strokeStyle = c;
+        ctx.globalAlpha = 0.35 + Math.sin(time * 6) * 0.2;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(x, y + 2, 64, 30, 0, 0, 6.3);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      shadow(x, y + 4, 6);
+      ctx.fillStyle = "#3a3448";
+      ctx.fillRect(x - 5, y - 1, 10, 5);
+      ctx.fillStyle = "#4a4458";
+      ctx.fillRect(x - 3, y - 16, 6, 16);
+      ctx.fillStyle = "#5e5870";
+      ctx.fillRect(x - 3, y - 16, 2, 16);
+      ctx.fillStyle = o.done
+        ? "#ffd36b"
+        : o.used && !o.on
+          ? "#2a2438"
+          : o.on && Math.floor(time * 8) % 2
+            ? "#ffffff"
+            : c;
+      ctx.fillRect(x - 1, y - 13, 2, 2);
+      ctx.fillRect(x - 1, y - 9, 2, 4);
+      if (!o.used && Math.random() < 0.1)
+        parts.push({ x: o.x + R(7) - 3, y: o.y - 12, vx: 0, vy: -14, l: 0.6, c, g: 0 });
+      return;
+    }
+    // 呪われた宝箱: 紫の鎖を巻いた宝箱。守り手を倒しきると開く
+    shadow(x, y + 4, 7);
+    ctx.drawImage(o.done ? CHO : CH, x - 8, y - 12);
+    if (!o.done) {
+      ctx.fillStyle = o.on && Math.floor(time * 8) % 2 ? "#ffffff" : c;
+      ctx.fillRect(x - 7, y - 6, 14, 1);
+      ctx.fillRect(x - 1, y - 10, 2, 10);
+      ctx.fillStyle = "#2a1a3a";
+      ctx.fillRect(x - 1, y - 6, 2, 2);
+      if (Math.random() < 0.1) parts.push({ x: o.x + R(13) - 6, y: o.y - 6, vx: 0, vy: -14, l: 0.6, c, g: 0 });
+    }
   }
   // 刻印の状態の印。気絶は頭の上を回る星、弱体は紫の下向きの印、鈍足は足元の青い線
   function foeMarks(o, x, y) {
@@ -5210,6 +5546,7 @@ export function startAbyss(root, opts = {}) {
       ...tombs.map((o) => ({ o, k: "t" })),
       ...chests.map((o) => ({ o, k: "h" })),
       ...altars.map((o) => ({ o, k: "a" })),
+      ...evs.map((o) => ({ o, k: "v" })),
       ...(decoy ? [{ o: decoy, k: "d" }] : []),
       ...coins.map((o) => ({ o, k: "c" })),
       ...foes.map((o) => ({ o, k: "e" })),
@@ -5227,6 +5564,8 @@ export function startAbyss(root, opts = {}) {
         }
       } else if (k === "a") {
         drawAltar(o, x, y);
+      } else if (k === "v") {
+        drawEv(o, x, y);
       } else if (k === "d") {
         // 残像の分身（半透明で点滅）
         ctx.globalAlpha = 0.35 + Math.sin(time * 20) * 0.15;
@@ -5481,6 +5820,10 @@ export function startAbyss(root, opts = {}) {
       }
     }
     for (const n of nums) drawNum(n.s, n.x - ox, n.y - oy, n.c);
+    // 試練の残り秒数（画面の上のまん中）
+    for (const o of evs)
+      if (o.on && o.t === "trial")
+        drawNum(String(Math.max(0, Math.ceil(o.tl))), VW / 2, 6, o.tl < 10 ? "#ff5f5f" : "#ffe08a");
     if (glowT > 0) {
       ctx.fillStyle = `rgba(255,200,90,${glowT * (calm ? 0.12 : 0.4)})`;
       ctx.fillRect(0, 0, VW, VH);
@@ -5544,6 +5887,7 @@ export function startAbyss(root, opts = {}) {
     for (const t of torches) L(t.x, t.y + 6, 62 + Math.sin(time * 11 + t.p) * 3, 0.95);
     if (portal) L(portal.x, portal.y, 46, 0.9);
     for (const a of altars) if (!a.used) L(a.x, a.y - 10, 30, 0.8);
+    for (const v of evs) if (!v.used || v.on) L(v.x, v.y - 6, 30, 0.8);
     for (const t of tombs) if (!t.taken) L(t.x, t.y - 4, 24, 0.55);
     for (const c of coins) L(c.x, c.y, 9, 0.4);
     for (const it of items) L(it.x, it.y - 6, [16, 16, 30, 40, 56][it.w.rar], it.w.rar >= 4 ? 0.9 : 0.7);
@@ -5569,6 +5913,7 @@ export function startAbyss(root, opts = {}) {
     G(P.x, P.y - 4, 70, "rgba(255,190,110,.07)");
     if (portal) G(portal.x, portal.y, 40, "rgba(100,180,255,.25)");
     for (const a of altars) if (!a.used) G(a.x, a.y - 10, 26, ALT_C[a.tier] + "44");
+    for (const v of evs) if (!v.used || v.on) G(v.x, v.y - 6, 26, EVS[v.t].c + "44");
     for (const e of foes) if (e.elite && !e.dead) G(e.x, e.y - 8, 30, elC(e) + "44");
     for (const t of tombs) if (!t.taken) G(t.x, t.y - 6, 22, t.own ? "rgba(255,150,60,.25)" : "rgba(110,190,255,.22)");
     for (const it of items)
@@ -5733,6 +6078,7 @@ export function startAbyss(root, opts = {}) {
     for (const t of tombs) if (sn(t)) dot(t, "#9ac8e8");
     for (const c of chests) if (!c.open && sn(c)) dot(c, "#ffd36b", 1.5);
     for (const a of altars) if (!a.used && sn(a)) dot(a, "#c9a8ff", 1.5);
+    for (const v of evs) if ((!v.used || v.on) && sn(v)) dot(v, EVS[v.t].c, 1.5);
     for (const it of items) if (sn(it)) dot(it, RCOL[it.w.rar]);
     if (full) for (const e of foes) dot(e, "#ff5f5f");
     for (const e of foes) if (e.elite && (e.spotted || full)) dot(e, elC(e), 1.8);

@@ -161,7 +161,8 @@ export function AbyssGame() {
           <div id="maphint">
             <span id="mapTitle"></span>　<span style={{ color: "#fff" }}>■階段</span>{" "}
             <span style={{ color: "#8fd3ff" }}>■帰還</span> <span style={{ color: "#ffd36b" }}>■宝箱</span>{" "}
-            <span style={{ color: "#c9a8ff" }}>■祭壇</span> <span style={{ color: "#9ac8e8" }}>■墓標</span>{" "}
+            <span style={{ color: "#c9a8ff" }}>■祭壇</span> <span style={{ color: "#ffd36b" }}>■出来事</span>{" "}
+            <span style={{ color: "#9ac8e8" }}>■墓標</span>{" "}
             <span id="mapFoe" style={{ color: "#ff5f5f" }}>
               ■敵
             </span>{" "}
@@ -201,7 +202,7 @@ export function AbyssGame() {
           </span>
           <span id="dbgKeys" style={{ display: "none", color: "#ff9a3a" }}>
             確認用：<kbd>N</kbd> すぐ下の階へ　<kbd>G</kbd> 無敵　<kbd>L</kbd> 伝説を落とす　<kbd>H</kbd> 敵を出す　
-            <kbd>B</kbd> 祭壇を出す　<kbd>U</kbd> エリートを出す
+            <kbd>B</kbd> 祭壇を出す　<kbd>U</kbd> エリートを出す　<kbd>V</kbd> 部屋の出来事を出す　<kbd>Y</kbd> 金 +500
           </span>
         </footer>
       </div>
