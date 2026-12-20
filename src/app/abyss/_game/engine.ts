@@ -4877,6 +4877,11 @@ export function startAbyss(root, opts = {}) {
     }).join("")}</div>
   </div>`,
     };
+    // 同じタブのまま描き直すときは、一覧と画面のスクロールの位置を残す（倉庫の下のほうの武器を選ぶたびに、一番上へ戻らないように）
+    const prev = panel.querySelector("#bpanel"),
+      same = prev && prev.getAttribute("aria-labelledby") === `btab-${baseTab}`,
+      listTop = same ? (panel.querySelector(".wlist") || {}).scrollTop || 0 : 0,
+      ovTop = same ? ov.scrollTop : 0;
     panel.innerHTML = `<div class="basehead"><h2>地上の拠点</h2><div class="baseside"><div class="bankbox">持ち帰った金 <span class="big" style="color:var(--ghost)">${save.bank}</span></div>${opts.onTitle ? '<button class="totitle" data-a="title">スタート画面へ</button>' : ""}</div></div>
   <div class="btabs" role="tablist" aria-label="拠点">${BASE_TABS.map(
     ([k, t]) =>
@@ -4884,6 +4889,11 @@ export function startAbyss(root, opts = {}) {
   ).join("")}</div>
   <div class="base${baseTab === "dive" ? " solo" : ""}" id="bpanel" role="tabpanel" aria-labelledby="btab-${baseTab}">${tabs[baseTab]}</div>`;
     ov.classList.add("on");
+    if (same) {
+      const list = panel.querySelector(".wlist");
+      if (list) list.scrollTop = listTop;
+      ov.scrollTop = ovTop;
+    }
     hud();
   }
   // 祭壇で出す3つ。格の出やすさ（小・中・大）は祭壇で変わる。代償の祭壇は大だけ（足りなければ中）
