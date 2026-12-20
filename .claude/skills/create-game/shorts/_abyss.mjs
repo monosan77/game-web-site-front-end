@@ -23,7 +23,7 @@ export const patches = [
     get foes() { return foes; }, get map() { return map; }, get portal() { return portal; }, get stairs() { return stairs; }, get chests() { return chests; },
     get tombs() { return tombs; }, get items() { return items; }, get mode() { return mode; }, get floor() { return floor; },
     get area() { return area; }, get save() { return save; }, get runWeek() { return runWeek; },
-    net, graveCache, goHome, showBase, checkMyGraves,
+    get boss() { return boss; }, net, graveCache, goHome, showBase, checkMyGraves, dropWeapon,
   };
   const ro = new ResizeObserver(resize);`,
   },
