@@ -39,14 +39,68 @@ export const COIN_POINTS = 30;
 
 // エリア（背景の色が変わる区切り。m）
 export const AREA_LENGTH = 500;
-export const AREAS: { name: string; skyTop: string; skyBottom: string; hill: string; ground: string; grass: string }[] =
-  [
-    { name: "そうげん", skyTop: "#7dd3fc", skyBottom: "#e0f2fe", hill: "#86efac", ground: "#a16207", grass: "#22c55e" },
-    { name: "ゆうやけ", skyTop: "#fb923c", skyBottom: "#fde68a", hill: "#f59e0b", ground: "#78350f", grass: "#ea580c" },
-    { name: "よぞら", skyTop: "#1e1b4b", skyBottom: "#4338ca", hill: "#312e81", ground: "#334155", grass: "#818cf8" },
-    { name: "ゆきやま", skyTop: "#93c5fd", skyBottom: "#f8fafc", hill: "#e2e8f0", ground: "#64748b", grass: "#f8fafc" },
-    { name: "かざん", skyTop: "#7f1d1d", skyBottom: "#f97316", hill: "#450a0a", ground: "#292524", grass: "#ef4444" },
-  ];
+// 空の飾り: sun（太陽）・sunset（沈む夕日）・night（月と星）・snow（降る雪）・ember（舞い上がる火の粉）
+export type SkyDecoration = "sun" | "sunset" | "night" | "snow" | "ember";
+export const AREAS: {
+  name: string;
+  skyTop: string;
+  skyBottom: string;
+  hill: string;
+  ground: string;
+  grass: string;
+  decoration: SkyDecoration;
+}[] = [
+  {
+    name: "そうげん",
+    skyTop: "#7dd3fc",
+    skyBottom: "#e0f2fe",
+    hill: "#86efac",
+    ground: "#a16207",
+    grass: "#22c55e",
+    decoration: "sun",
+  },
+  {
+    name: "ゆうやけ",
+    skyTop: "#fb923c",
+    skyBottom: "#fde68a",
+    hill: "#f59e0b",
+    ground: "#78350f",
+    grass: "#ea580c",
+    decoration: "sunset",
+  },
+  {
+    name: "よぞら",
+    skyTop: "#1e1b4b",
+    skyBottom: "#4338ca",
+    hill: "#312e81",
+    ground: "#334155",
+    grass: "#818cf8",
+    decoration: "night",
+  },
+  {
+    name: "ゆきやま",
+    skyTop: "#93c5fd",
+    skyBottom: "#f8fafc",
+    hill: "#e2e8f0",
+    ground: "#64748b",
+    grass: "#f8fafc",
+    decoration: "snow",
+  },
+  {
+    name: "かざん",
+    skyTop: "#7f1d1d",
+    skyBottom: "#f97316",
+    hill: "#450a0a",
+    ground: "#292524",
+    grass: "#ef4444",
+    decoration: "ember",
+  },
+];
+
+// 演出: 空中で残すキャラの残像の数と間隔（秒）。この速さ（px/秒）を超えると、画面に風の線を流す
+export const TRAIL_COUNT = 5;
+export const TRAIL_INTERVAL = 0.03;
+export const SPEED_LINE_FROM = 380;
 
 // ミスしてから、リザルトを出すまで（ms）
 export const GAME_OVER_DELAY_MS = 700;

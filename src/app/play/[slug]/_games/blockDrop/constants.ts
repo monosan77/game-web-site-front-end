@@ -36,6 +36,20 @@ export const LINE_FLASH_DURATION = 0.3;
 export const LOCK_FLASH_DURATION = 0.15;
 export const POPUP_LIFETIME = 1.0;
 export const SHAKE_DURATION = 0.25;
+// ハードドロップ: 落ちた跡の光が消えるまで（秒）と、盤面が沈み込む長さ（秒）・深さ（論理座標の px。1マス 24）
+export const DROP_TRAIL_DURATION = 0.2;
+export const DROP_BUMP_DURATION = 0.14;
+export const DROP_BUMP_STRENGTH = 4;
+// ラインを消したとき: 消えた段が光ってから、上の段が落ちてくるまで（秒）と、落ちてくる長さ（秒）
+export const LINE_FALL_DELAY = 0.1;
+export const LINE_FALL_DURATION = 0.14;
+
+// 盤面の大きさ: 画面の残りの高さと幅から、1マスがいちばん大きくなる配置（HOLD・NEXT を横に置く / 上に置く）を選ぶ。
+// 盤面の枠の下に空けておく高さ（px）。スマホは操作ボタン（間を含む）、PC は操作の説明文のぶん
+export const BELOW_BOARD_TOUCH = 84;
+export const BELOW_BOARD_POINTER = 64;
+// 1マスの大きさの上限（px）。大きな画面で盤面が大きくなりすぎないようにする
+export const MAX_CELL_PX = 40;
 
 // 配色（Tailwind の色に合わせる）
 export const PIECE_COLORS: Record<PieceType, string> = {

@@ -189,8 +189,9 @@ app/contents/[slug]
 - これにより「`app/_components` = 全体共通？」という誤読を防ぎ、共通部品は `src/components` に一本化する
 
 ### URLクエリで状態を切り替える画面の読み込み中表示（コンテンツ一覧）
-- コンテンツ一覧（`/contents`）は、種類・並び順・ページ・検索語・カテゴリを URL のクエリで持つ。クエリだけが変わる移動では、Next.js は新しい画面ができるまで前の画面を表示し続け、`loading.tsx` も使われない。そのままでは押しても固まったように見える
-- そこで一覧の中の移動はすべて `(list)/_components/ListNavigation.tsx` を通す（リンクは `ListLink`、検索は `navigate`）。transition の中で移動し、`useOptimistic` で「移動先のクエリ」と「取得中」を押した瞬間に反映する
+- コンテンツ一覧は、種類をパス（`/games`・`/tools`・両方は `/contents`）で、並び順・ページ・検索語・カテゴリを URL のクエリで持つ。種類をパスにしたのは、検索エンジンに種類ごとの一覧を別のページとして扱ってもらうため（2026-12-14。以前の `/contents?type=GAME` などは `proxy.ts` で 308 で転送する。`next.config.ts` の `redirects` では転送先に `type` が残るため）
+- 一覧の中で種類だけ・クエリだけを変える移動のどちらも、同じ `ListNavigation` で扱う（種類のタブはパスが変わる移動になる）クエリだけが変わる移動では、Next.js は新しい画面ができるまで前の画面を表示し続け、`loading.tsx` も使われない。そのままでは押しても固まったように見える
+- そこで一覧の中の移動はすべて `(list)/_components/ListNavigation.tsx` を通す（リンクは `ListLink`、検索は `navigate`）。transition の中で移動し、`useOptimistic` で「移動先のパスとクエリ」と「取得中」を押した瞬間に反映する
   - 見出し・タブ・検索・並び順（`ListHeader`）は URL だけで決まるため、取得中も移動先の状態で表示する
   - 件数と一覧は `PendingSwap` で取得中はスケルトン（`ListSkeletons.tsx`）にする
 - 初めて開いたときは、見出しを先に出し、件数と一覧は `Suspense` で取得できたところから表示する。ほかの画面から一覧へ移るときは `loading.tsx` でスケルトンを出す
@@ -201,10 +202,13 @@ app/contents/[slug]
 ### SEO（検索エンジン向けの情報）
 - ページのメタデータは `lib/seo.ts` の `pageMetadata` で作る（タイトル・説明・正規 URL・共有用の画像・noindex）。`openGraph` や `twitter` は子のページで書くと親の値がまるごと置き換わるため、画像も含めて毎回すべて指定する
 - タイトルはルートレイアウトの `title.template` で「〇〇 | ピコプラ」になる（ページでは「| ピコプラ」を書かない）
+- ホームの下には「ピコプラとは」の紹介文（`(home)/_components/AboutSection.tsx`）を置き、サイト名と「無料・ブラウザゲーム・便利ツール」を文章で伝える。カードだけでは、何のサイトかが検索エンジンに伝わりにくいため
 - 検索から来てもらう入口は、ホーム・一覧（種類ごと）・詳細。プレイ画面・キーワード検索の結果・ログインした人だけのページは noindex にする
 - 詳細画面には構造化データ（ゲームは `VideoGame`、ツールは `WebApplication`、あわせて `BreadcrumbList`）を `components/common/JsonLd` で出す（`contents/[slug]/_utils/structuredData.ts`）
+- よくある質問（API の `faq`）があれば、詳細画面に「よくある質問」（`FaqCard`。折りたたまずに全部出す）と構造化データの `FAQPage` を出す。両方に同じ内容を出し、構造化データだけに質問を書かない。Google は FAQ のリッチリザルトを一部のサイトにしか出さないため、検索結果の見た目より、ページの中身を厚くするのが目的
 - 共有用の画像は、詳細・プレイ画面はゲーム・ツールのサムネイル、それ以外は `app/opengraph-image.tsx`（ロゴ入りの画像）
-- サイトマップ（`app/sitemap.ts`）は API からゲーム・ツールを取得して作る。contents に登録すれば自動で載る
+- サイトマップ（`app/sitemap.ts`）は API からゲーム・ツールを取得して作る。contents に登録すれば自動で載る。運営者情報・規約・お問い合わせも載せる
+- サイトマップの更新日（lastmod）は、詳細は API の `updatedAt`（中身を変えた日時。プレイ回数などでは変わらない）、ホーム・一覧は載っているものの中で一番新しい `updatedAt`
 - `constants/site.ts` の `SITE_INDEXABLE` で、検索エンジンへの登録を切り替える。2026-12-06 の一般公開で `true` にした（`false` にすると、`robots.txt` ですべて拒否し、全ページを noindex にする）
 - E2E（`e2e/seo.spec.ts`）で、正規 URL・構造化データ・noindex・サイトマップを確かめている
 
@@ -214,11 +218,12 @@ app/contents/[slug]
 - `window.gtag` を直接呼ばない（`trackEvent` が送る前に gtag を準備するため。直接呼ぶと、ページを開いた直後のイベントが捨てられる）
 - イベントを足したら、analytics.md の仕様とプライバシーポリシーも更新する
 
-### 規約・ポリシー（`/privacy`・`/terms`・`/contact`）
+### 運営者情報・規約・ポリシー（`/about`・`/privacy`・`/terms`・`/contact`）
 - ルートグループ `app/(legal)/` に置き、共通の見た目は `(legal)/_components/LegalDocument.tsx` を使う
 - プライバシーポリシーには「実際に集めている情報と、送っている外部サービス」を書いている。**集める情報（DB のカラム・Cookie・ブラウザへの保存）や外部サービス（アクセス解析など）を足したら、プライバシーポリシーも直し、`constants/site.ts` の `LEGAL_UPDATED_AT` を更新する**
 - お問い合わせは Google フォームへのリンク。URL は `constants/site.ts` の `CONTACT_FORM_URL`（空にすると「準備中」と出す）。プライバシーポリシーで個人情報の開示などの請求の窓口にしているため、空にしない。フォームの項目（お問い合わせの種類）は、お問い合わせ画面の「受け付けている内容」とそろえている
-- 運営者の氏名・住所は載せず、「お問い合わせがあれば遅滞なく回答する」としている
+- 運営者の氏名・住所は載せず、「お問い合わせがあれば遅滞なく回答する」としている（プライバシーポリシー・運営者情報の両方）
+- 運営者情報（`/about`）は、サイトの紹介（何ができるか）と運営者・連絡先を載せる。運営者はハンドルネーム「mono」で載せる（本名は使わない、とユーザーが決めた）。広告の審査（AdSense）とサイトの信頼性のため。ゲーム・ツールの種類を大きく変えたら紹介文も直す
 - **広告（Google AdSense など）を入れるときは、プライバシーポリシーに、送る情報・目的・送り先の事業者・パーソナライズ広告の無効化の方法を追記する**（電気通信事業法の外部送信規律と、広告事業者のポリシーで求められるため）
 - 利用規約の責任の条項は、「故意・重過失なら賠償、それ以外の過失なら直接かつ通常の損害の範囲で賠償」としている。「責任を負わない」と言い切る条項を足すときは、この条項（「責任の制限」）に従う形にする（消費者契約法 8 条で、責任を全部免除する条項は無効になるため）
 - 利用規約を利用者に不利な形で変えるときは、変更後の内容と効力発生日を事前にこのページで知らせる（民法の定型約款の変更）
@@ -230,14 +235,15 @@ app/contents/[slug]
 - 時間で進むゲームは `registry.ts` で `pausable: true` にする。外枠が一時停止ボタン・スペースキー・タブ切り替え時の自動停止を受け持ち、ゲーム本体は `paused` の間は時間を進めず操作も受け付けない。スペースをゲームの操作に使う場合は、`pauseKeys` で一時停止のキーと案内のキー名を変える（例: ブロックドロップは P / Esc）
 - 盤面の最大幅は registry の `size` で決める（`compact` 480px / `wide` 画面の高さに収まる範囲で 720px / `full` 1080px）。`full` は横に長い盤面向けで、画面の高さに収めるのはゲーム側で行う（例: 二角取りは、幅と画面の高さから牌の大きさを決め、縦長の画面では行と列を入れかえる。ひとりビリヤードは、横長の画面で台を横向きに描く）
 - スマホで画面に出す操作ボタンは `_games/HoldButton.tsx` を使う。押した瞬間（`onPress`）と離した瞬間（`onRelease`）を伝え、押しっぱなしの連続移動などはゲーム側で扱う
-- 方向入力（矢印キー / WASD / スワイプ）は `_games/useDirectionControls.ts`、指・マウスの位置での操作（パドルなど）とタップは `_games/usePointerControls.ts`、マス目のゲームでのマスのタップ・マスからのスワイプ・長押し・右クリックは `_games/useGridPointer.ts`、物を持って運んで置く操作（ドラッグ＆ドロップ。指で操作するときは指より上に表示する）は `_games/useDragDrop.ts`、マス目をなぞる操作（線をつなぐ。速く動かして飛ばしたマスも1マスずつ順に伝える）は `_games/useGridTrace.ts` を共通で使う
+- 方向入力（矢印キー / WASD / スワイプ）は `_games/useDirectionControls.ts`、指・マウスの位置での操作（パドルなど）とタップは `_games/usePointerControls.ts`、マス目のゲームでのマスのタップ・マスからのスワイプ・長押し・右クリックは `_games/useGridPointer.ts`、物を持って運んで置く操作（ドラッグ＆ドロップ。指で操作するときは指より上に表示する）は `_games/useDragDrop.ts`、マス目をなぞる操作（線をつなぐ。速く動かして飛ばしたマスも1マスずつ順に伝える）は `_games/useGridTrace.ts`、マス目をなぞって四角く囲む操作（範囲を選ぶ）は `_games/useGridRect.ts`、画面をサッとなぞる操作（なぞった線分と速さを伝え、軌跡を描くための点を残す）は `_games/useSwipeTrail.ts` を共通で使う
 - トランプを使うゲームは、カードの番号・マーク・数字・切り混ぜを `_games/playingCards.ts`、カード1枚の見た目（表・裏。大きさは親で決め、文字はカードの幅に合わせて変わる）を `_games/PlayingCard.tsx` で共通にする（ソリティアから使用）
 - CPU と順番に打つゲームは、CPU の手番を `_games/useCpuTurn.ts`（手番ごとの番号が変わると、少し「考えて」から `think()` の手を `onMove` に渡す。考える時間には計算時間も含める。リスタートで考え中の手を捨てる）、手番の表示（両者の名前・印・石の数などの値と、手番の側の強調・「考え中…」）を `_games/TurnIndicator.tsx` で共通にする（リバーシから使用）。CPU の手番の間に操作を受け付けないのはゲーム側で行う
 - Canvas のゲームの演出（破片・得点の浮き上がり・広がる輪・画面の揺れ）は `_games/canvasEffects.ts` を使う。ルールとは分け、ゲームループで時間を進めて描画の最後に描く（スターシューターから使用。ブロック崩し・ブロックドロップ・エンドレスジャンプは、それぞれの draw.ts に同じような演出を持っている）
 - 円の玉が転がって積み重なる物理演算は `_games/circlePhysics.ts`（重力・円どうしの当たり・壁と床・見た目の回転）。時間はいつも 1/120 秒ずつ進め（`accumulateSteps` で画面の更新と切り離す）、画面の速さ（60Hz・120Hz）でスコアが変わらないようにする（まるっとマージで追加）。円と線（壁・板）・動かない円の当たり（`collideCircleSegment`・`collideCircleCircle`）も持つ（ピンボールで追加）
+- リズムゲームは `_games/rhythm/` を共通で使う。`synth.ts`（Web Audio で太鼓・ハイハット・ベース・和音などをその場で鳴らす。音声ファイルは使わない）、`clock.ts`（拍・小節の長さ、たたいた時刻を音の時刻に直す `contextTimeAt`、判定の幅）、`music.ts`（コード進行と、1小節分の伴奏を先に予約する `scheduleBar`）、`useRhythmOffset.ts` と `RhythmCalibration.tsx`（端末ごとの音の遅れを測って保存するタイミング合わせ）。お手本・譜面の音の並びは `pattern.ts`（1拍分の形「タン・タタ・ンタ・タカタ・タタカ」を4つ並べて1小節を作る）。拍はいつも `AudioContext` の時刻で決め、一時停止は `suspend()` で止める（まねっこリズムで追加。まわるリズム・そだつバンド・おりょうりリズムも使う）。`synth.ts` のマリンバ・ベル、`music.ts` の段階（1〜6）で楽器が増える伴奏 `scheduleBand` と最後の和音 `scheduleFinale` は、そだつバンドで追加。ゲームごとに違う楽器を作るときは、`synth.ts` の音のもと `createVoices`（波形の音・雑音・打楽器の響き）を使い、楽器と伴奏はそのゲームのディレクトリに置く（例: おりょうりリズムの `oryouriRhythm/kitchen.ts`。台所の音と、ほかのリズムゲームと違う2ビートの伴奏）
 - ゲームを追加するときは `_games/<ゲーム名>/` に本体を作り、`_games/registry.ts` にコンテンツの slug で登録する（DB の `contents` にも同じ slug の行が必要）。登録のない slug は「準備中」を表示する
 - ツール（`type: TOOL`）は同じ `/play/[slug]` で、スコアのない外枠 `_components/ToolPlayView`（ヘッダーだけ）に載せる。`page.tsx` がコンテンツの type で外枠を出し分ける。ツールを追加するときは `_tools/<ツール名>/` に本体を作り、`_tools/registry.ts` に slug で登録する。設定や動いている状態をこのブラウザに覚えておくときは `_hooks/useStoredState.ts`、アラーム音は `_tools/useAlarmSound.ts`（鳴らす時刻を Web Audio に予約する）、項目を1つずつ入力する欄（ルーレットの項目・チーム分けのメンバー）は `_tools/ItemListEditor.tsx`、− / ＋ で数を選ぶ部品（人数・チーム数）は `_tools/Stepper.tsx` を使う
-- 効果音は `_sound/audio.ts`（共通の AudioContext。操作のときに `primeAudio()` を呼んでから鳴らす。iPhone のマナーモード中でも鳴るよう `audioSession` を設定する）を使い、`_sound/soundSetting.ts` のオン・オフ設定に従う。効果音のあるゲーム・ツールは registry で `sound: true` にすると、ヘッダーに音のオン・オフボタンが出る（タイマーのアラームは役目上、設定に関係なく鳴らす）
+- 効果音は `_sound/audio.ts`（共通の AudioContext。操作のときに `primeAudio()` を呼んでから鳴らす。iPhone では `audioSession` を、効果音は `ambient`（ほかのアプリの音楽を止めずに混ぜる。マナーモード中は鳴らない）、タイマーのアラームは `primeAudio("alarm")` で `playback`（マナーモード中でも鳴らす）にする）を使い、`_sound/soundSetting.ts` のオン・オフ設定に従う。効果音のあるゲーム・ツールは registry で `sound: true` にすると、ヘッダーに音のオン・オフボタンが出る（タイマーのアラームは役目上、設定に関係なく鳴らす）
 - プレイ回数（`playCount`）は、プレイ画面を開いたときに `_hooks/useRecordPlay` が `POST /contents/{slug}/plays` で1回数える（ゲーム・ツール共通、ログイン不要。リスタートでは数えない）
 - 高さの低い画面（700px 未満。小さいスマホ・横向きのスマホ）では、`short:` バリアント（`globals.css` の `@custom-variant short`）で外枠のスコア表示を1行にし、余白を詰めて盤面を広げる。縦長の盤面でゴールなどを画面に収めたいゲームは、`short:` のときに「画面の高さから引く分」を小さくする（例: エアホッケー）
 - ゲーム本体は盤面の初期配置などが乱数で決まりサーバーと一致しないため、`next/dynamic` の `ssr: false` でクライアントでだけ描画する
@@ -273,13 +279,17 @@ src
 │   │   ├── _types
 │   │   └── _constants
 │
+│   ├── (list)               ← コンテンツ一覧。3つの URL で同じ作りを使うためルートグループにまとめる
+│   │   ├── contents/page.tsx  ← /contents（ゲームとツールの両方。ヘッダーの検索の送り先）
+│   │   ├── games/page.tsx     ← /games（ゲーム一覧）
+│   │   ├── tools/page.tsx     ← /tools（ツール一覧）
+│   │   ├── loading.tsx
+│   │   ├── error.tsx
+│   │   ├── _components      ← ContentListPage（3つの page.tsx の中身）など
+│   │   ├── _utils
+│   │   └── _constants
+│
 │   ├── contents
-│   │   ├── (list)           ← コンテンツ一覧（URL は /contents。error.tsx を一覧だけに効かせるためルートグループに置く）
-│   │   │   ├── page.tsx
-│   │   │   ├── error.tsx    ※ loading.tsx は置かない（下記）
-│   │   │   ├── _components
-│   │   │   ├── _utils
-│   │   │   └── _constants
 │   │   └── [slug]           ← コンテンツ詳細（ゲーム/ツール共通）
 │   │       ├── page.tsx
 │   │       ├── loading.tsx
@@ -314,6 +324,8 @@ src
 │   │           ├── useGridPointer.ts
 │   │           ├── useDragDrop.ts
 │   │           ├── useGridTrace.ts
+│   │           ├── useGridRect.ts
+│   │           ├── useSwipeTrail.ts
 │   │           ├── canvasEffects.ts
 │   │           ├── HoldButton.tsx
 │   │           ├── playingCards.ts

@@ -5,14 +5,20 @@ import {
   COLORS,
   FIELD_HEIGHT,
   FIELD_WIDTH,
+  MAX_SPEED,
   PLAYER_SCREEN_X,
   PLAYER_SIZE,
+  SPEED_LINE_FROM,
   TILE,
+  TRAIL_COUNT,
+  TRAIL_INTERVAL,
+  type SkyDecoration,
 } from "@/app/play/[slug]/_games/endlessJump/constants";
 import {
   areaOf,
   columnAt,
   distanceOf,
+  speedAt,
   type Bird,
   type RunnerEvent,
   type RunnerState,
@@ -37,10 +43,42 @@ export type Effects = {
   previousArea: number;
   areaAge: number;
   time: number;
+  // 空中のキャラの残像（ワールド座標の x と足元の y）と、次に記録するまでの時間
+  trail: { x: number; y: number }[];
+  trailClock: number;
 };
 
 export function createEffects(): Effects {
-  return { particles: [], popups: [], shake: 0, stretch: 1, previousArea: 0, areaAge: AREA_FADE, time: 0 };
+  return {
+    particles: [],
+    popups: [],
+    shake: 0,
+    stretch: 1,
+    previousArea: 0,
+    areaAge: AREA_FADE,
+    time: 0,
+    trail: [],
+    trailClock: 0,
+  };
+}
+
+// 空中にいる間だけ、キャラの位置を少しずつ記録して残像にする
+export function recordTrail(effects: Effects, state: RunnerState, dt: number) {
+  if (state.grounded || state.over) {
+    effects.trail = [];
+    return;
+  }
+  effects.trailClock -= dt;
+  if (effects.trailClock <= 0) {
+    effects.trailClock = TRAIL_INTERVAL;
+    effects.trail = [...effects.trail, { x: state.x, y: state.y }].slice(-TRAIL_COUNT);
+  }
+}
+
+// 位置ごとに決まった 0〜1 の値（雲・星・地面の石などを、毎フレーム同じ場所に描くため）
+function hash(n: number): number {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
 }
 
 function dust(effects: Effects, x: number, y: number, count: number, spread: number) {
@@ -132,10 +170,13 @@ function mix(a: string, b: string, t: number): string {
 function palette(effects: Effects, area: number) {
   const current = areaColors(area);
   const t = Math.min(1, effects.areaAge / AREA_FADE);
-  if (t >= 1) return current;
+  if (t >= 1) return { ...current, previousDecoration: current.decoration, fade: 1 };
   const previous = areaColors(effects.previousArea);
   return {
     name: current.name,
+    decoration: current.decoration,
+    previousDecoration: previous.decoration,
+    fade: t,
     skyTop: mix(previous.skyTop, current.skyTop, t),
     skyBottom: mix(previous.skyBottom, current.skyBottom, t),
     hill: mix(previous.hill, current.hill, t),
@@ -144,33 +185,155 @@ function palette(effects: Effects, area: number) {
   };
 }
 
-// 遠くの丘（カメラよりゆっくり動かして奥行きを出す）
+// 丘（カメラよりゆっくり動かして奥行きを出す）。遠い丘は高く薄く、近い丘は低く濃く、2層に重ねる
 function drawHills(ctx: CanvasRenderingContext2D, cameraX: number, color: string) {
+  const layers = [
+    { speed: 0.15, base: 190, wave: 50, alpha: 0.35 },
+    { speed: 0.35, base: 130, wave: 30, alpha: 0.75 },
+  ];
   ctx.fillStyle = color;
-  ctx.globalAlpha = 0.6;
-  ctx.beginPath();
-  ctx.moveTo(0, FIELD_HEIGHT);
-  for (let x = 0; x <= FIELD_WIDTH; x += 10) {
-    const wx = x + cameraX * 0.3;
-    const h = 150 + Math.sin(wx / 140) * 40 + Math.sin(wx / 57) * 15;
-    ctx.lineTo(x, FIELD_HEIGHT - h);
+  for (const layer of layers) {
+    ctx.globalAlpha = layer.alpha;
+    ctx.beginPath();
+    ctx.moveTo(0, FIELD_HEIGHT);
+    for (let x = 0; x <= FIELD_WIDTH; x += 10) {
+      const wx = x + cameraX * layer.speed;
+      const h = layer.base + Math.sin(wx / 140) * layer.wave + Math.sin(wx / 57) * (layer.wave * 0.35);
+      ctx.lineTo(x, FIELD_HEIGHT - h);
+    }
+    ctx.lineTo(FIELD_WIDTH, FIELD_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
   }
-  ctx.lineTo(FIELD_WIDTH, FIELD_HEIGHT);
-  ctx.closePath();
-  ctx.fill();
   ctx.globalAlpha = 1;
+}
+
+// 流れる雲（夜と火山では薄くする）
+function drawClouds(ctx: CanvasRenderingContext2D, cameraX: number, alpha: number) {
+  const spacing = 230;
+  const offset = (cameraX * 0.1) % spacing;
+  const first = Math.floor((cameraX * 0.1) / spacing);
+  ctx.fillStyle = "#ffffff";
+  for (let i = -1; i <= Math.ceil(FIELD_WIDTH / spacing) + 1; i++) {
+    const seed = first + i;
+    const x = i * spacing - offset + hash(seed) * 80;
+    const y = 40 + hash(seed + 0.5) * 90;
+    const size = 0.7 + hash(seed + 0.25) * 0.6;
+    ctx.globalAlpha = alpha * (0.6 + hash(seed + 0.75) * 0.4);
+    ctx.beginPath();
+    ctx.ellipse(x, y, 34 * size, 13 * size, 0, 0, Math.PI * 2);
+    ctx.ellipse(x - 20 * size, y + 4 * size, 20 * size, 10 * size, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 18 * size, y - 6 * size, 22 * size, 13 * size, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// 空の飾り（太陽・夕日・月と星・雪・火の粉）。alpha はエリアが変わるときに混ぜるための濃さ
+function drawSkyDecoration(
+  ctx: CanvasRenderingContext2D,
+  decoration: SkyDecoration,
+  alpha: number,
+  cameraX: number,
+  time: number,
+) {
+  if (alpha <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (decoration === "sun" || decoration === "sunset") {
+    const sunset = decoration === "sunset";
+    const x = sunset ? 430 : 490;
+    const y = sunset ? 250 : 75;
+    const r = sunset ? 58 : 30;
+    const glow = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 2.4);
+    glow.addColorStop(0, sunset ? "rgba(254, 215, 170, 0.8)" : "rgba(254, 249, 195, 0.9)");
+    glow.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - r * 2.5, y - r * 2.5, r * 5, r * 5);
+    ctx.fillStyle = sunset ? "#fb7185" : "#fde047";
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (decoration === "night") {
+    for (let i = 0; i < 36; i++) {
+      const x = (((hash(i) * FIELD_WIDTH - cameraX * 0.03) % FIELD_WIDTH) + FIELD_WIDTH) % FIELD_WIDTH;
+      const y = hash(i + 0.3) * 220;
+      ctx.globalAlpha = alpha * (0.5 + 0.5 * Math.sin(time * 3 + i));
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x, y, 2, 2);
+    }
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = "#fef9c3";
+    ctx.beginPath();
+    ctx.arc(480, 70, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(30, 27, 75, 0.95)";
+    ctx.beginPath();
+    ctx.arc(491, 63, 19, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (decoration === "snow" || decoration === "ember") {
+    const snow = decoration === "snow";
+    for (let i = 0; i < 40; i++) {
+      const fall = (hash(i) * 420 + time * (snow ? 45 : 70) * (0.6 + hash(i + 0.4))) % 420;
+      const y = snow ? fall - 10 : FIELD_HEIGHT + 10 - fall;
+      const drift = Math.sin(time * 1.5 + i) * 12;
+      const x = (((hash(i + 0.7) * FIELD_WIDTH - cameraX * 0.5 + drift) % FIELD_WIDTH) + FIELD_WIDTH) % FIELD_WIDTH;
+      ctx.fillStyle = snow ? "#ffffff" : i % 3 === 0 ? "#fde047" : "#fb923c";
+      ctx.globalAlpha = alpha * (snow ? 0.85 : 0.5 + 0.5 * (fall / 420));
+      ctx.beginPath();
+      ctx.arc(x, y, snow ? 1.5 + hash(i + 0.2) * 2 : 1.5 + hash(i + 0.2) * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// 速くなったら、画面を右から左へ流れる風の線を出す
+function drawSpeedLines(ctx: CanvasRenderingContext2D, speed: number, time: number) {
+  const strength = (speed - SPEED_LINE_FROM) / (MAX_SPEED - SPEED_LINE_FROM);
+  if (strength <= 0) return;
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 8; i++) {
+    const length = 40 + hash(i + 0.6) * 50;
+    const x = FIELD_WIDTH + 60 - ((time * speed * 1.6 + hash(i) * 900) % (FIELD_WIDTH + 200));
+    const y = 30 + hash(i + 0.9) * 280;
+    ctx.globalAlpha = Math.min(1, strength) * 0.35;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + length, y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.lineCap = "butt";
 }
 
 function drawCoin(ctx: CanvasRenderingContext2D, x: number, y: number, time: number) {
   // くるくる回って見えるよう、横幅を変える
   const w = 9 * Math.abs(Math.cos(time * 4 + x * 0.01)) + 2;
+  ctx.save();
+  ctx.shadowColor = "rgba(250, 204, 21, 0.8)";
+  ctx.shadowBlur = 10;
   ctx.fillStyle = COLORS.coin;
   ctx.strokeStyle = COLORS.coinEdge;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.ellipse(x, y, w, 10, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = COLORS.coinEdge;
+  ctx.lineWidth = 2;
   ctx.stroke();
+  // 内側の輪と、光の反射
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.ellipse(x, y, Math.max(0.5, w - 3.5), 6.5, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.beginPath();
+  ctx.ellipse(x - w * 0.35, y - 4, Math.max(0.5, w * 0.22), 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 // 左を向いて飛ぶ鳥。羽を上下にばたつかせる
@@ -234,6 +397,11 @@ function drawPlayer(ctx: CanvasRenderingContext2D, x: number, y: number, effects
   ctx.beginPath();
   ctx.roundRect(-w / 2, -h, w, h, 9);
   ctx.fill();
+  // 体のつや
+  ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+  ctx.beginPath();
+  ctx.roundRect(-w / 2 + 4, -h + 4, w * 0.35, h * 0.45, 6);
+  ctx.fill();
   ctx.fillStyle = COLORS.playerDark;
   ctx.fillRect(-w / 2 + 4, -5, w - 8, 3);
   // 目
@@ -267,7 +435,12 @@ export function drawFrame(ctx: CanvasRenderingContext2D, width: number, state: R
   sky.addColorStop(1, colors.skyBottom);
   ctx.fillStyle = sky;
   ctx.fillRect(-20, -20, FIELD_WIDTH + 40, FIELD_HEIGHT + 40);
+  const night = colors.decoration === "night" || colors.decoration === "ember";
+  drawSkyDecoration(ctx, colors.previousDecoration, 1 - colors.fade, cameraX, effects.time);
+  drawSkyDecoration(ctx, colors.decoration, colors.fade, cameraX, effects.time);
+  drawClouds(ctx, cameraX, night ? 0.18 : 0.75);
   drawHills(ctx, cameraX, colors.hill);
+  drawSpeedLines(ctx, speedAt(distanceOf(state)), effects.time);
 
   const firstCol = Math.floor(cameraX / TILE) - 1;
   const lastCol = Math.ceil((cameraX + FIELD_WIDTH) / TILE) + 1;
@@ -278,11 +451,41 @@ export function drawFrame(ctx: CanvasRenderingContext2D, width: number, state: R
       const top = column.ground * TILE;
       ctx.fillStyle = colors.ground;
       ctx.fillRect(x, sy(top), TILE + 0.5, top);
+      // 土の中の石と、深いところほど暗くする影
+      ctx.fillStyle = "rgba(0, 0, 0, 0.14)";
+      for (let k = 0; k < 2; k++) {
+        const rx = x + 4 + hash(col * 2 + k) * (TILE - 14);
+        const ry = sy(top) + 16 + hash(col * 2 + k + 0.5) * Math.max(0, top - 30);
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, 8 + hash(col + k) * 6, 5, 2.5);
+        ctx.fill();
+      }
+      const shade = ctx.createLinearGradient(0, sy(top), 0, FIELD_HEIGHT);
+      shade.addColorStop(0, "rgba(0, 0, 0, 0)");
+      shade.addColorStop(1, "rgba(0, 0, 0, 0.25)");
+      ctx.fillStyle = shade;
+      ctx.fillRect(x, sy(top), TILE + 0.5, top);
+      // 草（ふちの明るい線と、ところどころ生えた葉）
       ctx.fillStyle = colors.grass;
       ctx.fillRect(x, sy(top), TILE + 0.5, 8);
+      ctx.beginPath();
+      for (let k = 0; k < 3; k++) {
+        const gx = x + 4 + hash(col + k * 0.33) * (TILE - 8);
+        ctx.moveTo(gx - 3, sy(top));
+        ctx.lineTo(gx, sy(top) - 4 - hash(col + k) * 4);
+        ctx.lineTo(gx + 3, sy(top));
+      }
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+      ctx.fillRect(x, sy(top), TILE + 0.5, 2);
     }
     for (const row of column.platforms) {
       const top = (row + 1) * TILE;
+      // 足場の影
+      ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
+      ctx.beginPath();
+      ctx.roundRect(x + 3, sy(top) + 6, TILE - 4, 10, 4);
+      ctx.fill();
       ctx.fillStyle = COLORS.platform;
       ctx.strokeStyle = COLORS.platformEdge;
       ctx.lineWidth = 2;
@@ -290,6 +493,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, width: number, state: R
       ctx.roundRect(x + 1, sy(top), TILE - 2, 12, 4);
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = "rgba(148, 163, 184, 0.35)";
+      ctx.fillRect(x + 4, sy(top) + 7, TILE - 8, 2);
     }
     for (const row of column.spikes) {
       const bottom = sy(row * TILE);
@@ -302,6 +507,13 @@ export function drawFrame(ctx: CanvasRenderingContext2D, width: number, state: R
       ctx.lineTo(x + TILE - 6, bottom);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
+      // 金属の光（左の面）
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x + 10, bottom - 3);
+      ctx.lineTo(x + TILE / 2 - 1, bottom - 22);
       ctx.stroke();
     }
     for (const row of column.coins) {
@@ -324,6 +536,17 @@ export function drawFrame(ctx: CanvasRenderingContext2D, width: number, state: R
     ctx.fillStyle = p.color;
     ctx.fillRect(p.x - cameraX - p.size / 2, sy(p.y) - p.size / 2, p.size, p.size);
   }
+  ctx.globalAlpha = 1;
+
+  // 空中の残像（古いものほど薄い）
+  effects.trail.forEach((point, i) => {
+    const x = PLAYER_SCREEN_X - (state.x - point.x);
+    ctx.globalAlpha = ((i + 1) / (effects.trail.length + 1)) * 0.3;
+    ctx.fillStyle = COLORS.player;
+    ctx.beginPath();
+    ctx.roundRect(x - PLAYER_SIZE / 2, sy(point.y) - PLAYER_SIZE, PLAYER_SIZE, PLAYER_SIZE, 9);
+    ctx.fill();
+  });
   ctx.globalAlpha = 1;
 
   // ミスしたらキャラは消して、破片だけ見せる

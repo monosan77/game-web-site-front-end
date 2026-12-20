@@ -51,10 +51,10 @@ export function EndlessJumpGame(props: GameProps) {
             aria-live="polite"
             className="pointer-events-none absolute inset-0 flex animate-stage-banner flex-col items-center justify-center motion-reduce:hidden"
           >
-            <span className="text-lg font-extrabold tracking-[0.3em] text-primary drop-shadow">
+            <span className="text-lg font-extrabold tracking-[0.3em] text-amber-300 drop-shadow-[0_2px_3px_rgba(0,0,0,0.6)]">
               AREA {hud.area + 1}
             </span>
-            <span className="text-4xl font-extrabold text-foreground drop-shadow-[0_2px_6px_rgba(255,255,255,0.9)]">
+            <span className="text-4xl font-extrabold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]">
               {areaName(hud.area)}
             </span>
           </div>

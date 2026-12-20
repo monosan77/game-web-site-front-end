@@ -12,6 +12,7 @@ const GAMES: Record<string, GameDefinition> = {
     }),
     pausable: false,
     size: "compact",
+    sound: true,
     controls: {
       pointer: "矢印キー / WASD で移動",
       touch: "スワイプで移動",
@@ -22,6 +23,7 @@ const GAMES: Record<string, GameDefinition> = {
       ssr: false,
     }),
     pausable: true,
+    sound: true,
     size: "wide",
     controls: {
       pointer: "矢印キー / WASD で操作 ・ スペースで一時停止",
@@ -33,6 +35,7 @@ const GAMES: Record<string, GameDefinition> = {
       ssr: false,
     }),
     pausable: true,
+    sound: true,
     size: "wide",
     controls: {
       pointer: "マウス / ← → で操作 ・ クリック / ↑ で発射 ・ スペースで一時停止",
@@ -48,6 +51,7 @@ const GAMES: Record<string, GameDefinition> = {
     ),
     pausable: true,
     size: "wide",
+    sound: true,
     controls: {
       pointer: "クリックで選んで隣をクリック（ドラッグでも可）で入れ替え ・ スペースで一時停止",
       touch: "スワイプで入れ替え（タップで選んで隣をタップでも可）",
@@ -78,6 +82,7 @@ const GAMES: Record<string, GameDefinition> = {
     // スペースはハードドロップに使う
     pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
     size: "wide",
+    sound: true,
     controls: {
       pointer:
         "← → で移動 ・ ↑ / X で右回転 ・ Z で左回転 ・ ↓ で速く落とす ・ スペースで一気に落とす ・ C でホールド ・ P で一時停止",
@@ -95,6 +100,7 @@ const GAMES: Record<string, GameDefinition> = {
     // スペースはジャンプに使う
     pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
     size: "wide",
+    sound: true,
     controls: {
       pointer: "スペース / ↑ / クリックでジャンプ（長く押すと高く跳ぶ・空中でもう1回跳べる） ・ P で一時停止",
       touch: "タップでジャンプ（長く押すと高く跳ぶ・空中でもう1回跳べる）",
@@ -378,6 +384,170 @@ const GAMES: Record<string, GameDefinition> = {
     controls: {
       pointer: "同じ絵柄の2枚を順にクリック ・ H でヒント ・ Esc で選択を外す ・ スペースで一時停止",
       touch: "同じ絵柄の2枚を順にタップ",
+    },
+  },
+  "make-ten": {
+    component: dynamic(() => import("@/app/play/[slug]/_games/makeTen/MakeTenGame").then((mod) => mod.MakeTenGame), {
+      ssr: false,
+    }),
+    // 制限時間のあるゲーム。一時停止中は数字を伏せる
+    pausable: true,
+    size: "full",
+    sound: true,
+    controls: {
+      pointer: "数字をドラッグで四角く囲み、合計が10なら離すと消える ・ スペースで一時停止",
+      touch: "数字を指でなぞって四角く囲み、合計が10なら離すと消える",
+    },
+  },
+  "spatto-giri": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/spattoGiri/SpattoGiriGame").then((mod) => mod.SpattoGiriGame),
+      {
+        ssr: false,
+      },
+    ),
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "ドラッグでサッとなぞって野菜を切る（爆弾は切らない） ・ スペースで一時停止",
+      touch: "指でサッとなぞって野菜を切る（爆弾は切らない）",
+    },
+  },
+  "drop-combo": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/dropCombo/DropComboGame").then((mod) => mod.DropComboGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 90秒の時間制限があるので一時停止できる（一時停止すると、つかんでいるドロップを離す）
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer:
+        "ドロップをドラッグで動かし、通ったドロップと入れ替える（ななめも動く） ・ 同じ色を縦横に3つ以上並べると消える ・ スペースで一時停止",
+      touch:
+        "ドロップを指でつかんで動かし、通ったドロップと入れ替える（ななめも動く） ・ 同じ色を縦横に3つ以上並べると消える",
+    },
+  },
+  "pipe-connect": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/pipeConnect/PipeConnectGame").then((mod) => mod.PipeConnectGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 水が時間で流れるので一時停止できる
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "管をクリックすると右に回る ・ 水が入口から出口まで通るようにつなぐ ・ スペースで一時停止",
+      touch: "管をタップすると右に回る ・ 水が入口から出口まで通るようにつなぐ",
+    },
+  },
+  "manekko-rhythm": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/manekkoRhythm/ManekkoRhythmGame").then((mod) => mod.ManekkoRhythmGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 曲に合わせて進むので一時停止できる（音の時計ごと止める）
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer:
+        "せんせいのリズムを聞いて、次の小節で同じようにたたく ・ F キーでドン、J キーでカッ（パッドのクリックでも） ・ スペースで一時停止",
+      touch: "せんせいのリズムを聞いて、次の小節で同じようにパッドをたたく",
+    },
+  },
+  "mawaru-rhythm": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/mawaruRhythm/MawaruRhythmGame").then((mod) => mod.MawaruRhythmGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 曲に合わせて進むので一時停止できる（音の時計ごと止める）
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer:
+        "針が印に重なったらたたく ・ 内側の輪は F キーでドン、外側の輪は J キーでカッ（パッドのクリックでも） ・ スペースで一時停止",
+      touch: "針が印に重なったらパッドをたたく ・ 内側の輪はドン、外側の輪はカッ",
+    },
+  },
+  "sodatsu-band": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/sodatsuBand/SodatsuBandGame").then((mod) => mod.SodatsuBandGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 曲に合わせて進むので一時停止できる（音の時計ごと止める）
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer:
+        "落ちてくる音が線に重なったらたたく ・ F キーで低、J キーで中、K キーで高（パッドのクリックでも） ・ スペースで一時停止",
+      touch: "落ちてくる音が線に重なったら、低・中・高のパッドをたたく",
+    },
+  },
+  "oryouri-rhythm": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/oryouriRhythm/OryouriRhythmGame").then((mod) => mod.OryouriRhythmGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 曲に合わせて進むので一時停止できる（音の時計ごと止める）
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer:
+        "右から流れてくる音が左の丸に重なったら押す ・ 長い帯は押したまま、帯の終わりで離す ・ しま模様の帯はたくさん押す ・ F キーか J キーで押す（ボタンのクリックでも） ・ スペースで一時停止",
+      touch:
+        "右から流れてくる音が左の丸に重なったらボタンを押す。長い帯は押したまま帯の終わりで離し、しま模様の帯はたくさん押す",
+    },
+  },
+  "keisan-rush": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/keisanRush/KeisanRushGame").then((mod) => mod.KeisanRushGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 制限時間で進むので一時停止できる（止めている間は時間が減らない）
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer:
+        "数字キーかキーパッドで答えを打つ（桁がそろうと自動で判定） ・ Backspace で1文字消す ・ スペースで一時停止",
+      touch: "キーパッドで答えを打つ（桁がそろうと自動で判定）",
+    },
+  },
+  "oboete-touch": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/oboeteTouch/OboeteTouchGame").then((mod) => mod.OboeteTouchGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 答えるときに時間の制限がないので一時停止はいらない（一時停止の画面は透けるので、光っている間に止めると覚え放題になる）
+    pausable: false,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "光ったマスを覚えて、消えたらクリック（順番は自由）",
+      touch: "光ったマスを覚えて、消えたらタップ（順番は自由）",
     },
   },
 };

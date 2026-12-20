@@ -11,28 +11,40 @@ export const PARTICLE_LIFETIME = 0.6;
 export const POPUP_LIFETIME = 0.8;
 export const SHAKE_DURATION = 0.35;
 export const SHAKE_STRENGTH = 8;
+export const FLASH_LIFETIME = 0.18; // 壊したブロックが白く光って消えるまで（秒）
+export const PADDLE_FLASH_DURATION = 0.2; // 打ち返したときにパドルが光る時間（秒）
+export const LIFE_FLASH_DURATION = 0.6; // ボールを落としたとき、下の端が赤く光る時間（秒）
+export const CLEAR_CONFETTI_COUNT = 56; // ステージクリアの紙吹雪の数
 
 // Canvas の配色（Tailwind の色に合わせる）
 export const COLORS = {
-  background: "#f8fafc", // slate-50
-  grid: "#eef2f7",
-  paddle: "#2563eb", // primary（blue-600）
-  paddleHighlight: "#60a5fa", // blue-400
-  ball: "#0f172a", // slate-900
-  ballTrail: "rgba(15, 23, 42, 0.12)",
-  hard: "#475569", // slate-600
-  hardTop: "#64748b", // slate-500
+  backgroundTop: "#1e1b4b", // indigo-950
+  backgroundBottom: "#0f172a", // slate-900
+  grid: "rgba(148, 163, 184, 0.07)",
+  paddle: "#3b82f6", // blue-500
+  paddleLight: "#93c5fd", // blue-300
+  paddleDark: "#1d4ed8", // blue-700
+  paddleGlow: "rgba(96, 165, 250, 0.7)",
+  ball: "#ffffff",
+  ballGlow: "rgba(191, 219, 254, 0.9)",
+  ballTrail: "rgba(191, 219, 254, 0.28)",
+  hard: "#64748b", // slate-500
+  hardTop: "#94a3b8", // slate-400
   hardCracked: "#94a3b8", // slate-400
-  popup: "#0f172a",
-  popupCombo: "#2563eb",
-  ballPierce: "#f97316", // orange-500（貫通中）
-  ballPierceGlow: "rgba(249, 115, 22, 0.6)",
-  bomb: "#1f2937", // gray-800
+  popup: "#ffffff",
+  popupCombo: "#fcd34d", // amber-300
+  popupStroke: "rgba(15, 23, 42, 0.85)",
+  ballPierce: "#fb923c", // orange-400（貫通中）
+  ballPierceGlow: "rgba(249, 115, 22, 0.7)",
+  bomb: "#3f3f46", // zinc-700
   bombFuse: "#f59e0b", // amber-500
   bombSpark: "#ef4444", // red-500
   wall: "#334155", // slate-700
   wallStripe: "#475569", // slate-600
-  explosion: "rgba(249, 115, 22, 0.55)", // orange-500
+  explosion: "rgba(251, 146, 60, 0.75)", // orange-400
+  explosionCore: "rgba(254, 243, 199, 0.95)", // amber-100
+  flash: "#ffffff",
+  lifeFlash: "rgba(244, 63, 94, 0.55)", // rose-500
   itemIcon: "#ffffff",
 };
 

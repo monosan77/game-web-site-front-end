@@ -1,5 +1,5 @@
 // ブロックパズルの効果音（Web Audio で作る電子音）。効果音のオン・オフ設定に従う
-import { getAudioContext, playTone } from "@/app/play/[slug]/_sound/audio";
+import { getAudioContext, playNoise, playTone } from "@/app/play/[slug]/_sound/audio";
 import { isSoundEnabled } from "@/app/play/[slug]/_sound/soundSetting";
 
 // ライン消しの音階（ドレミソラの繰り返し）。コンボが続くほど高い音から鳴らす
@@ -45,6 +45,8 @@ export function playClear(lines: number, combo: number) {
     playTone(ctx, { frequency, at, duration: 0.18, volume: 0.1, type: "triangle" });
     playTone(ctx, { frequency: frequency * 2, at, duration: 0.08, volume: 0.03, type: "square" });
   }
+  // 光の帯が走る「シャーッ」
+  playNoise(ctx, { at: now, duration: 0.25 + lines * 0.05, volume: 0.06, filter: "highpass", frequency: 5000 });
 }
 
 // 全消しの「キラキラーン」

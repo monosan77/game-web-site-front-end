@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { submitScore } from "@/services/ranking";
 import { myBestScoreQueryKey } from "@/app/play/[slug]/_hooks/useBestScore";
 
-// スコア登録で変わるデータのクエリ。ランキングは app/contents/[slug]/_hooks/useRanking.ts の rankingQueryKey、
+// スコア登録で変わるデータのクエリ。ランキングは app/contents/[slug]/_utils/rankingQuery.ts の queryKey、
 // プロフィール（最近遊んだゲーム・マイランキング）は app/profile/_hooks/useProfile.ts の PROFILE_QUERY_KEY と同じ値
 const rankingQueryKey = (slug: string) => ["ranking", slug] as const;
 const PROFILE_QUERY_KEY = ["profile"] as const;

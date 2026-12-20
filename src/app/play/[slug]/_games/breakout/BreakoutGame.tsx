@@ -3,8 +3,10 @@
 import { useRef } from "react";
 import { Heart } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { primeAudio } from "@/app/play/[slug]/_sound/audio";
+import { Confetti } from "@/app/play/[slug]/_games/Confetti";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
-import { ITEM_STYLES } from "@/app/play/[slug]/_games/breakout/constants";
+import { CLEAR_CONFETTI_COUNT, ITEM_STYLES } from "@/app/play/[slug]/_games/breakout/constants";
 import { comboMultiplier, stageName } from "@/app/play/[slug]/_games/breakout/logic";
 import { useBreakoutGame, type BreakoutHud } from "@/app/play/[slug]/_games/breakout/useBreakoutGame";
 
@@ -79,11 +81,20 @@ export function BreakoutGame(props: GameProps) {
 
       <div
         className={cn(
-          "relative w-full touch-none overflow-hidden rounded-2xl bg-slate-300 p-1.5 select-none sm:p-2",
+          "relative w-full touch-none overflow-hidden rounded-2xl bg-linear-to-b from-slate-700 to-slate-900 p-1.5 shadow-lg ring-1 ring-black/20 select-none sm:p-2",
           // プレイ中は PC のマウスカーソルを隠し、パドルに集中できるようにする
           playing && "pointer-fine:cursor-none",
         )}
         {...pointerHandlers}
+        // スマホでは指を離したときでないと音を鳴らせるようにならないので、押したときと離したときの両方で呼ぶ
+        onPointerDown={(event) => {
+          primeAudio();
+          pointerHandlers.onPointerDown(event);
+        }}
+        onPointerUp={(event) => {
+          primeAudio();
+          pointerHandlers.onPointerUp(event);
+        }}
       >
         <canvas
           ref={canvasRef}
@@ -98,22 +109,26 @@ export function BreakoutGame(props: GameProps) {
         {!over && (
           <span
             className={cn(
-              "pointer-events-none absolute top-3 right-3 rounded-full bg-background/85 px-2.5 py-0.5 text-xs font-extrabold tabular-nums shadow-sm sm:top-4 sm:right-4",
-              hud.timeBonus > 0 ? "text-amber-600" : "text-muted-foreground",
+              "pointer-events-none absolute top-3 right-3 rounded-full bg-black/45 px-2.5 py-0.5 text-xs font-extrabold tabular-nums shadow-sm ring-1 ring-white/10 sm:top-4 sm:right-4",
+              hud.timeBonus > 0 ? "text-amber-300" : "text-slate-400",
             )}
           >
             ⏱ タイムボーナス {hud.timeBonus}
           </span>
         )}
         {/* ステージ到達の演出。表示して消える */}
+        {/* ステージクリアの紙吹雪 */}
+        {hud.stage > 1 && <Confetti key={`confetti-${hud.stage}`} count={CLEAR_CONFETTI_COUNT} />}
         {hud.stage > 1 && (
           <div
             key={hud.stage}
             aria-live="polite"
             className="pointer-events-none absolute inset-0 flex animate-stage-banner flex-col items-center justify-center motion-reduce:hidden"
           >
-            <span className="text-lg font-extrabold tracking-[0.3em] text-primary drop-shadow">STAGE {hud.stage}</span>
-            <span className="text-4xl font-extrabold text-foreground drop-shadow-[0_2px_6px_rgba(255,255,255,0.9)]">
+            <span className="text-lg font-extrabold tracking-[0.3em] text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
+              STAGE {hud.stage}
+            </span>
+            <span className="text-4xl font-extrabold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)]">
               {stageName(hud.stage)}
             </span>
           </div>
@@ -121,7 +136,7 @@ export function BreakoutGame(props: GameProps) {
 
         {serving && !over && !props.paused && (
           <div className="pointer-events-none absolute inset-x-0 bottom-[18%] flex justify-center">
-            <p className="rounded-full bg-foreground/75 px-4 py-2 text-sm font-bold text-background shadow-lg">
+            <p className="animate-pulse rounded-full bg-white/90 px-4 py-2 text-sm font-bold text-slate-900 shadow-lg motion-reduce:animate-none">
               <span className="hidden pointer-fine:inline">クリック / ↑キーで発射</span>
               <span className="pointer-fine:hidden">タップで発射</span>
             </p>

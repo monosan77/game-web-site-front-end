@@ -4,7 +4,9 @@ import { usePointerControls } from "@/app/play/[slug]/_games/usePointerControls"
 import {
   ITEM_STYLES,
   KEYBOARD_PADDLE_SPEED,
+  LIFE_FLASH_DURATION,
   MAX_FRAME_DELTA,
+  PADDLE_FLASH_DURATION,
   PARTICLES_PER_BLOCK,
 } from "@/app/play/[slug]/_games/breakout/constants";
 import {
@@ -15,6 +17,18 @@ import {
   updateEffects,
   type Effects,
 } from "@/app/play/[slug]/_games/breakout/draw";
+import {
+  playBreak,
+  playExplosion,
+  playGameOver,
+  playHardHit,
+  playItem,
+  playLaunch,
+  playLifeLost,
+  playPaddle,
+  playStageClear,
+} from "@/app/play/[slug]/_games/breakout/sounds";
+import { primeAudio } from "@/app/play/[slug]/_sound/audio";
 import {
   FIELD_HEIGHT,
   FIELD_WIDTH,
@@ -74,6 +88,7 @@ function addEffects(effects: Effects, events: BreakoutEvent[], state: BreakoutSt
       const { block } = event;
       const cx = block.x + block.width / 2;
       const cy = block.y + block.height / 2;
+      effects.flashes.push({ x: block.x, y: block.y, width: block.width, height: block.height, age: 0 });
       for (let i = 0; i < PARTICLES_PER_BLOCK; i++) {
         const angle = Math.random() * Math.PI * 2;
         const speed = 80 + Math.random() * 160;
@@ -106,8 +121,11 @@ function addEffects(effects: Effects, events: BreakoutEvent[], state: BreakoutSt
         combo: true,
         age: 0,
       });
+    } else if (event.type === "paddleHit") {
+      effects.paddleFlash = PADDLE_FLASH_DURATION;
     } else if (event.type === "lifeLost") {
       shake(effects);
+      effects.lifeFlash = LIFE_FLASH_DURATION;
       effects.trail = [];
     } else if (event.type === "stageClear") {
       effects.popups.push({
@@ -129,6 +147,29 @@ function addEffects(effects: Effects, events: BreakoutEvent[], state: BreakoutSt
       effects.trail = [];
     }
   }
+}
+
+// 起きたことに合わせて効果音を鳴らす。同じフレームに同じ音が重なってうるさくならないよう、種類ごとに1回だけ鳴らす
+function playEventSounds(events: BreakoutEvent[]) {
+  const types = new Set(events.map((event) => event.type));
+  if (types.has("gameOver")) {
+    playGameOver();
+  } else if (types.has("lifeLost")) {
+    playLifeLost();
+  }
+  if (types.has("stageClear")) {
+    playStageClear();
+  } else {
+    const destroyed = events.filter((event) => event.type === "blockHit" && event.destroyed);
+    if (destroyed.length > 0) {
+      playBreak(Math.max(...destroyed.map((event) => (event.type === "blockHit" ? event.combo : 0))));
+    } else if (events.some((event) => event.type === "blockHit")) {
+      playHardHit();
+    }
+  }
+  if (types.has("explosion")) playExplosion();
+  if (types.has("itemCaught")) playItem();
+  if (types.has("paddleHit")) playPaddle();
 }
 
 // Canvas を親要素の幅に合わせ（高さは盤面の比率から決める）、devicePixelRatio 倍で描く
@@ -190,6 +231,7 @@ export function useBreakoutGame(
     }
     gameRef.current = launch(state);
     setServing(false);
+    playLaunch();
   }, []);
 
   useEffect(() => {
@@ -222,6 +264,7 @@ export function useBreakoutGame(
         const result = update(state, dt);
         state = result.state;
         addEffects(effects, result.events, state);
+        playEventSounds(result.events);
         updateEffects(effects, dt);
         const leadBall = state.balls[0];
         if (!state.serving && leadBall) {
@@ -273,6 +316,9 @@ export function useBreakoutGame(
         return;
       }
       const key = normalize(event);
+      if ([...LEFT_KEYS, ...RIGHT_KEYS, ...LAUNCH_KEYS].includes(key)) {
+        primeAudio();
+      }
       if (LEFT_KEYS.includes(key) || RIGHT_KEYS.includes(key)) {
         event.preventDefault();
         heldKeysRef.current.add(key);

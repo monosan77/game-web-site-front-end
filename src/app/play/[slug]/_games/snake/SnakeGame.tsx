@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { cn } from "@/lib/utils";
 import { Text } from "@/components/ui/Text";
+import { primeAudio } from "@/app/play/[slug]/_sound/audio";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
 import { DIFFICULTIES } from "@/app/play/[slug]/_games/snake/constants";
 import { stageDefinition, type Difficulty } from "@/app/play/[slug]/_games/snake/logic";
@@ -75,10 +76,19 @@ export function SnakeGame(props: GameProps) {
 
       <div
         className={cn(
-          "relative aspect-square w-full touch-none overflow-hidden rounded-2xl bg-slate-300 p-1.5 select-none sm:p-2",
+          "relative aspect-square w-full touch-none overflow-hidden rounded-2xl bg-linear-to-b from-slate-700 to-slate-900 p-1.5 shadow-lg ring-1 ring-black/20 select-none sm:p-2",
           phase === "over" && "animate-shake motion-reduce:animate-none",
         )}
         {...swipeHandlers}
+        // スマホでは指を離したときでないと音を鳴らせるようにならないので、押したときと離したときの両方で呼ぶ
+        onPointerDown={(event) => {
+          primeAudio();
+          swipeHandlers.onPointerDown(event);
+        }}
+        onPointerUp={() => {
+          primeAudio();
+          swipeHandlers.onPointerUp();
+        }}
       >
         <canvas ref={canvasRef} role="img" aria-label="スネークの盤面" className="block size-full rounded-xl" />
 
@@ -89,8 +99,10 @@ export function SnakeGame(props: GameProps) {
             aria-live="polite"
             className="pointer-events-none absolute inset-0 flex animate-stage-banner flex-col items-center justify-center motion-reduce:hidden"
           >
-            <span className="text-lg font-extrabold tracking-[0.3em] text-primary drop-shadow">STAGE {hud.stage}</span>
-            <span className="text-4xl font-extrabold text-foreground drop-shadow-[0_2px_6px_rgba(255,255,255,0.9)]">
+            <span className="text-lg font-extrabold tracking-[0.3em] text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
+              STAGE {hud.stage}
+            </span>
+            <span className="text-4xl font-extrabold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)]">
               {stageDefinition(hud.stage).name}
             </span>
           </div>

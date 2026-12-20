@@ -39,7 +39,7 @@ src/app/play/[slug]/
 - スコア登録とプレイ履歴の記録は、外枠がゲーム終了時に自動で行う。ゲーム側で API を呼ぶ必要はない
 - プレイ回数（`playCount`）は、プレイ画面を開いたときに外枠（`_hooks/useRecordPlay`）が `POST /contents/{slug}/plays` で1回数える（ログイン不要。リスタートでは数えない。スコア登録では増やさない）
 - `page.tsx` はコンテンツの type で外枠を出し分ける（GAME → `GamePlayView`、TOOL → `ToolPlayView`）。ツールについては `tool-design.md`
-- 効果音の共通部品は `_sound/`（`audio.ts` の `primeAudio()`・`playTone()`、`soundSetting.ts` のオン・オフ）。ゲームに効果音を付けるときは、registry で `sound: true` にする（ヘッダーに音のオン・オフボタンが出る）。音はゲームの `sounds.ts` に関数としてまとめ、鳴らす前に `isSoundEnabled()` を確かめる（例: `blockPuzzle/sounds.ts`）。スマホでは指を離したとき（`pointerup`）でないと音を鳴らせるようにならないので、`primeAudio()` は押したときと離したときの両方で呼ぶ
+- 効果音の共通部品は `_sound/`（`audio.ts` の `primeAudio()`・`playTone()`（電子音）・`playNoise()`（フィルターをかけたノイズ。カードの「シュッ」「パチッ」など紙や物の音。例: `solitaire/sounds.ts`）、`soundSetting.ts` のオン・オフ）。ゲームに効果音を付けるときは、registry で `sound: true` にする（ヘッダーに音のオン・オフボタンが出る）。音はゲームの `sounds.ts` に関数としてまとめ、鳴らす前に `isSoundEnabled()` を確かめる（例: `blockPuzzle/sounds.ts`）。スマホでは指を離したとき（`pointerup`）でないと音を鳴らせるようにならないので、`primeAudio()` は押したときと離したときの両方で呼ぶ
 - ランキングは `ORDER BY best_score DESC`（高いほど上位）。スコアは `int`
 
 ## 2. 外枠とゲームの取り決め
@@ -140,6 +140,10 @@ import は `@/` から始める（相対パスは使わない）。
   - どちらかを渡すと、戻り値の `onContextMenu` がブラウザのメニュー（右クリック・スマホの長押し）を止める。盤面の要素には `select-none` と `[-webkit-touch-callout:none]` も付ける（iOS の長押しメニュー対策）
 - 「タップで選んで隣をタップで入れ替え」のような選択状態は、ゲーム側で持つ
 
+`_games/Confetti.tsx`（ソリティアのクリアで追加）:
+
+- `<Confetti count={数} />`: クリア・達成のときの紙吹雪。親の要素（`relative`）いっぱいに重ねて舞わせる。出したときに1回だけ動きを決めるので、出したままにしてよい（終わると見えなくなる）。動きを減らす設定では出さない（2048 の達成でも使用）
+
 `_games/HoldButton.tsx`（ブロックドロップで追加）:
 
 - スマホで画面に出す操作ボタン。`onPress`（押した瞬間。クリックを待たない）と `onRelease`（離した・外れた・中断された）を伝える。ポインターを捕捉するので、指が少しずれても押したままの扱いになる
@@ -166,6 +170,18 @@ import は `@/` から始める（相対パスは使わない）。
 - `useGridTrace({ rows, cols, targetRef, onStart, onEnter, onEnd })`: マス目をなぞる操作。押したマスを `onStart(cell)` に渡し、`true` が返ったらなぞり始める。動かして入ったマスを `onEnter(cell)` に渡す。指を速く動かしてマスを飛ばしても、上下左右に1マスずつ順に呼ぶ（斜めには進まない）
   - 線を伸ばす・戻すなどの判断はゲーム側で行う。`onEnter` で受け付けられないマス（壁・となりでないマス）は無視すればよい
   - 線を SVG で描くときは、マスのすき間を `gap` ではなくマスの内側の余白（`p-[3px]`）で作る。マスの中心が `(列 + 0.5) / 列数` にそろい、`viewBox="0 0 列数 行数"` の座標でそのまま結べる
+
+`_games/useGridRect.ts`（10をつくるで追加）:
+
+- `useGridRect({ rows, cols, targetRef, onStart, onChange, onEnd })`: マス目をなぞって四角く囲む操作。押したマスと今のマスを角にした範囲（`{ top, left, bottom, right }`。両端を含む）を、変わるたびに `onChange(rect)` に渡し、離したら `onEnd(rect, canceled)` に渡す。盤面の外まで指を動かしたら、端のマスまでの範囲にする
+  - 横長の画面で行と列を入れかえて表示するときは、範囲の上下と左右を入れかえるだけで、盤面の向きの範囲になる（10をつくるの `swapRect`）
+
+`_games/useSwipeTrail.ts`（スパッと斬りで追加）:
+
+- `useSwipeTrail({ targetRef, width, height, trailLife, onStart, onSegment })`: 画面をサッとなぞる操作。押している間の指の動きを、論理座標（幅 `width`・高さ `height`）の線分と速さ（単位 / 秒）にして `onSegment(a, b, speed)` に渡す。マウスはボタンを押している間だけ。`onStart` が `false` を返すと、その押し方ではなぞらない（始める前のタップなど）
+  - 速く動かしたときの途中の点も `getCoalescedEvents` で拾う。当たりは「線分と円の距離」で調べる
+  - 戻り値の `trailRef` に最近の点が残るので、ゲームループで `prune(今の秒)` してから描く。点の `stroke` が違うものはつながない（続けてなぞった別の線が1本につながって見えた）
+  - 「ゆっくりなぞると切れない」は、ゲーム側で `speed` を見て決める（スパッと斬りは 220 単位 / 秒以上）
 
 `_games/playingCards.ts` と `_games/PlayingCard.tsx`（ソリティアで追加）:
 

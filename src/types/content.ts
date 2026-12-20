@@ -22,12 +22,20 @@ export type ContentSummary = {
   createdAt: string;
   // 公開した日時（新着・NEW バッジに使う）。一覧では必ず入る。プロフィールのお気に入りなどでは、下書きなら null
   publishedAt: string | null;
+  // 中身（説明・遊び方・よくある質問など）を変えた日時。プレイ回数などでは変わらない（サイトマップの更新日に使う）
+  updatedAt: string;
 };
 
 export type Tag = {
   id: string;
   name: string;
   slug: string;
+};
+
+// よくある質問の1問（答えは改行を含むプレーンテキスト）
+export type FaqItem = {
+  question: string;
+  answer: string;
 };
 
 // GET /contents/{slug} のレスポンス型
@@ -42,11 +50,14 @@ export type ContentDetail = {
   thumbnailUrl: string | null;
   category: Category;
   tags: Tag[];
+  // よくある質問（ないときは空配列）
+  faq: FaqItem[];
   playCount: number;
   favoriteCount: number;
   createdAt: string;
   // 公開した日時。null なら下書き（一覧・検索に出さず、URL を直接開いたときだけ見られる）
   publishedAt: string | null;
+  updatedAt: string;
   // 以下はログイン時のみ実値（未ログイン時は false / null）
   isFavorite: boolean;
   myBestScore: number | null;

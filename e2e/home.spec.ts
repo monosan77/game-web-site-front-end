@@ -26,7 +26,7 @@ test("「もっと見る」からゲーム一覧へ移動できる", async ({ pa
     .getByRole("link", { name: "もっと見る" })
     .click();
 
-  await expect(page).toHaveURL(/\/contents\?type=GAME$/);
+  await expect(page).toHaveURL(/\/games$/);
   await expect(page.getByRole("heading", { level: 1, name: "ゲーム一覧" })).toBeVisible();
 });
 
@@ -86,4 +86,15 @@ test.describe("ヒーローのスライダー（スマホの幅）", () => {
     await expect(page.getByRole("heading", { name: "深淵の墓標" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "自動の切り替えを一時停止" })).toHaveCount(0);
   });
+});
+
+test("ホームに「ピコプラとは」の紹介文があり、運営者情報へ移動できる", async ({ page }) => {
+  await page.goto("/");
+
+  const about = page.locator("section").filter({ has: page.getByRole("heading", { name: "ピコプラとは" }) });
+  await expect(about).toContainText("無料で遊べるブラウザゲーム");
+  await about.getByRole("link", { name: "ピコプラについて" }).click();
+
+  await expect(page).toHaveURL(/\/about$/);
+  await expect(page.getByRole("heading", { level: 1, name: "ピコプラについて" })).toBeVisible();
 });
