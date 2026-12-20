@@ -1021,6 +1021,9 @@ export function startAbyss(root, opts = {}) {
   });
   const ICONS = WPS.map(mkIcons),
     iconOf = (w) => ICONS[w.rar][w.type];
+  // 画面の文字の横に出す武器のアイコン（床に落ちたときと同じ絵。種類とレア度で変わる）
+  const wiconUrls = {},
+    wicon = (w) => (wiconUrls[w.type + w.rar] ||= iconOf(w).n.toDataURL());
 
   /* ---------- areas & tiles ---------- */
   let sd = 7;
@@ -1489,7 +1492,7 @@ export function startAbyss(root, opts = {}) {
   }
   function wcard(w, cmp) {
     const d = cmp && cmp !== w ? w.atk - cmp.atk : 0;
-    return `<div class="wcard"><div class="nm" style="color:${RCOL[w.rar]}">${wname(w)}</div><div class="meta">${RAR[w.rar]}・${TYPES[w.type].n}・強化 ${w.lv || 0}／${ENH_MAX}・売値 金${w.value}</div><ul><li>攻撃力 ${w.atk}${w.ea ? `<small class="ea">（強化 +${w.ea}）</small>` : ""}${d ? ` <span class="${d > 0 ? "up" : "dn"}">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</span>` : ""}</li>${w.aff.map((f) => `<li>${affText(f)}</li>`).join("")}${(w.en || []).map((f) => `<li class="en">刻印 ${engrText(f)}</li>`).join("")}${w.skill ? `<li class="sk">スキル「${SKILLS[w.skill].t}」 ${SKILLS[w.skill].d}</li>` : ""}${!w.aff.length && !w.skill && !(w.en || []).length ? '<li style="color:var(--dim)">付加効果なし</li>' : ""}</ul></div>`;
+    return `<div class="wcard"><div class="whead"><span class="wic" style="border-color:${RCOL[w.rar]}"><img src="${wicon(w)}" alt="" width="40" height="40"></span><div><div class="nm" style="color:${RCOL[w.rar]}">${wname(w)}</div><div class="meta">${RAR[w.rar]}・${TYPES[w.type].n}・強化 ${w.lv || 0}／${ENH_MAX}・売値 金${w.value}</div></div></div><ul><li>攻撃力 ${w.atk}${w.ea ? `<small class="ea">（強化 +${w.ea}）</small>` : ""}${d ? ` <span class="${d > 0 ? "up" : "dn"}">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</span>` : ""}</li>${w.aff.map((f) => `<li>${affText(f)}</li>`).join("")}${(w.en || []).map((f) => `<li class="en">刻印 ${engrText(f)}</li>`).join("")}${w.skill ? `<li class="sk">スキル「${SKILLS[w.skill].t}」 ${SKILLS[w.skill].d}</li>` : ""}${!w.aff.length && !w.skill && !(w.en || []).length ? '<li style="color:var(--dim)">付加効果なし</li>' : ""}</ul></div>`;
   }
   let ST = {};
   function calcStats(w) {
@@ -4095,15 +4098,15 @@ export function startAbyss(root, opts = {}) {
   let enhRes = null;
   const enhBtn = (w) =>
     (w.lv || 0) < ENH_MAX
-      ? `<button data-a="enh" data-id="${w.id}" ${save.bank < enhCost(w) ? "disabled" : ""}>強化する（+${w.lv || 0} → +${(w.lv || 0) + 1}・金 ${enhCost(w)}）</button>`
-      : '<span class="capped">強化は最大（+10）</span>';
+      ? `<button class="act2" data-a="enh" data-id="${w.id}" ${save.bank < enhCost(w) ? "disabled" : ""}><b>強化する</b><small>+${w.lv || 0} → +${(w.lv || 0) + 1}・金 ${enhCost(w)}</small></button>`
+      : '<span class="capped act2">強化は最大（+10）</span>';
   const enhView = (w) =>
     enhRes && enhRes.id === w.id
       ? `<div class="enhres ${enhRes.great ? "great" : enhRes.mile ? "mile" : ""}" role="status"><b>${enhRes.great ? "大成功！ " : enhRes.mile ? "節目の強化！ " : ""}+${enhRes.lv}</b>${enhRes.out.map((t) => `<span>${t}</span>`).join("")}</div>`
       : "";
   const forgeBtn = (w) =>
     w.aff.length && !forge
-      ? `<button data-a="forge" data-id="${w.id}" ${save.bank < forgeCost(w) ? "disabled" : ""}>鍛冶屋で付加効果を引き直す（金 ${forgeCost(w)}）</button>`
+      ? `<button class="act2" data-a="forge" data-id="${w.id}" ${save.bank < forgeCost(w) ? "disabled" : ""}><b>鍛冶屋で引き直す</b><small>付加効果・金 ${forgeCost(w)}</small></button>`
       : "";
   function forgePanel() {
     const w = forge && baseW(forge.id);
@@ -4140,7 +4143,7 @@ export function startAbyss(root, opts = {}) {
     ]);
   });
   const wrow = (w, sel, act) =>
-    `<button class="wrow ${sel ? "sel" : ""}" data-a="${act}" data-id="${w.id}" style="border-left-color:${RCOL[w.rar]}"><span style="color:${RCOL[w.rar]}">${wname(w)}</span><small>攻${w.atk}</small></button>`;
+    `<button class="wrow ${sel ? "sel" : ""}" data-a="${act}" data-id="${w.id}" style="border-left-color:${RCOL[w.rar]}"><img src="${wicon(w)}" alt="" width="32" height="32"><span style="color:${RCOL[w.rar]}">${wname(w)}</span><small>攻${w.atk}</small></button>`;
   function rollover() {
     const now = weekNow(),
       old = save.graves.filter((g) => (g.week ?? -1) < now);
@@ -4246,28 +4249,35 @@ export function startAbyss(root, opts = {}) {
     ${TOOLS.map((d) => `<div class="row trow"><span>${d.name}<kbd>${d.key}</kbd> ×${save.tools[d.k]}<small class="tdesc">${d.desc}</small></span><button data-a="tool" data-k="${d.k}" ${save.bank < d.cost || toolCount(save.tools) >= TOOL_MAX ? "disabled" : ""}>金 ${d.cost}</button></div>`).join("")}
     <p class="capnote">生きて帰れば、使わなかった道具は戻る。倒れると失う</p>
   </div>`,
-      weapon: `<div>
-    <h3 style="margin-top:0">装備中</h3>${wcard(save.equip)}
-    ${enhView(save.equip)}
-    <div class="btns">${enhBtn(save.equip)}${forgeBtn(save.equip)}</div>
-    ${forgePanel()}
-  </div>
-  <div>
+      // 左に一覧（いちばん上に装備中）、右に選んだ武器（初めは装備中）のカードと操作
+      weapon: `<div class="wside">
     <div class="storeh" style="margin-top:0"><h3>倉庫（${save.store.length}／${storeMax()}）</h3>${
       (save.storeLv || 0) < STORE_UP.length
-        ? `<button data-a="storeup" ${save.bank < STORE_UP[save.storeLv || 0] ? "disabled" : ""}>倉庫を広げる（+10本・金 ${STORE_UP[save.storeLv || 0]}）</button>`
+        ? `<button class="small" data-a="storeup" ${save.bank < STORE_UP[save.storeLv || 0] ? "disabled" : ""}>広げる（+10本・金 ${STORE_UP[save.storeLv || 0]}）</button>`
         : '<span class="capped">最大</span>'
     }</div>
+    <div class="wlist tall">
+      <div class="wgrp">装備中</div>${wrow(save.equip, !sel, "ssel")}
+      <div class="wgrp">倉庫</div>${
+        save.store.length
+          ? save.store
+              .slice()
+              .sort((a, b) => b.rar - a.rar || b.atk - a.atk)
+              .map((w) => wrow(w, w.id === storeSel, "ssel"))
+              .join("")
+          : '<div class="empty">まだ何もない。ダンジョンで拾った武器は、持ち帰るとここに入る。</div>'
+      }
+    </div>
+  </div>
+  <div class="wdetail">
     ${
-      save.store.length
-        ? `<div class="wlist">${save.store
-            .slice()
-            .sort((a, b) => b.rar - a.rar || b.atk - a.atk)
-            .map((w) => wrow(w, w.id === storeSel, "ssel"))
-            .join("")}</div>`
-        : '<div class="empty">まだ何もない。ダンジョンで拾った武器は、持ち帰るとここに入る。</div>'
+      sel
+        ? `<h3 style="margin-top:0">選んだ武器<small>（▲▼は装備中と比べて）</small></h3>${wcard(sel, save.equip)}${enhView(sel)}
+    <div class="wacts"><button class="act2" data-a="sequip"><b>装備する</b><small>今の装備は倉庫へ</small></button><button class="act2" data-a="ssell"><b>売る</b><small>金 ${sel.value}</small></button>${enhBtn(sel)}${forgeBtn(sel)}</div>`
+        : `<h3 style="margin-top:0">装備中</h3>${wcard(save.equip)}${enhView(save.equip)}
+    <div class="wacts">${enhBtn(save.equip)}${forgeBtn(save.equip)}</div>`
     }
-    ${sel ? `<h3>選んだ武器（装備中と比べて）</h3>${wcard(sel, save.equip)}${enhView(sel)}<div class="btns"><button data-a="sequip">装備する</button><button data-a="ssell">売る（金 ${sel.value}）</button>${enhBtn(sel)}${forgeBtn(sel)}</div>` : ""}
+    ${forgePanel()}
   </div>`,
       look: `<div>
     <h3 style="margin-top:0">スキン（冒険者の見た目）</h3>
@@ -4507,7 +4517,8 @@ export function startAbyss(root, opts = {}) {
       save.bank -= COST_POT;
       save.potions++;
     } else if (a === "ssel") {
-      storeSel = b.dataset.id === storeSel ? null : b.dataset.id;
+      // 装備中の行を押すと、装備中を出す
+      storeSel = b.dataset.id === storeSel || b.dataset.id === save.equip.id ? null : b.dataset.id;
     } else if (a === "sequip") {
       const i = save.store.findIndex((w) => w.id === storeSel);
       if (i >= 0) {

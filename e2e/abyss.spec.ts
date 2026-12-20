@@ -94,7 +94,7 @@ test("拠点で武器を強化すると +1 になり、強化の結果が出る"
   await page.reload();
   await page.getByRole("button", { name: /続きから/ }).click();
   await page.getByRole("tab", { name: /武器/ }).click();
-  await page.getByRole("button", { name: /強化する（\+0 → \+1/ }).click();
+  await page.getByRole("button", { name: /強化する.*\+0 → \+1/ }).click();
   await expect(page.getByRole("status")).toContainText("+1");
   await expect(page.locator(".wcard .nm").first()).toHaveText("錆びた剣 +1");
 });

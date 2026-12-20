@@ -291,6 +291,31 @@
   background: #0f0c14;
   padding: 12px 14px;
 }
+.abyss .wcard .whead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.abyss .wcard .wic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 2px solid;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0) 70%), #08060c;
+}
+.abyss .wcard .whead .meta {
+  margin-bottom: 0;
+}
+.abyss .wcard img,
+.abyss .wrow img {
+  image-rendering: pixelated;
+}
+.abyss .wrow img {
+  flex: none;
+}
 .abyss .wcard .nm {
   font-size: 20px;
   line-height: 1.2;
@@ -1032,6 +1057,58 @@
 }
 .abyss .base .storeh h3 {
   margin: 0;
+}
+
+/* 武器・倉庫のタブ: 左に一覧、右に選んだ武器 */
+.abyss .base .wlist.tall {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  max-height: 440px;
+  margin-top: 8px;
+}
+.abyss .base .wgrp {
+  grid-column: 1 / -1;
+  color: var(--dim);
+  font-size: 13px;
+  margin-top: 4px;
+}
+.abyss .base .storeh button.small {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 14px;
+}
+.abyss .base .wdetail h3 small {
+  color: var(--dim);
+  font-size: 13px;
+  margin-left: 4px;
+}
+.abyss .wacts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.abyss .act2 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 6px 8px;
+  line-height: 1.2;
+}
+.abyss .act2 b {
+  font-weight: 400;
+  font-size: 16px;
+}
+.abyss .act2 small {
+  color: var(--dim);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.abyss span.act2 {
+  border: 2px dashed var(--edge);
+  color: var(--dim);
 }
 
 /* スキン */
