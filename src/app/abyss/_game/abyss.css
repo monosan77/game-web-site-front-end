@@ -149,6 +149,10 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   gap: 24px;
 }
+.abyss .base.solo {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 760px;
+}
 @media (max-width: 760px) {
   .abyss .base {
     grid-template-columns: minmax(0, 1fr);
@@ -218,36 +222,6 @@
 }
 .abyss .go:hover:not(:disabled) {
   background: #7a3d20 !important;
-}
-.abyss .share {
-  border: 2px solid #2b4a5e;
-  background: #0f1520;
-  padding: 12px 14px;
-  margin-top: 16px;
-  font-size: 14px;
-}
-.abyss .meter {
-  height: 12px;
-  background: #1b2633;
-  border: 2px solid #2b4a5e;
-  margin: 6px 0 4px;
-}
-.abyss .meter div {
-  height: 100%;
-  background: linear-gradient(90deg, #3f8fc4, var(--ghost));
-}
-.abyss .feed {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0;
-}
-.abyss .feed li {
-  padding: 3px 0;
-  border-bottom: 1px dashed #22384a;
-}
-.abyss .feed li em {
-  font-style: normal;
-  color: var(--ghost);
 }
 .abyss .note {
   font-size: 13px;

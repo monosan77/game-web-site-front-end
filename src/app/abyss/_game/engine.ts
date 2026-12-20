@@ -2155,24 +2155,7 @@ export function startAbyss(root, opts = {}) {
   on(window, "pointerdown", wakeAudio);
   on(window, "keydown", wakeAudio);
 
-  /* ---------- sample data for "other players" ---------- */
-  const NAMES = [
-    "たけし",
-    "ゆう",
-    "みさき",
-    "ぽんず",
-    "くろねこ",
-    "ハル",
-    "そら",
-    "ケンタ",
-    "もち",
-    "リク",
-    "あおい",
-    "ねむ",
-    "とうふ",
-    "カイ",
-    "つばめ",
-  ];
+  /* ---------- 昔の冒険者の墓標に刻む言葉 ---------- */
   const MA = ["この先", "右の部屋", "階段の前", "この部屋", "ここ", "奥の通路"],
     MB = [
       "強い敵",
@@ -2977,8 +2960,7 @@ export function startAbyss(root, opts = {}) {
         kind: "tomb",
         x: 9 * T + 8,
         y: 16 * T + 8,
-        name: pick(NAMES),
-        lv: n * 2 + R(6),
+        old: true,
         msg: `この先　${B.name}　${pick(["注意", "逃げろ", "無理", "がんばれ"])}`,
         loot: { potion: 1 },
       },
@@ -3001,11 +2983,9 @@ export function startAbyss(root, opts = {}) {
         kind: "tomb",
         x: p.x,
         y: p.y,
-        name: pick(NAMES),
-        lv: n * 2 + R(8),
+        old: true,
         msg: fakeMsg(),
         taken: gone,
-        takenBy: gone ? pick(NAMES) : null,
         loot: rnd() < 0.5 ? { gold: Math.round(gf(n) * (8 + R(12))) } : { potion: 1 },
       });
     }
@@ -3594,11 +3574,9 @@ export function startAbyss(root, opts = {}) {
         kind: "tomb",
         x: p.x,
         y: p.y,
-        name: pick(NAMES),
-        lv: n * 2 + R(8),
+        old: true,
         msg: fakeMsg(),
         taken: gone,
-        takenBy: gone ? pick(NAMES) : null,
         loot:
           r < 0.2
             ? { weapon: makeWeapon(n, rollRar(n)) }
@@ -4277,7 +4255,7 @@ export function startAbyss(root, opts = {}) {
     cardTimer = sec;
   }
   function readTomb(t) {
-    let lt = t.takenBy ? `遺品は ${t.takenBy} さんが拾っていった` : "遺品はもう拾われている";
+    let lt = "遺品はもう拾われている";
     if (!t.taken) {
       t.taken = true;
       const L = t.loot || {};
@@ -4318,7 +4296,7 @@ export function startAbyss(root, opts = {}) {
       }
     }
     showCard(
-      `<div class="who">${t.own ? `あなたの墓標・地下${floor}階` : `${t.name}（Lv${t.lv}）・地下${floor}階で力尽きた`}</div><div class="msg">「${t.msg}」</div><div class="loot">${lt}</div>`,
+      `<div class="who">${t.own ? `あなたの墓標・地下${floor}階` : `昔の冒険者の墓標・地下${floor}階`}</div><div class="msg">「${t.msg}」</div><div class="loot">${lt}</div>`,
     );
   }
   function pickItem(it) {
@@ -4403,15 +4381,6 @@ export function startAbyss(root, opts = {}) {
   const TOOL_MAX = 3,
     RET_T = 2;
   const toolCount = (t) => TOOLS.reduce((n, d) => n + (t[d.k] || 0), 0);
-  const feed = Array.from({ length: 4 }, () => {
-    const n = pick(NAMES);
-    return pick([
-      `<em>${n}</em> さんが地下${8 + R(9)}階で力尽きた`,
-      `<em>${n}</em> さんが深淵の主に ${20 + R(60)} ダメージ`,
-      `<em>${n}</em> さんが伝説の武器を拾った`,
-      `あなたの遺品を <em>${n}</em> さんが拾った`,
-    ]);
-  });
   const wrow = (w, sel, act) =>
     `<button class="wrow ${sel ? "sel" : ""}" data-a="${act}" data-id="${w.id}" style="border-left-color:${RCOL[w.rar]}"><img src="${wicon(w)}" alt="" width="32" height="32"><span style="color:${RCOL[w.rar]}">${wname(w)}</span><small>攻${w.atk}</small></button>`;
   function rollover() {
@@ -4495,13 +4464,6 @@ export function startAbyss(root, opts = {}) {
         <div class="btns"><button data-a="gold">持ち帰った金 +1000</button><button data-a="stock">倉庫を見本の武器19本にする（今の倉庫は消える）</button></div></div>`
         : ""
     }
-  </div>
-  <div>
-    <div class="share"><div style="color:var(--ghost)">みんなの深淵（作り例）</div>
-      <div>深淵の主「骨の王」 地下10階</div><div class="meter"><div style="width:18%"></div></div>
-      <div style="display:flex;justify-content:space-between"><span>残り体力 18%</span><span>今日の挑戦者 214人</span></div>
-      <ul class="feed">${feed.map((f) => `<li>${f}</li>`).join("")}</ul>
-      <div class="note">この欄と、ほかの人の墓標は本番のイメージを見せる作り例です。あなたの墓標と武器は、このブラウザの中に本当に残ります。</div></div>
   </div>`,
       up: `<div>
     <h3 style="margin-top:0">強化</h3>
@@ -4576,7 +4538,7 @@ export function startAbyss(root, opts = {}) {
     ([k, t]) =>
       `<button role="tab" id="btab-${k}" aria-selected="${baseTab === k}" aria-controls="bpanel" tabindex="${baseTab === k ? 0 : -1}" data-a="btab" data-t="${k}">${t}${k === "weapon" ? `<small>${save.store.length}</small>` : ""}</button>`,
   ).join("")}</div>
-  <div class="base" id="bpanel" role="tabpanel" aria-labelledby="btab-${baseTab}">${tabs[baseTab]}</div>`;
+  <div class="base${baseTab === "dive" ? " solo" : ""}" id="bpanel" role="tabpanel" aria-labelledby="btab-${baseTab}">${tabs[baseTab]}</div>`;
     ov.classList.add("on");
     hud();
   }
@@ -6861,6 +6823,8 @@ export function startAbyss(root, opts = {}) {
     if (!Array.isArray(save.graveStyles)) save.graveStyles = ["stone"];
     if (!save.graveStyles.includes(save.graveStyle)) save.graveStyle = "stone";
     if (!Array.isArray(save.words)) save.words = [];
+    // 確認用モードは、環境変数 NEXT_PUBLIC_ABYSS_DEBUG=true で起動したときだけ（AbyssGame.tsx が allowDebug で渡す）
+    if (!opts.allowDebug) save.debug = false;
     if (save.debug && !save.cheats) save.cheats = { ...DEFAULT_CHEATS, god: save.god !== false };
     ST = calcStats(save.equip);
     P.w = save.equip;
@@ -6924,6 +6888,7 @@ export function startAbyss(root, opts = {}) {
     },
     isDebug: () => !!save.debug,
     setDebug(b) {
+      if (!opts.allowDebug) return;
       save.debug = b;
       if (b && !save.cheats) save.cheats = { ...DEFAULT_CHEATS, god: save.god !== false };
       if (b && !save.store.length) stockWeapons();

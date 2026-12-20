@@ -26,6 +26,8 @@ type Props = {
   weekText: string;
   settings: AbyssSettings;
   onSettingsChange: (patch: Partial<AbyssSettings>) => void;
+  // 確認用モードを出すか（環境変数 NEXT_PUBLIC_ABYSS_DEBUG=true のときだけ）
+  allowDebug: boolean;
   debug: boolean;
   onDebugChange: (on: boolean) => void;
   fullscreen: boolean;
@@ -131,7 +133,14 @@ export function HowToPanel({ onClose }: { onClose: () => void }) {
 
 type ResetStep = "idle" | "confirm" | "final" | "done";
 
-function SettingsPanel({ debug, onDebugChange, onReset, onClose, ...props }: Props & { onClose: () => void }) {
+function SettingsPanel({
+  allowDebug,
+  debug,
+  onDebugChange,
+  onReset,
+  onClose,
+  ...props
+}: Props & { onClose: () => void }) {
   const [reset, setReset] = useState<ResetStep>("idle");
 
   return (
@@ -139,7 +148,14 @@ function SettingsPanel({ debug, onDebugChange, onReset, onClose, ...props }: Pro
       <section aria-labelledby="abyss-settings" className="abyss-title-panel">
         <h2 id="abyss-settings">設定</h2>
         <SettingsFields {...props} />
-        <Toggle label="確認用モード" note="開発中だけ。本番では出さない" on={debug} onChange={onDebugChange} />
+        {allowDebug && (
+          <Toggle
+            label="確認用モード"
+            note="NEXT_PUBLIC_ABYSS_DEBUG=true のときだけ出る。本番では出ない"
+            on={debug}
+            onChange={onDebugChange}
+          />
+        )}
 
         <div className="reset">
           {reset === "idle" && (

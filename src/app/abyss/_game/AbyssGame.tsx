@@ -12,6 +12,9 @@ import "./abyss.css";
 const SAVE_KEY = "pikopla-abyss-v1";
 
 type Controller = ReturnType<typeof startAbyss>;
+// 確認用モード（チート・確認用のキー）は、環境変数 NEXT_PUBLIC_ABYSS_DEBUG=true のときだけ使える。
+// ローカルでは .env.local に書く。本番の build には渡さないので、本番では出ない
+const ALLOW_DEBUG = process.env.NEXT_PUBLIC_ABYSS_DEBUG === "true";
 
 // 保存があるか、あれば最も深く潜った階と潜った回数
 function readRecord(): { hasSave: boolean; record: AbyssRecord | null } {
@@ -45,6 +48,7 @@ export function AbyssGame() {
     if (!rootRef.current) return;
     // 音量と揺れの設定は、下の effect で渡す
     const ctl = startAbyss(rootRef.current, {
+      allowDebug: ALLOW_DEBUG,
       onPause: () => {
         setPaused(true);
       },
@@ -222,6 +226,7 @@ export function AbyssGame() {
           weekText={weekText}
           settings={settings}
           onSettingsChange={updateSettings}
+          allowDebug={ALLOW_DEBUG}
           debug={debug}
           onDebugChange={changeDebug}
           fullscreen={fullscreen}
