@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { GAME_SLUGS } from "@/app/play/[slug]/_games/registry";
 import { TOOL_SLUGS } from "@/app/play/[slug]/_tools/registry";
+import { DEDICATED_PAGES } from "@/constants/routes";
 
 // 「すべての」ゲーム・ツールについて、プレイ画面が開けて、操作してもエラーが出ないことを確かめる。
 // 対象は、公開しているもの（一覧に出るもの）と、本体（_games / _tools の registry）のあるもの。
@@ -37,7 +38,8 @@ async function fetchContents(request: APIRequestContext, type: ContentType): Pro
     expect(content.type, `${slug} の本体と contents の種類が違う`).toBe(type);
     contents.push(content);
   }
-  return contents;
+  // 専用のページを持つゲーム（深淵の墓標など）は /play/<slug> で開かないので、ここでは確かめない（それぞれの E2E で確かめる）
+  return contents.filter((content) => !(content.slug in DEDICATED_PAGES));
 }
 
 // 未ログインのときに返るのが正しいエラー（ログイン状態の確認）

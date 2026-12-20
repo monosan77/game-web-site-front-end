@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // 開発中の大きめの新作「深淵の墓標」の入口のページ（/abyss）とゲームの画面（/abyss/play）。
-// contents にはまだ登録していないため、back-end のデータには頼らない
+// contents には下書きで登録している（/contents/abyss・/play/abyss は専用のページへ転送する）。back-end のデータには頼らない
 
 test("入口のページから「潜る」で全画面のゲームの画面が開く", async ({ page }) => {
   await page.goto("/abyss");
@@ -151,4 +151,11 @@ test.describe("スマホの幅", () => {
     await expect(page.getByRole("button", { name: "このページの URL をコピー" })).toBeVisible();
     await expect(page.getByRole("link", { name: "潜る" })).toHaveCount(0);
   });
+});
+
+test("詳細とプレイのパスは、専用の入口のページとゲームの画面へ転送する", async ({ page }) => {
+  await page.goto("/contents/abyss");
+  await expect(page).toHaveURL(/\/abyss$/);
+  await page.goto("/play/abyss");
+  await expect(page).toHaveURL(/\/abyss\/play$/);
 });
