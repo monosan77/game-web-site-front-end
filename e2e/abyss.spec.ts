@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// 開発中の大きめの新作「深淵の墓標」の入口のページ（/abyss）とゲームの画面（/abyss/play）。
+// 大きめの新作「深淵の墓標」の入口のページ（/abyss）とゲームの画面（/abyss/play）。
 // contents には下書きで登録している（/contents/abyss・/play/abyss は専用のページへ転送する）。back-end のデータには頼らない
 
 test("入口のページから「潜る」で全画面のゲームの画面が開く", async ({ page }) => {

@@ -12,9 +12,9 @@ import { currentWeekLabel } from "@/app/abyss/_utils/week";
 // 今週の深淵の期間を出すため、1時間ごとに作り直す（週は月曜0時に切り替わる）
 export const revalidate = 3600;
 
-// 開発中のため、まだ検索に載せない。公開するときに noindex を外す
+// 公開する（contents の published を true にする）までは検索に載せない。公開するときに noindex を外す
 export const metadata: Metadata = pageMetadata({
-  title: `${ABYSS_TITLE}（開発中）`,
+  title: ABYSS_TITLE,
   description: ABYSS_DESCRIPTION,
   path: ROUTES.abyss,
   noindex: true,

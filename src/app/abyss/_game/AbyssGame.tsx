@@ -146,7 +146,7 @@ export function AbyssGame() {
       <div key={generation} ref={rootRef} id="abyss-app" inert={onTitle || paused || cloud.conflict !== null}>
         <header>
           <h1>
-            深淵の墓標<small>開発中・PC推奨</small>
+            深淵の墓標<small>PC推奨</small>
           </h1>
           <div id="hud">
             <span id="dbgTag">確認用モード</span>
