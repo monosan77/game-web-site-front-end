@@ -1428,6 +1428,8 @@ export function startAbyss(root, opts = {}) {
   const TIER = ["小", "中", "大"],
     TCOL = ["#d9d4c7", "#5aa9ff", "#ffa62b"];
   // 持っていて、今の武器で効く祝福か（武器だけの祝福は、その武器を持っているときだけ効く）
+  // 回復薬を持てる数（潜っている間）。拠点から持っていけるのは3つまで
+  const POT_MAX = 10;
   const has = (k) => P.bl.includes(k) && (!BL[k].only || BL[k].only === P.w.type);
   // 今の武器で、まだ授かれる祝福が残っているか
   const blessLeft = () => BLESS.some((b) => !P.bl.includes(b.k) && (!b.only || b.only === P.w.type));
@@ -3121,7 +3123,7 @@ export function startAbyss(root, opts = {}) {
   }
   // 行商人: 品は4つ、一つずつ。持ち帰る金（P.gold）で払う
   const GOODS = {
-    pot: { t: "回復薬", d: "回復薬が1本増える" },
+    pot: { t: "回復薬", d: "回復薬が1本増える（持てるのは10本まで）" },
     bless: { t: "祝福の巻物", d: "祝福を3つから1つ選ぶ（祭壇と同じ。選ばずに閉じると消える）" },
     whet: { t: "砥石", d: "" },
   };
@@ -3148,12 +3150,12 @@ export function startAbyss(root, opts = {}) {
   <div class="sgoods">${o.goods
     .map((g, i) => {
       const pr = gPrice(g),
-        max = g.k === "whet" && (P.w.lv || 0) >= ENH_MAX,
+        max = (g.k === "whet" && (P.w.lv || 0) >= ENH_MAX) || (g.k === "pot" && P.pot >= POT_MAX),
         body =
           g.k === "wep"
             ? wcard(g.w, P.w)
             : `<b>${GOODS[g.k].t}</b><small>${g.k === "whet" ? `装備中の ${wname(P.w)} を、その場で +${(P.w.lv || 0) + 1} に強化する` : GOODS[g.k].d}</small>`;
-      return `<div class="sgood${g.sold ? " sold" : ""}">${body}<button data-a="sbuy" data-i="${i}" ${g.sold || max || P.gold < pr ? "disabled" : ""}>${g.sold ? "売り切れ" : max ? "これ以上強化できない" : `買う（金 ${pr}）`}<kbd>${i + 1}</kbd></button></div>`;
+      return `<div class="sgood${g.sold ? " sold" : ""}">${body}<button data-a="sbuy" data-i="${i}" ${g.sold || max || P.gold < pr ? "disabled" : ""}>${g.sold ? "売り切れ" : max ? (g.k === "pot" ? `これ以上持てない（${POT_MAX}本まで）` : "これ以上強化できない") : `買う（金 ${pr}）`}<kbd>${i + 1}</kbd></button></div>`;
     })
     .join("")}</div>
   <button class="go" data-a="sclose">立ち去る（Esc）</button>`;
@@ -3170,7 +3172,7 @@ export function startAbyss(root, opts = {}) {
       g = o && o.goods[i];
     if (!g || g.sold) return;
     const pr = gPrice(g);
-    if (P.gold < pr || (g.k === "whet" && (P.w.lv || 0) >= ENH_MAX)) return;
+    if (P.gold < pr || (g.k === "whet" && (P.w.lv || 0) >= ENH_MAX) || (g.k === "pot" && P.pot >= POT_MAX)) return;
     P.gold -= pr;
     g.sold = true;
     sfx(880, 0.08, "square", 0.03, 200);
@@ -4002,7 +4004,12 @@ export function startAbyss(root, opts = {}) {
         P.gold += g;
         got.push(`金 ${g}`);
       }
-      if (L.potion) {
+      // 回復薬がいっぱいなら、回復薬だけ墓標に残す（あとで減ってから拾える）
+      let left = 0;
+      if (L.potion && P.pot >= POT_MAX) {
+        left = L.potion;
+        got.push(`回復薬は持てる数（${POT_MAX}）がいっぱいで、墓標に残した`);
+      } else if (L.potion) {
         P.pot += L.potion;
         got.push("回復薬");
       }
@@ -4015,6 +4022,11 @@ export function startAbyss(root, opts = {}) {
         got.push(`武器 ${L.weps.length} 本`);
       }
       lt = got.length ? `遺品：${got.join("、")} を拾った` : "遺品は何もなかった";
+      if (left) {
+        t.loot = { potion: left };
+        t.taken = false;
+        lt = got.length > 1 ? `遺品：${got.slice(0, -1).join("、")} を拾った。${got.at(-1)}` : got[0];
+      }
       if (got.length) sfx(880, 0.12, "square", 0.03, 300);
       if (t.own) {
         save.graves = save.graves.filter((g) => g !== t.own);
@@ -4343,7 +4355,7 @@ export function startAbyss(root, opts = {}) {
     P.bl.push(k);
     o.used = true;
     if (o.tier === "curse") P.mpen++;
-    if (k === "kusushi") P.pot++;
+    if (k === "kusushi") P.pot = Math.min(POT_MAX, P.pot + 1);
     applyWeapon(P.w);
     closeAltar();
     const c = SYS[sy].c;
@@ -6350,7 +6362,7 @@ export function startAbyss(root, opts = {}) {
     $("#hearts").innerHTML = `${hs}<small>${hp}/${mx}</small>`;
     $("#hFloor").textContent = playing ? floor : "-";
     $("#hGold").textContent = playing ? P.gold : 0;
-    $("#hPot").textContent = playing ? P.pot : save.potions;
+    $("#hPot").textContent = playing ? `${P.pot}/${POT_MAX}` : save.potions;
     const tl = (playing && P.tools) || save.tools;
     $("#hTool").textContent = TOOLS.map((d) => `${d.short}${tl[d.k] || 0}`).join("・");
     $("#hBank").textContent = save.bank;

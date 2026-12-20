@@ -133,7 +133,7 @@ test("行商人で回復薬を買うと、売り切れになり回復薬が1本�
   await expect(page.locator(".sgood")).toHaveCount(4);
   await page.keyboard.press("1");
   await expect(page.locator(".sgood").first()).toContainText("売り切れ");
-  await expect(page.locator("#hPot")).toHaveText("1");
+  await expect(page.locator("#hPot")).toHaveText("1/10");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: "行商人" })).toBeHidden();
 });
