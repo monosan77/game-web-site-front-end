@@ -1089,7 +1089,8 @@ export function startAbyss(root, opts = {}) {
   const TOMBP = { o: O, S: "#6c6878", L: "#9a95a8", D: "#48445a", k: "#2a2633", m: "#4f7a45" };
   const TB = spr(tombRows, TOMBP, 2),
     TBOWN = spr(tombRows, { ...TOMBP, S: "#7a6a5c", L: "#b09a80", D: "#55463c" }, 2);
-  // 自分の墓標の形（拠点で金で買って選ぶ）。ほかの人の墓標はいつも石の墓標
+  // 墓標の形（拠点で金で買って選ぶ）。ほかの人の本物の墓標も、その人が選んだ形で描く（石の墓標だけは、
+  // 自分のものと見分けられるよう、ほかの人のものは灰色の石 TB で描く）。昔の冒険者の墓標はいつも灰色の石
   const GRAVES = [
     { k: "stone", name: "石の墓標", cost: 0, desc: "はじめの形", s: TBOWN },
     {
@@ -1166,6 +1167,7 @@ export function startAbyss(root, opts = {}) {
     },
   ];
   const graveOf = (k) => (GRAVES.find((g) => g.k === k) || GRAVES[0]).s;
+  const otherGraveOf = (k) => (k && k !== "stone" && GRAVES.some((g) => g.k === k) ? graveOf(k) : TB);
   // 武器の色はレア度で変える。s 刃の明るい所・S 刃の影と刃先・h 柄と弓の木・d 柄の暗い所・g 鍔と弓の先・w 弦・
   // tr 剣の軌跡と矢の尾の色（r,g,b）・k 当たったときの火花
   const WPS = [
@@ -2225,6 +2227,7 @@ export function startAbyss(root, opts = {}) {
           sid: g.id,
           name: g.name,
           msg: g.message,
+          style: g.style,
           taken: !g.hasLoot,
           takenBy: g.takenBy,
         });
@@ -6511,7 +6514,11 @@ export function startAbyss(root, opts = {}) {
         y = o.y - oy;
       ctx.globalAlpha = 1;
       if (k === "t") {
-        ctx.drawImage(o.own ? graveOf(o.own.style) : TB, Math.round(x - 8), Math.round(y - 12));
+        ctx.drawImage(
+          o.own ? graveOf(o.own.style) : o.real ? otherGraveOf(o.style) : TB,
+          Math.round(x - 8),
+          Math.round(y - 12),
+        );
         if (!o.taken) {
           ctx.fillStyle = o.own ? "#ffb347" : "#8fd3ff";
           ctx.fillRect(Math.round(x), Math.round(y - 16 + Math.sin(time * 3 + o.x) * 2), 2, 2);
