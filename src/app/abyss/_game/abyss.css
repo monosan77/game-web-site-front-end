@@ -250,6 +250,20 @@
   background: #2f2540;
   border-color: var(--fire);
 }
+.abyss .wrow .chk {
+  flex: none;
+  width: 1.2em;
+  color: var(--fire);
+}
+.abyss .sellask {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 2px solid var(--fire);
+  background: rgba(255, 179, 71, 0.08);
+}
+.abyss .sellask p {
+  margin: 0;
+}
 .abyss .wrow small {
   margin-left: auto;
   color: var(--dim);

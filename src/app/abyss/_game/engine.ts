@@ -2504,7 +2504,11 @@ export function startAbyss(root, opts = {}) {
     equipFx = false,
     nocks = [],
     bagSel = null,
-    storeSel = null;
+    storeSel = null,
+    // 倉庫の「まとめて売る」: 選んでいるか・選んだ武器の ID・確認を出しているか
+    sellMode = false,
+    sellIds = new Set(),
+    sellAsk = false;
   const cam = { x: 0, y: 0 };
   const P = {
     x: 0,
@@ -4618,6 +4622,38 @@ export function startAbyss(root, opts = {}) {
   const toolCount = (t) => TOOLS.reduce((n, d) => n + (t[d.k] || 0), 0);
   const wrow = (w, sel, act) =>
     `<button class="wrow ${sel ? "sel" : ""}" data-a="${act}" data-id="${w.id}" style="border-left-color:${RCOL[w.rar]}"><img src="${wicon(w)}" alt="" width="32" height="32"><span style="color:${RCOL[w.rar]}">${wname(w)}</span><small>攻${w.atk}</small></button>`;
+  // まとめて売るときの一覧の行。押すたびに選ぶ・外す
+  const sellRow = (w) =>
+    `<button class="wrow ${sellIds.has(w.id) ? "sel" : ""}" data-a="spick" data-id="${w.id}" aria-pressed="${sellIds.has(w.id)}" style="border-left-color:${RCOL[w.rar]}"><span class="chk" aria-hidden="true">${sellIds.has(w.id) ? "■" : "□"}</span><img src="${wicon(w)}" alt="" width="32" height="32"><span style="color:${RCOL[w.rar]}">${wname(w)}</span><small>攻${w.atk}・金${w.value}</small></button>`;
+  // まとめて売るときの右の欄: 選んだ本数と合計、レア度ごとにまとめて選ぶボタン、売る（確認つき）
+  function sellPanel() {
+    const picked = save.store.filter((w) => sellIds.has(w.id)),
+      sum = picked.reduce((a, w) => a + w.value, 0),
+      // まとめて選ぶのは、強化していない武器だけ（強化した武器をうっかり売らないように）
+      rars = RAR.map((n, r) => ({ n, r, ws: save.store.filter((w) => w.rar === r && !(w.lv > 0)) })).filter(
+        (x) => x.ws.length,
+      );
+    return `<h3 style="margin-top:0">まとめて売る</h3>
+    <p>左の一覧で売る武器を押して選ぶ。もう一度押すと外れる。</p>
+    <div class="row"><span>選んだ武器</span><span><b>${picked.length}</b> 本・合計 金 <b style="color:var(--fire)">${sum}</b></span></div>
+    ${
+      rars.length
+        ? `<h3>まとめて選ぶ<small>（強化していない武器だけ）</small></h3><div class="btns">${rars
+            .map(
+              (x) =>
+                `<button data-a="srar" data-r="${x.r}" style="color:${RCOL[x.r]}">${x.n}を全部（${x.ws.length}）</button>`,
+            )
+            .join("")}</div>`
+        : ""
+    }
+    <div class="btns"><button data-a="snone" ${picked.length ? "" : "disabled"}>選んだのを全部外す</button></div>
+    ${
+      sellAsk && picked.length
+        ? `<div class="sellask" role="alertdialog" aria-label="売る前の確認"><p>${picked.length} 本を売って、金 ${sum} を受け取る。売った武器は戻らない。</p>
+      <div class="wacts"><button class="act2" data-a="sdo"><b>売る</b></button><button class="act2" data-a="sno"><b>やめる</b></button></div></div>`
+        : `<div class="wacts"><button class="act2" data-a="sask" ${picked.length ? "" : "disabled"}><b>${picked.length ? `${picked.length} 本を売る` : "売る武器を選ぶ"}</b><small>${picked.length ? `金 ${sum}` : "左の一覧から"}</small></button></div>`
+    }`;
+  }
   // 週が変わったら、拾われなかった自分の墓標から、武器は全部・金は半分を倉庫に戻す。
   // サーバーに送れた墓標は、サーバーで「まだ拾われていなければ自分の物にする」を通してから戻す（ほかの人が拾っていれば戻らない）
   const backing = new Set();
@@ -4786,15 +4822,19 @@ export function startAbyss(root, opts = {}) {
       (save.storeLv || 0) < STORE_UP.length
         ? `<button class="small" data-a="storeup" ${save.bank < STORE_UP[save.storeLv || 0] ? "disabled" : ""}>広げる（+10本・金 ${STORE_UP[save.storeLv || 0]}）</button>`
         : '<span class="capped">最大</span>'
+    }${
+      save.store.length
+        ? `<button class="small" data-a="smode" aria-pressed="${sellMode}">${sellMode ? "選ぶのをやめる" : "まとめて売る"}</button>`
+        : ""
     }</div>
     <div class="wlist tall">
-      <div class="wgrp">装備中</div>${wrow(save.equip, !sel, "ssel")}
-      <div class="wgrp">倉庫</div>${
+      ${sellMode ? "" : `<div class="wgrp">装備中</div>${wrow(save.equip, !sel, "ssel")}`}
+      <div class="wgrp">倉庫${sellMode ? "（押して売る武器を選ぶ）" : ""}</div>${
         save.store.length
           ? save.store
               .slice()
               .sort((a, b) => b.rar - a.rar || b.atk - a.atk)
-              .map((w) => wrow(w, w.id === storeSel, "ssel"))
+              .map((w) => (sellMode ? sellRow(w) : wrow(w, w.id === storeSel, "ssel")))
               .join("")
           : '<div class="empty">まだ何もない。ダンジョンで拾った武器は、持ち帰るとここに入る。</div>'
       }
@@ -4802,10 +4842,12 @@ export function startAbyss(root, opts = {}) {
   </div>
   <div class="wdetail">
     ${
-      sel
-        ? `<h3 style="margin-top:0">選んだ武器<small>（▲▼は装備中と比べて）</small></h3>${wcard(sel, save.equip)}${enhView(sel)}
+      sellMode
+        ? sellPanel()
+        : sel
+          ? `<h3 style="margin-top:0">選んだ武器<small>（▲▼は装備中と比べて）</small></h3>${wcard(sel, save.equip)}${enhView(sel)}
     <div class="wacts"><button class="act2" data-a="sequip"><b>装備する</b><small>今の装備は倉庫へ</small></button><button class="act2" data-a="ssell"><b>売る</b><small>金 ${sel.value}</small></button>${enhBtn(sel)}${forgeBtn(sel)}</div>`
-        : `<h3 style="margin-top:0">装備中</h3>${wcard(save.equip)}${enhView(save.equip)}
+          : `<h3 style="margin-top:0">装備中</h3>${wcard(save.equip)}${enhView(save.equip)}
     <div class="wacts">${enhBtn(save.equip)}${forgeBtn(save.equip)}</div>`
     }
     ${forgePanel()}
@@ -5003,6 +5045,9 @@ export function startAbyss(root, opts = {}) {
   let firstAltar = false;
   function dive(sf = 1) {
     forge = null;
+    sellMode = false;
+    sellIds = new Set();
+    sellAsk = false;
     runWeek = weekNow() + (save.debug ? save.wOff || 0 : 0);
     homeNote = "";
     save.runs++;
@@ -5167,6 +5212,35 @@ export function startAbyss(root, opts = {}) {
       const w = forge && baseW(forge.id);
       if (w && b.dataset.v === "new") w.aff = forge.aff;
       forge = null;
+    } else if (a === "smode") {
+      sellMode = !sellMode;
+      sellIds = new Set();
+      sellAsk = false;
+      storeSel = null;
+      forge = null;
+    } else if (a === "spick") {
+      const id = b.dataset.id;
+      if (sellIds.has(id)) sellIds.delete(id);
+      else if (save.store.some((w) => w.id === id)) sellIds.add(id);
+      sellAsk = false;
+    } else if (a === "srar") {
+      for (const w of save.store) if (w.rar === +b.dataset.r && !(w.lv > 0)) sellIds.add(w.id);
+      sellAsk = false;
+    } else if (a === "snone") {
+      sellIds = new Set();
+      sellAsk = false;
+    } else if (a === "sask") {
+      sellAsk = sellIds.size > 0;
+    } else if (a === "sno") {
+      sellAsk = false;
+    } else if (a === "sdo") {
+      const sold = save.store.filter((w) => sellIds.has(w.id));
+      save.bank += sold.reduce((t, w) => t + w.value, 0);
+      save.store = save.store.filter((w) => !sellIds.has(w.id));
+      if (sold.length) sfx(880, 0.12, "triangle", 0.04, 300);
+      sellIds = new Set();
+      sellAsk = false;
+      sellMode = save.store.length > 0;
     } else if (a === "ssell") {
       const i = save.store.findIndex((w) => w.id === storeSel);
       if (i >= 0) {

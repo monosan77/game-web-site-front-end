@@ -204,3 +204,35 @@ test("ヒントを足す前から遊んでいる人には、ヒントを出さ�
   await page.waitForTimeout(500);
   await expect(page.locator("#tip")).toBeHidden();
 });
+
+test("倉庫の武器を複数選んで、まとめて売れる（確認してから売る）", async ({ page }) => {
+  await page.goto("/abyss/play");
+  await page.evaluate(() => localStorage.setItem("pikopla-abyss-v1", JSON.stringify({ debug: true, runs: 1 })));
+  await page.reload();
+  await page.getByRole("button", { name: /続きから/ }).click();
+  // 確認用モードで、倉庫を見本の武器19本にする
+  await page.getByRole("button", { name: /倉庫を見本の武器19本にする/ }).click();
+  await page.getByRole("tab", { name: /武器・倉庫/ }).click();
+  await expect(page.getByRole("heading", { name: /倉庫（19／/ })).toBeVisible();
+  const bank = async () => Number(await page.locator(".bankbox .big").textContent());
+  const before = await bank();
+
+  await page.getByRole("button", { name: "まとめて売る" }).click();
+  const rows = page.locator('#panel button[data-a="spick"]');
+  await rows.nth(0).click();
+  await rows.nth(1).click();
+  await rows.nth(1).click();
+  await rows.nth(2).click();
+  await expect(rows.nth(0)).toHaveAttribute("aria-pressed", "true");
+  await expect(rows.nth(1)).toHaveAttribute("aria-pressed", "false");
+
+  // 売る前に確認が出る。「やめる」なら売らない
+  await page.getByRole("button", { name: /2 本を売る/ }).click();
+  await page.getByRole("button", { name: "やめる", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /倉庫（19／/ })).toBeVisible();
+
+  await page.getByRole("button", { name: /2 本を売る/ }).click();
+  await page.getByRole("alertdialog", { name: "売る前の確認" }).getByRole("button", { name: "売る" }).click();
+  await expect(page.getByRole("heading", { name: /倉庫（17／/ })).toBeVisible();
+  expect(await bank()).toBeGreaterThan(before);
+});
