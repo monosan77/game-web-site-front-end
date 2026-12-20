@@ -174,6 +174,7 @@ export function AbyssGame() {
           <canvas id="cv"></canvas>
           <ul id="log"></ul>
           <div id="prompt"></div>
+          <div id="tip" role="status"></div>
           <div id="card"></div>
           <div id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-q"></div>
           <div id="banner"></div>

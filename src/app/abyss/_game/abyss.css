@@ -346,6 +346,32 @@
   white-space: nowrap;
   display: none;
 }
+.abyss #tip {
+  /* 初めての人へのヒント。画面の上の真ん中に出し、マウスの操作は下のゲームの画面へ通す */
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(640px, calc(100% - 24px));
+  background: rgba(16, 12, 22, 0.92);
+  border: 2px solid var(--ghost);
+  padding: 8px 14px;
+  font-size: 15px;
+  line-height: 1.6;
+  pointer-events: none;
+  display: none;
+}
+.abyss #tip b {
+  color: var(--ghost);
+  margin-right: 10px;
+}
+.abyss #tip kbd {
+  font-family: inherit;
+  color: var(--fire);
+  border: 1px solid var(--edge);
+  padding: 0 5px;
+}
 .abyss #prompt kbd {
   font-family: inherit;
   color: var(--fire);

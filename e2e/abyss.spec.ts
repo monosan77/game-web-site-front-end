@@ -172,3 +172,35 @@ test("拠点の「見た目」で墓標に刻む名前を決める。使えな�
   await name.press("Enter");
   await expect(page.locator(".namenote")).toContainText("「テストの冒険者」に決めた");
 });
+
+test("初めて潜ると歩き方と攻撃のヒントが出て、次からは出ない", async ({ page }) => {
+  await page.goto("/abyss/play");
+  await page.getByRole("button", { name: /はじめる/ }).click();
+  await page.getByRole("button", { name: /地下1階から潜る/ }).click();
+
+  const tip = page.locator("#tip");
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText("歩く");
+
+  // 開き直して潜っても、同じヒントは出ない
+  await page.reload();
+  await page.getByRole("button", { name: /続きから|はじめる/ }).click();
+  await page.getByRole("button", { name: /地下1階から潜る/ }).click();
+  await expect(page.getByRole("heading", { name: "地上の拠点" })).toBeHidden();
+  await page.waitForTimeout(500);
+  await expect(tip).toBeHidden();
+});
+
+test("ヒントを足す前から遊んでいる人には、ヒントを出さない", async ({ page }) => {
+  // ヒントの記録（tips）がなく、潜ったことがある保存
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("pikopla-abyss-v1"))
+      localStorage.setItem("pikopla-abyss-v1", JSON.stringify({ runs: 3 }));
+  });
+  await page.goto("/abyss/play");
+  await page.getByRole("button", { name: /続きから|はじめる/ }).click();
+  await page.getByRole("button", { name: /地下1階から潜る/ }).click();
+  await expect(page.getByRole("heading", { name: "地上の拠点" })).toBeHidden();
+  await page.waitForTimeout(500);
+  await expect(page.locator("#tip")).toBeHidden();
+});

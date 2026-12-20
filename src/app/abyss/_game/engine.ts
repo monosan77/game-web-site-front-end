@@ -95,6 +95,8 @@ export function startAbyss(root, opts = {}) {
     pid: null,
     name: "",
     nameSent: false,
+    // 初めての人へのヒントのうち、もう出したもの（TIPS のキー）。null はヒントを足す前の保存（start で決める）
+    tips: null,
   };
 
   /* ---------- pixel art ---------- */
@@ -4198,6 +4200,7 @@ export function startAbyss(root, opts = {}) {
     nums.push({ x: P.x, y: P.y - 16, t: 0.8, s: String(dmg), c: "#ff6b6b" });
     burst(P.x, P.y - 4, "#ff6b6b", 8, 80);
     sfx(110, 0.2, "sawtooth", 0.06, -60);
+    tip("dodge");
     if (P.hp <= 0) {
       P.hp = 0;
       die();
@@ -4387,6 +4390,43 @@ export function startAbyss(root, opts = {}) {
     ])
       out.push(makeWeapon(10, 4, ty, sk));
     save.store = out;
+  }
+  /* ---------- 初めての人へのヒント ---------- */
+  // その場面に初めて出会ったときに1回だけ、画面の上に短く出す。出したものは保存に残し、二度と出さない。
+  // 拠点でのヒント（base）は、拠点の知らせの欄に出す
+  const TIPS = {
+    move: "<kbd>WASD</kbd>・<kbd>矢印</kbd>で歩く。<kbd>J</kbd>・<kbd>Space</kbd>・クリックで攻撃",
+    dodge: "<kbd>Shift</kbd>・<kbd>K</kbd>で回避。回避している間は攻撃を受けない",
+    potion: "<kbd>Q</kbd>で回復薬を飲む（ハートが戻る）",
+    tomb: "墓標は、ほかの冒険者が倒れた跡。青く光るものには遺品が残っていて、<kbd>E</kbd>で拾える",
+    portal: "帰還の輪から地上へ帰ると、拾った金と武器が自分の物になる。倒れると墓標に残る",
+    stairs: "深く潜るほど、金も武器も良くなる。そのぶん敵も強い。帰るか進むかは自分で決める",
+    base: "持ち帰った金は「強化・道具」タブで使える。体力や攻撃を上げると、もっと深く潜れる",
+  };
+  let tipQ = [],
+    tipTimer = 0;
+  function tip(k) {
+    if (save.tips.includes(k) || tipQ.includes(k)) return;
+    save.tips.push(k);
+    persist();
+    if (k === "base") {
+      homeNote = homeNote ? `${homeNote}<br>ヒント：${TIPS.base}` : `ヒント：${TIPS.base}`;
+      return;
+    }
+    tipQ.push(k);
+    if (tipTimer <= 0) nextTip();
+  }
+  function nextTip() {
+    const el = $("#tip"),
+      k = tipQ.shift();
+    if (!k) {
+      el.style.display = "none";
+      tipTimer = 0;
+      return;
+    }
+    el.innerHTML = `<b>ヒント</b>${TIPS[k]}`;
+    el.style.display = "block";
+    tipTimer = k === "move" ? 7 : 6;
   }
   let cardTimer = 0;
   function showCard(html, sec = 4.5) {
@@ -4681,6 +4721,10 @@ export function startAbyss(root, opts = {}) {
     P.mpen = 0;
     $("#card").style.display = "none";
     $("#prompt").style.display = "none";
+    tipQ = [];
+    tipTimer = 0;
+    $("#tip").style.display = "none";
+    if (save.bank > 0) tip("base");
     const sel = save.store.find((w) => w.id === storeSel);
     const tabs = {
       dive: `<div>
@@ -4984,6 +5028,7 @@ export function startAbyss(root, opts = {}) {
     ov.classList.remove("on");
     mode = "play";
     banner(`地下 ${sf} 階`, AREAS[area].name);
+    tip("move");
   }
   function goHome() {
     mode = "home";
@@ -5364,6 +5409,10 @@ export function startAbyss(root, opts = {}) {
     if (cardTimer > 0) {
       cardTimer -= dt;
       if (cardTimer <= 0) $("#card").style.display = "none";
+    }
+    if (tipTimer > 0 && mode === "play") {
+      tipTimer -= dt;
+      if (tipTimer <= 0) nextTip();
     }
     const A = AREAS[area];
     for (const t of torches)
@@ -5881,6 +5930,8 @@ export function startAbyss(root, opts = {}) {
     items = items.filter((i) => !i.dead);
     const o = nearest(),
       pr = $("#prompt");
+    if (o && (o.kind === "tomb" || o.kind === "portal" || o.kind === "stairs")) tip(o.kind);
+    if (P.hp <= 2 && P.pot > 0 && P.hp < ST.max) tip("potion");
     if (o) {
       pr.style.display = "block";
       pr.innerHTML =
@@ -7096,6 +7147,8 @@ export function startAbyss(root, opts = {}) {
     if (!save.graveStyles.includes(save.graveStyle)) save.graveStyle = "stone";
     if (!Array.isArray(save.words)) save.words = [];
     if (!Array.isArray(save.graves)) save.graves = [];
+    // ヒントは初めての人だけ。前から遊んでいる人（ヒントを足す前の保存）には出さない
+    if (!Array.isArray(save.tips)) save.tips = save.runs > 0 ? [...Object.keys(TIPS)] : [];
     if (!save.pid) {
       save.pid =
         typeof crypto !== "undefined" && crypto.randomUUID
