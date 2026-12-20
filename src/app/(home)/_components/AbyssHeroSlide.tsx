@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { AbyssFieldArt, AbyssScene, AbyssSectionArt } from "@/components/abyss/AbyssArt";
 import { dotGothic } from "@/components/abyss/font";
 
+// 文言の階の数は、公開する深さ（今は50階）に合わせる。深い層（51〜100階）を足したら 100階 に直す（src/app/abyss/_constants/entry.ts も）。
 // 絵と文言の組。読み込むたびに1つを選び、ヒーローの data-art に入れる（HeroSection の HERO_ART_SCRIPT）。
 // data-art がないとき（スクリプトが動く前・動かないとき）は A を出す
 export const ABYSS_HERO_ARTS = ["A", "E", "G"] as const;
@@ -15,7 +16,7 @@ const VARIANTS = [
     // 真ん中に主人公がいる絵なので、右へずらして左を暗くし、文字と重ならないようにする
     frame:
       "left-[22%] after:absolute after:inset-0 after:bg-linear-to-r after:from-[#07080d] after:via-[#07080d]/60 after:via-25% after:to-transparent after:to-55%",
-    copy: "地下100階のダンジョンへ潜る、ドット絵のアクション。倒れた場所には墓標が残る。",
+    copy: "地下50階のダンジョンへ潜る、ドット絵のアクション。倒れた場所には墓標が残る。",
     button: "bg-[#ffb35c] hover:bg-[#ffc27a]",
     visible: "block group-data-[art=E]/hero:hidden group-data-[art=G]/hero:hidden",
   },
@@ -23,7 +24,7 @@ const VARIANTS = [
     art: "E",
     Art: AbyssSectionArt,
     frame: "",
-    copy: "地上の拠点から、地下100階の底へ。深く潜るほど宝は良くなり、帰り道は遠くなる。",
+    copy: "地上の拠点から、地下50階の底へ。深く潜るほど宝は良くなり、帰り道は遠くなる。",
     button: "bg-[#ffb35c] hover:bg-[#ffc27a]",
     visible: "hidden group-data-[art=E]/hero:block",
   },
