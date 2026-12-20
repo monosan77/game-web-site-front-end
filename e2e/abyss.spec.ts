@@ -159,3 +159,16 @@ test("詳細とプレイのパスは、専用の入口のページとゲーム�
   await page.goto("/play/abyss");
   await expect(page).toHaveURL(/\/abyss\/play$/);
 });
+
+test("拠点の「見た目」で墓標に刻む名前を決める。使えない言葉はサーバーで弾く", async ({ page }) => {
+  await page.goto("/abyss/play");
+  await page.getByRole("button", { name: /はじめる|続きから/ }).click();
+  await page.getByRole("tab", { name: "見た目" }).click();
+  const name = page.getByRole("textbox", { name: "墓標に刻む名前" });
+  await name.fill("ばか");
+  await page.getByRole("button", { name: "決める" }).click();
+  await expect(page.locator(".namenote")).toHaveText("この名前は使えません。別の名前にしてください");
+  await name.fill("テストの冒険者");
+  await name.press("Enter");
+  await expect(page.locator(".namenote")).toContainText("「テストの冒険者」に決めた");
+});

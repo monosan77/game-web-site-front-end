@@ -91,6 +91,10 @@ export function startAbyss(root, opts = {}) {
     cleared: 0,
     gates: [],
     wOff: 0,
+    // みんなの墓標の冒険者の ID（ブラウザで作る UUID）と、墓標に刻む名前。nameSent はサーバーに送れたか
+    pid: null,
+    name: "",
+    nameSent: false,
   };
 
   /* ---------- pixel art ---------- */
@@ -2174,6 +2178,137 @@ export function startAbyss(root, opts = {}) {
     ],
     MC = ["注意", "あり", "逃げろ", "がんばれ", "戻れ", "最高", "無理"];
   const fakeMsg = () => `${pick(MA)}　${pick(MB)}　${pick(MC)}`;
+  const esc = (v) =>
+    String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+  /* ---------- みんなの墓標（サーバー） ---------- */
+  // opts.net は AbyssGame.tsx が渡す API（src/services/abyss.ts）。通信できないときは、昔の冒険者の墓標だけで遊べる
+  // （doc-repo/06-games/abyss/README.md 9節・11節）
+  const net = opts.net || null;
+  // 週と階ごとの、受け取った墓標。失敗したら30秒たってから取り直す
+  const graveCache = new Map();
+  // 階を作るたびに増やす。届くのが遅れた墓標を、もう離れた階に置かないため
+  let floorToken = 0;
+  function fetchGraves(week, n) {
+    if (!net || n > 100) return null;
+    const key = `${week}:${n}`;
+    let c = graveCache.get(key);
+    if (!c || (c.failed && Date.now() - c.at > 30000)) {
+      c = { list: null, failed: false, at: Date.now() };
+      const cc = c;
+      cc.p = net.graves(week, n, save.pid).then(
+        (r) => (cc.list = r.graves),
+        () => (cc.failed = true),
+      );
+      graveCache.set(key, c);
+    }
+    return c;
+  }
+  // ほかの冒険者の本物の墓標を置く。昔の冒険者の墓標（調べていないもの）と入れ替えるので、階の墓標の数は変わらない。
+  // まだ届いていなければ、届いたときに入れ替える。次の階の分も先に受け取っておく
+  function placeOthers(n) {
+    const token = ++floorToken;
+    const c = fetchGraves(runWeek, n);
+    fetchGraves(runWeek, n + 1);
+    if (!c) return;
+    const put = () => {
+      const mine = new Set(save.graves.map((g) => g.sid).filter(Boolean));
+      for (const g of c.list) {
+        if (g.own || mine.has(g.id) || tombs.some((t) => t.sid === g.id)) continue;
+        const i = tombs.findIndex((t) => t.old && !t.read && !t.keep);
+        if (i < 0) break;
+        tombs.splice(i, 1, {
+          kind: "tomb",
+          x: g.x,
+          y: g.y,
+          real: true,
+          sid: g.id,
+          name: g.name,
+          msg: g.message,
+          taken: !g.hasLoot,
+          takenBy: g.takenBy,
+        });
+      }
+    };
+    if (c.list) put();
+    else
+      c.p.then(() => {
+        if (token === floorToken && c.list) put();
+      });
+  }
+  // 墓標に刻む名前をサーバーに送る（決めていなければ送らない。墓標は「名もなき冒険者」になる）
+  let namePromise = null;
+  function ensureName() {
+    if (!net || !save.name || save.nameSent) return Promise.resolve();
+    return (namePromise ||= net
+      .setName(save.pid, save.name)
+      .then(
+        () => {
+          save.nameSent = true;
+          persist();
+        },
+        () => {},
+      )
+      .finally(() => (namePromise = null)));
+  }
+  // まだサーバーに送れていない自分の墓標を送る（倒れたとき・拠点に戻ったとき・開いたとき）。
+  // サーバーは今週と先週の墓標しか受け取らないので、それより古いものはブラウザの中だけに残す
+  const sending = new Set();
+  function uploadGraves() {
+    if (!net) return;
+    for (const g of save.graves) {
+      if (g.sid || sending.has(g) || (g.week ?? -1) < weekNow() - 1) continue;
+      sending.add(g);
+      ensureName()
+        .then(() =>
+          net.create({
+            playerId: save.pid,
+            week: g.week,
+            floor: g.floor,
+            x: Math.max(0, Math.min(MW * T - 1, Math.round(g.x || 0))),
+            y: Math.max(0, Math.min(MH * T - 1, Math.round(g.y || 0))),
+            message: g.msg,
+            style: g.style || "stone",
+            loot: { gold: g.gold || 0, weapons: g.weps || [] },
+          }),
+        )
+        .then(
+          (r) => {
+            // 送っている間に取り戻した墓標は、サーバーでも自分で拾っておく
+            if (!save.graves.includes(g)) net.take(r.id, save.pid).catch(() => {});
+            else {
+              g.sid = r.id;
+              persist();
+            }
+          },
+          () => {},
+        )
+        .finally(() => sending.delete(g));
+    }
+  }
+  // 拠点の知らせ（週が変わって戻ってきた物・ほかの人に拾われた遺品）。潜り始めると消す
+  const addNote = (t) => {
+    homeNote = homeNote ? `${homeNote}<br>${t}` : t;
+    if (mode === "base") showBase();
+  };
+  // 自分の墓標の様子を受け取り、ほかの人に拾われた墓標を知らせて消す（拠点に戻るたびに。20秒に1回まで）
+  let myGravesAt = 0;
+  function checkMyGraves() {
+    if (!net || !save.graves.some((g) => g.sid) || Date.now() - myGravesAt < 20000) return;
+    myGravesAt = Date.now();
+    net.myGraves(save.pid).then(
+      (r) => {
+        for (const s of r.graves) {
+          const g = save.graves.find((x) => x.sid === s.id);
+          if (!g || s.hasLoot || s.takenByOwner || !s.takenBy) continue;
+          save.graves = save.graves.filter((x) => x !== g);
+          persist();
+          addNote(`あなたの遺品（地下${g.floor}階）を <em>${esc(s.takenBy)}</em> さんが拾っていった。`);
+        }
+      },
+      () => {},
+    );
+  }
   // 墓に刻む言葉を増やす（拠点で金で買う）。買った組の言葉が、それぞれの列の後ろに足される
   const WORDS = [
     {
@@ -2961,6 +3096,7 @@ export function startAbyss(root, opts = {}) {
         x: 9 * T + 8,
         y: 16 * T + 8,
         old: true,
+        keep: true,
         msg: `この先　${B.name}　${pick(["注意", "逃げろ", "無理", "がんばれ"])}`,
         loot: { potion: 1 },
       },
@@ -2995,6 +3131,7 @@ export function startAbyss(root, opts = {}) {
       if (!decor.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 8)) decor.push(p);
     }
     rnd = Math.random;
+    placeOthers(n);
     boss = {
       type: "boss",
       b: { ...B, ai: "boss", boss: 1, big: 1, a: areaOf(n), g: 0 },
@@ -3600,6 +3737,7 @@ export function startAbyss(root, opts = {}) {
       }
     }
     rnd = Math.random;
+    placeOthers(n);
     const pool = area === 0 && n < 3 ? A.early : A.pool;
     foes = [];
     for (let k = 0, c = Math.min(26, 5 + Math.floor(n * 1.5)); k < c; k++) {
@@ -4254,17 +4392,81 @@ export function startAbyss(root, opts = {}) {
     c.style.display = "block";
     cardTimer = sec;
   }
+  // 遺品の金と武器を手に入れる。手に入れた物の説明を返す
+  function gainLoot(L, got) {
+    if (L.gold) {
+      const g = L.gold * (has("hakaasari") ? 2 : 1);
+      P.gold += g;
+      got.push(`金 ${g}`);
+    }
+    if (L.weapon) {
+      P.bag.push(L.weapon);
+      got.push(`<span style="color:${RCOL[L.weapon.rar]}">${L.weapon.name}</span>`);
+    }
+    if (L.weps && L.weps.length) {
+      P.bag.push(...L.weps);
+      got.push(`武器 ${L.weps.length} 本`);
+    }
+    return got;
+  }
   function readTomb(t) {
-    let lt = "遺品はもう拾われている";
+    t.read = true;
+    const where = `地下${floor}階`;
+    const who = t.own
+      ? `あなたの墓標・${where}`
+      : t.real
+        ? `${esc(t.name)} の墓標・${where}`
+        : t.old
+          ? `昔の冒険者の墓標・${where}`
+          : `${esc(t.name)}・${where}`;
+    const card = (lt) =>
+      showCard(`<div class="who">${who}</div><div class="msg">「${esc(t.msg)}」</div><div class="loot">${lt}</div>`);
+    // サーバーにある墓標（ほかの人の墓標・送れた自分の墓標）は、サーバーで早い者勝ちを確かめてから拾う
+    const sid = t.real ? t.sid : t.own && t.own.sid;
+    if (sid && !t.taken) {
+      if (t.busy) return card("拾っている…");
+      if (!net) return card("通信できない。あとでもう一度調べて");
+      t.busy = true;
+      card("拾っている…");
+      net.take(sid, save.pid).then(
+        (r) => {
+          t.busy = false;
+          t.taken = true;
+          const got = gainLoot({ gold: r.gold, weps: r.weapons }, []);
+          if (got.length) sfx(880, 0.12, "square", 0.03, 300);
+          if (t.own) {
+            save.graves = save.graves.filter((g) => g !== t.own);
+            persist();
+          }
+          card(
+            (got.length ? `遺品：${got.join("、")} を拾った` : "遺品は何もなかった") +
+              (t.own ? "（自分の落とし物を取り戻した）" : ""),
+          );
+        },
+        (e) => {
+          t.busy = false;
+          if (e && (e.status === 409 || e.status === 404)) {
+            t.taken = true;
+            if (t.own) {
+              save.graves = save.graves.filter((g) => g !== t.own);
+              persist();
+            }
+            return card(e.status === 409 ? esc(e.message) : "遺品はもう残っていない");
+          }
+          card("うまく拾えなかった。もう一度調べて");
+        },
+      );
+      return;
+    }
+    let lt = t.real
+      ? t.takenBy
+        ? `遺品は <em>${esc(t.takenBy)}</em> さんが拾っていった`
+        : "遺品は何もなかった"
+      : "遺品はもう拾われている";
     if (!t.taken) {
       t.taken = true;
       const L = t.loot || {};
-      const got = [];
-      if (L.gold) {
-        const g = L.gold * (has("hakaasari") ? 2 : 1);
-        P.gold += g;
-        got.push(`金 ${g}`);
-      }
+      const got = gainLoot(L, []);
       // 回復薬がいっぱいなら、回復薬だけ墓標に残す（あとで減ってから拾える）
       let left = 0;
       if (L.potion && P.pot >= POT_MAX) {
@@ -4273,14 +4475,6 @@ export function startAbyss(root, opts = {}) {
       } else if (L.potion) {
         P.pot += L.potion;
         got.push("回復薬");
-      }
-      if (L.weapon) {
-        P.bag.push(L.weapon);
-        got.push(`<span style="color:${RCOL[L.weapon.rar]}">${L.weapon.name}</span>`);
-      }
-      if (L.weps && L.weps.length) {
-        P.bag.push(...L.weps);
-        got.push(`武器 ${L.weps.length} 本`);
       }
       lt = got.length ? `遺品：${got.join("、")} を拾った` : "遺品は何もなかった";
       if (left) {
@@ -4295,9 +4489,7 @@ export function startAbyss(root, opts = {}) {
         lt += "（自分の落とし物を取り戻した）";
       }
     }
-    showCard(
-      `<div class="who">${t.own ? `あなたの墓標・地下${floor}階` : `昔の冒険者の墓標・地下${floor}階`}</div><div class="msg">「${t.msg}」</div><div class="loot">${lt}</div>`,
-    );
+    card(lt);
   }
   function pickItem(it) {
     P.bag.push(it.w);
@@ -4383,28 +4575,47 @@ export function startAbyss(root, opts = {}) {
   const toolCount = (t) => TOOLS.reduce((n, d) => n + (t[d.k] || 0), 0);
   const wrow = (w, sel, act) =>
     `<button class="wrow ${sel ? "sel" : ""}" data-a="${act}" data-id="${w.id}" style="border-left-color:${RCOL[w.rar]}"><img src="${wicon(w)}" alt="" width="32" height="32"><span style="color:${RCOL[w.rar]}">${wname(w)}</span><small>攻${w.atk}</small></button>`;
+  // 週が変わったら、拾われなかった自分の墓標から、武器は全部・金は半分を倉庫に戻す。
+  // サーバーに送れた墓標は、サーバーで「まだ拾われていなければ自分の物にする」を通してから戻す（ほかの人が拾っていれば戻らない）
+  const backing = new Set();
   function rollover() {
-    const now = weekNow(),
-      old = save.graves.filter((g) => (g.week ?? -1) < now);
-    if (!old.length) return;
-    let wn = 0,
-      gd = 0,
-      sold = 0;
-    for (const g of old) {
-      gd += Math.floor((g.gold || 0) / 2);
-      for (const w of g.weps || []) {
-        wn++;
-        if (save.store.length < storeMax()) save.store.push(w);
-        else {
-          save.bank += w.value;
-          sold++;
-        }
+    const now = weekNow();
+    for (const g of save.graves.filter((g) => (g.week ?? -1) < now)) {
+      if (!g.sid) returnGrave(g);
+      else if (net && !backing.has(g)) {
+        backing.add(g);
+        net
+          .take(g.sid, save.pid)
+          .then(
+            () => returnGrave(g),
+            (e) => {
+              if (!e || (e.status !== 409 && e.status !== 404)) return;
+              save.graves = save.graves.filter((x) => x !== g);
+              persist();
+              addNote(`地下${g.floor}階のあなたの遺品は、ほかの冒険者が拾っていった。`);
+            },
+          )
+          .finally(() => backing.delete(g));
+      }
+    }
+  }
+  function returnGrave(g) {
+    if (!save.graves.includes(g)) return;
+    let sold = 0;
+    const gd = Math.floor((g.gold || 0) / 2);
+    for (const w of g.weps || []) {
+      if (save.store.length < storeMax()) save.store.push(w);
+      else {
+        save.bank += w.value;
+        sold++;
       }
     }
     save.bank += gd;
-    save.graves = save.graves.filter((g) => !old.includes(g));
+    save.graves = save.graves.filter((x) => x !== g);
     persist();
-    homeNote = `深淵が作り直され、拾われなかったあなたの墓標から 武器 ${wn} 本と金 ${gd}（半分）が戻ってきた。${sold ? `倉庫がいっぱいで ${sold} 本を売った。` : ""}`;
+    const t = `深淵が作り直され、拾われなかったあなたの墓標（地下${g.floor}階）から 武器 ${(g.weps || []).length} 本と金 ${gd}（半分）が戻ってきた。${sold ? `倉庫がいっぱいで ${sold} 本を売った。` : ""}`;
+    if (mode === "base") addNote(t);
+    else homeNote = homeNote ? `${homeNote}<br>${t}` : t;
   }
   // 拠点に出すスキンの絵（下向き・止まった形）
   const skinImgs = {};
@@ -4418,8 +4629,49 @@ export function startAbyss(root, opts = {}) {
     ["look", "見た目"],
   ];
   let baseTab = "dive";
+  // 墓標に刻む名前。defaultName はログインしている人のアカウントの名前（欄に最初に入れておく）。nameNote は欄の下の知らせ
+  let defaultName = "",
+    nameNote = "";
+  function setGraveName(raw) {
+    const v = String(raw || "").trim();
+    if (!v || [...v].length > 12) {
+      nameNote = "名前は1〜12文字で入れてください";
+      return showBase();
+    }
+    if (!net) {
+      save.name = v;
+      save.nameSent = false;
+      persist();
+      nameNote = `「${esc(v)}」に決めた`;
+      return showBase();
+    }
+    nameNote = "確かめている…";
+    showBase();
+    net.setName(save.pid, v).then(
+      () => {
+        save.name = v;
+        save.nameSent = true;
+        persist();
+        nameNote = `「${esc(v)}」に決めた。これから建てる墓標に刻まれる`;
+        if (mode === "base") showBase();
+      },
+      (e) => {
+        if (e && e.status === 400) nameNote = esc(e.message || "この名前は使えません");
+        else {
+          // 通信できないときは決めておき、あとで送り直す
+          save.name = v;
+          save.nameSent = false;
+          persist();
+          nameNote = `「${esc(v)}」に決めた（通信できなかったので、あとで送る）`;
+        }
+        if (mode === "base") showBase();
+      },
+    );
+  }
   function showBase() {
     rollover();
+    uploadGraves();
+    checkMyGraves();
     mode = "base";
     // 祝福は潜っている間だけ
     P.bl = [];
@@ -4512,7 +4764,10 @@ export function startAbyss(root, opts = {}) {
     ${forgePanel()}
   </div>`,
       look: `<div>
-    <h3 style="margin-top:0">スキン（冒険者の見た目）</h3>
+    <h3 style="margin-top:0">墓標に刻む名前</h3>
+    <div class="namebox"><input id="gname" maxlength="12" autocomplete="off" aria-label="墓標に刻む名前" value="${esc(save.name || defaultName)}" placeholder="名もなき冒険者"><button data-a="gname">決める</button></div>
+    <p class="namenote" role="status">${nameNote || (save.name ? `いまの名前：${esc(save.name)}` : "決めていないと「名もなき冒険者」と刻まれる。12文字まで")}</p>
+    <h3>スキン（冒険者の見た目）</h3>
     <div class="skins">${SKINS.map((sk) => {
       const own = save.skins.includes(sk.k),
         on = save.skin === sk.k;
@@ -4761,7 +5016,8 @@ export function startAbyss(root, opts = {}) {
   function renderDead() {
     const chips = (arr, k) =>
       `<div class="chips">${arr.map((w, i) => `<button data-a="ep" data-k="${k}" data-i="${i}" class="${ep[k] === i ? "sel" : ""}">${w}</button>`).join("")}</div>`;
-    panel.innerHTML = `<h2>地下 ${floor} 階で力尽きた</h2><p>持っていた金 <b style="color:var(--fire)">${P.gold}</b> と、拾った武器 <b style="color:var(--fire)">${P.bag.length} 本</b> は、ここに建つ墓標に残る。装備中の <span style="color:${RCOL[P.w.rar]}">${P.w.name}</span> は手元に残る。次にこの階まで来れば取り戻せる。本番では、ほかの人が先に拾うかもしれない。</p>
+    panel.innerHTML = `<h2>地下 ${floor} 階で力尽きた</h2><p>持っていた金 <b style="color:var(--fire)">${P.gold}</b> と、拾った武器 <b style="color:var(--fire)">${P.bag.length} 本</b> は、ここに建つ墓標に残る。装備中の <span style="color:${RCOL[P.w.rar]}">${P.w.name}</span> は手元に残る。次にこの階まで来れば取り戻せる。ほかの冒険者が先に拾うこともある。</p>
+  <p class="gname">墓標に刻む名前：<b>${esc(save.name || "名もなき冒険者")}</b>（拠点の「見た目」で決められる）</p>
   <h3>墓標に残す一言</h3>${chips(words(0), 0)}${chips(words(1), 1)}${chips(words(2), 2)}
   <div class="epitaph">「${words(0)[ep[0]]}　${words(1)[ep[1]]}　${words(2)[ep[2]]}」</div>
   <button class="go" data-a="grave">墓標を残して地上へ</button>`;
@@ -4922,6 +5178,8 @@ export function startAbyss(root, opts = {}) {
         sfx(300, 0.12, "triangle", 0.04, 500);
       }
       return showAltar();
+    } else if (a === "gname") {
+      return setGraveName($("#gname").value);
     } else if (a === "ep") {
       ep[+b.dataset.k] = +b.dataset.i;
       return renderDead();
@@ -4938,6 +5196,7 @@ export function startAbyss(root, opts = {}) {
       });
       save.graves = save.graves.slice(-5);
       persist();
+      uploadGraves();
       return showBase();
     }
     persist();
@@ -4949,6 +5208,10 @@ export function startAbyss(root, opts = {}) {
   let dbgEv = 0;
   on(window, "keydown", (e) => {
     if (!inputOn) return;
+    if (e.target && e.target.tagName === "INPUT") {
+      if (e.key === "Enter" && e.target.id === "gname") setGraveName(e.target.value);
+      return;
+    }
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (
       (mode === "play" || mode === "bag") &&
@@ -6807,6 +7070,8 @@ export function startAbyss(root, opts = {}) {
     try {
       localStorage.setItem(KEY, JSON.stringify(save));
     } catch (e) {}
+    // ログインしている人は、AbyssGame.tsx がサーバーにも保存する
+    if (opts.onPersist) opts.onPersist();
   }
   function start(data) {
     try {
@@ -6823,6 +7088,16 @@ export function startAbyss(root, opts = {}) {
     if (!Array.isArray(save.graveStyles)) save.graveStyles = ["stone"];
     if (!save.graveStyles.includes(save.graveStyle)) save.graveStyle = "stone";
     if (!Array.isArray(save.words)) save.words = [];
+    if (!Array.isArray(save.graves)) save.graves = [];
+    if (!save.pid) {
+      save.pid =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
+              (+c ^ ((Math.random() * 16) >> (+c / 4))).toString(16),
+            );
+      // 開いただけでは保存しない（初めての人に「はじめる」を出すため）。次に保存するときに一緒に残る
+    }
     // 確認用モードは、環境変数 NEXT_PUBLIC_ABYSS_DEBUG=true で起動したときだけ（AbyssGame.tsx が allowDebug で渡す）
     if (!opts.allowDebug) save.debug = false;
     if (save.debug && !save.cheats) save.cheats = { ...DEFAULT_CHEATS, god: save.god !== false };
@@ -6895,6 +7170,13 @@ export function startAbyss(root, opts = {}) {
       persist();
       if (mode === "base") showBase();
     },
+    // ログインしている人のアカウントの名前（墓標の名前の欄に最初に入れておく）
+    setDefaultName(n) {
+      defaultName = String(n || "").slice(0, 12);
+      if (mode === "base" && baseTab === "look") showBase();
+    },
+    // サーバーに保存する進み具合（localStorage と同じ JSON）
+    saveData: () => JSON.parse(JSON.stringify(save)),
     // スタート画面の下に出す、今週の深淵の期間
     weekText: () => `${weekLabel(weekNow())}・作り直しまで あと${remain()}`,
   };
