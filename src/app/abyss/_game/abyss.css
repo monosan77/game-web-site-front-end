@@ -1432,16 +1432,33 @@
   border: 2px solid #5a4a30;
   background: rgba(255, 211, 107, 0.04);
 }
-.abyss .sgood > b {
+.abyss .sgood .ghead b {
   font-size: 20px;
   color: #ffd36b;
 }
-.abyss .sgood > small {
+.abyss .sgood .ghead small {
   font-size: 14px;
   line-height: 1.5;
 }
 .abyss .sgood button {
   margin-top: auto;
+}
+.abyss .sgood .ghead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.abyss .sgood .ghead b,
+.abyss .sgood .ghead small {
+  display: block;
+}
+.abyss .sgood .gicon {
+  box-sizing: content-box;
+  padding: 2px;
+  border: 2px solid #5a4a30;
+  background: #08060c;
+  image-rendering: pixelated;
+  flex: none;
 }
 .abyss .sgood.sold {
   opacity: 0.45;

@@ -862,6 +862,27 @@ export function startAbyss(root, opts = {}) {
       1,
     ),
   };
+  // 回復薬のアイコン（行商人の品に出す）。コルクの栓をした丸い瓶に、桃色の薬
+  TOOL_SPR.pot = spr(
+    [
+      "......oooo......",
+      "......oCCo......",
+      "......oCco......",
+      ".......oo.......",
+      "......oGGo......",
+      "......oGGo......",
+      ".....oGGGGo.....",
+      "....oGWPPPGo....",
+      "...oGWPPPPPGo...",
+      "...oGPPPPPPGo...",
+      "...oGPPPPPpGo...",
+      "...oGPPPPppGo...",
+      "....oGpppppo....",
+      ".....oooooo.....",
+    ],
+    { o: O, C: "#b08a5a", c: "#7a5a38", G: "#c8d8e8", W: "#ffffff", P: "#ff8fb0", p: "#c8507a" },
+    1,
+  );
   const toolUrls = {},
     toolImg = (k) => (toolUrls[k] ||= TOOL_SPR[k].toDataURL());
   const tombRows = [
@@ -3223,7 +3244,7 @@ export function startAbyss(root, opts = {}) {
         body =
           g.k === "wep"
             ? wcard(g.w, P.w)
-            : `<b>${GOODS[g.k].t}</b><small>${g.k === "whet" ? `装備中の ${wname(P.w)} を、その場で +${(P.w.lv || 0) + 1} に強化する` : GOODS[g.k].d}</small>`;
+            : `<div class="ghead">${g.k === "pot" ? `<img class="gicon" src="${toolImg("pot")}" alt="" width="48" height="48">` : ""}<div><b>${GOODS[g.k].t}</b><small>${g.k === "whet" ? `装備中の ${wname(P.w)} を、その場で +${(P.w.lv || 0) + 1} に強化する` : GOODS[g.k].d}</small></div></div>`;
       return `<div class="sgood${g.sold ? " sold" : ""}">${body}<button data-a="sbuy" data-i="${i}" ${g.sold || max || P.gold < pr ? "disabled" : ""}>${g.sold ? "売り切れ" : max ? (g.k === "pot" ? `これ以上持てない（${POT_MAX}本まで）` : "これ以上強化できない") : `買う（金 ${pr}）`}<kbd>${i + 1}</kbd></button></div>`;
     })
     .join("")}</div>
