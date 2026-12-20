@@ -1,0 +1,1626 @@
+/* 深淵の墓標（/abyss）の見た目。doc-repo/06-games/abyss/prototype.html から移した。
+   サイトのほかの画面に影響しないよう、すべて .abyss の中だけに効かせる */
+.abyss {
+  color-scheme: dark;
+  --bg: #0b0910;
+  --ink: #ece4d0;
+  --dim: #a397ad;
+  --fire: #ffb347;
+  --ghost: #8fd3ff;
+  --blood: #ff5f5f;
+  --panel: #15111c;
+  --edge: #3a3048;
+}
+.abyss,
+.abyss * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.abyss {
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px/1.55 var(--font-dotgothic),
+    system-ui,
+    sans-serif;
+  overflow: hidden;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.abyss #abyss-app {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.abyss header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 10px max(16px, 2vw);
+  border-bottom: 2px solid var(--edge);
+  background: #100c16;
+}
+.abyss h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+}
+.abyss h1 small {
+  font-size: 13px;
+  color: var(--dim);
+  margin-left: 10px;
+  letter-spacing: 0;
+}
+.abyss #hud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 15px;
+  align-items: center;
+}
+.abyss #hud b {
+  font-weight: 400;
+  color: var(--fire);
+}
+/* ハートは横1列・10枠まで。2段目（11個目から）は金のハートを重ね、空いた2段目は金のふちで示す */
+.abyss #hearts {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+  color: var(--blood);
+}
+.abyss #hearts .gold {
+  color: #ffd36b;
+}
+.abyss #hearts .lost {
+  color: #4a3a52;
+}
+.abyss #hearts .cap2 {
+  -webkit-text-stroke: 1px #c9a040;
+}
+.abyss #hearts small {
+  margin-left: 6px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.abyss .bank b {
+  color: var(--ghost) !important;
+}
+.abyss #stage {
+  position: relative;
+  overflow: hidden;
+  background: #07050a;
+  min-height: 340px;
+}
+.abyss #cv {
+  position: absolute;
+  left: 0;
+  top: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  cursor: crosshair;
+}
+.abyss footer {
+  padding: 8px max(16px, 2vw);
+  font-size: 13px;
+  color: var(--dim);
+  border-top: 2px solid var(--edge);
+  background: #100c16;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.abyss footer kbd {
+  font-family: inherit;
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  padding: 0 5px;
+  background: #1d1726;
+}
+.abyss .ov {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  padding: 16px;
+  overflow: auto;
+  background: rgba(7, 5, 10, 0.66);
+}
+.abyss .ov.on {
+  display: grid;
+}
+.abyss .panel {
+  width: 100%;
+  max-width: 1060px;
+  background: var(--panel);
+  border: 2px solid var(--edge);
+  outline: 2px solid #000;
+  padding: clamp(16px, 3vw, 24px);
+}
+.abyss .base {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 24px;
+}
+.abyss .base.solo {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 760px;
+}
+@media (max-width: 760px) {
+  .abyss .base {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.abyss .panel h2 {
+  margin: 0 0 4px;
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1.05;
+}
+.abyss .panel h3 {
+  margin: 14px 0 8px;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--ghost);
+}
+.abyss .panel p {
+  margin: 0 0 10px;
+  color: var(--dim);
+}
+.abyss .big {
+  font-size: 38px;
+  line-height: 1.1;
+  color: var(--fire);
+}
+.abyss .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--edge);
+}
+.abyss .row span {
+  color: var(--dim);
+}
+.abyss button {
+  font: inherit;
+  color: var(--ink);
+  background: #241c30;
+  border: 2px solid #4b3d5c;
+  padding: 8px 14px;
+  min-height: 44px;
+  cursor: pointer;
+  box-shadow: inset 0 -3px 0 #120d17;
+}
+.abyss button:hover:not(:disabled) {
+  background: #2f2540;
+  border-color: var(--fire);
+}
+.abyss button:focus-visible {
+  outline: 2px solid var(--fire);
+  outline-offset: 2px;
+}
+.abyss button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.abyss .go {
+  width: 100%;
+  margin-top: 14px;
+  font-size: 22px;
+  background: #5a2e1a;
+  border-color: var(--fire);
+  color: #fff3dc;
+}
+.abyss .go:hover:not(:disabled) {
+  background: #7a3d20 !important;
+}
+.abyss .note {
+  font-size: 13px;
+  color: #7f8fa0;
+  margin-top: 8px;
+}
+.abyss .wlist {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 6px;
+  max-height: 230px;
+  overflow: auto;
+  padding-right: 4px;
+}
+.abyss .wrow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  padding: 6px 8px;
+  min-height: 44px;
+  font-size: 14px;
+  border-left-width: 6px;
+}
+.abyss .wrow.sel {
+  background: #2f2540;
+  border-color: var(--fire);
+}
+.abyss .wrow small {
+  margin-left: auto;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.abyss .empty {
+  color: var(--dim);
+  font-size: 14px;
+  padding: 10px 0;
+}
+.abyss .wcard {
+  border: 2px solid var(--edge);
+  background: #0f0c14;
+  padding: 12px 14px;
+}
+.abyss .wcard .whead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.abyss .wcard .wic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 2px solid;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0) 70%), #08060c;
+}
+.abyss .wcard .whead .meta {
+  margin-bottom: 0;
+}
+.abyss .wcard img,
+.abyss .wrow img {
+  image-rendering: pixelated;
+}
+.abyss .wrow img {
+  flex: none;
+}
+.abyss .wcard .nm {
+  font-size: 20px;
+  line-height: 1.2;
+}
+.abyss .wcard .meta {
+  font-size: 13px;
+  color: var(--dim);
+  margin-bottom: 6px;
+}
+.abyss .wcard ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 15px;
+}
+.abyss .wcard li {
+  padding: 1px 0;
+}
+.abyss .wcard .sk {
+  color: var(--fire);
+  margin-top: 4px;
+}
+.abyss .up {
+  color: #7be07b;
+}
+.abyss .dn {
+  color: #ff7b7b;
+}
+.abyss .btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.abyss .two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+@media (max-width: 520px) {
+  .abyss .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.abyss #prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  background: rgba(16, 12, 22, 0.9);
+  border: 2px solid var(--edge);
+  padding: 6px 14px;
+  font-size: 15px;
+  white-space: nowrap;
+  display: none;
+}
+.abyss #tip {
+  /* 初めての人へのヒント。画面の上の真ん中に出し、マウスの操作は下のゲームの画面へ通す */
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(640px, calc(100% - 24px));
+  background: rgba(16, 12, 22, 0.92);
+  border: 2px solid var(--ghost);
+  padding: 8px 14px;
+  font-size: 15px;
+  line-height: 1.6;
+  pointer-events: none;
+  display: none;
+}
+.abyss #tip b {
+  color: var(--ghost);
+  margin-right: 10px;
+}
+.abyss #tip kbd {
+  font-family: inherit;
+  color: var(--fire);
+  border: 1px solid var(--edge);
+  padding: 0 5px;
+}
+.abyss #prompt kbd {
+  font-family: inherit;
+  color: var(--fire);
+}
+.abyss #card {
+  /* 拾った物の知らせ。右下に小さく出し、マウスの操作は下のゲームの画面へ通す（照準の邪魔をしない） */
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: min(300px, calc(100% - 24px));
+  background: rgba(12, 14, 22, 0.78);
+  border: 2px solid rgba(61, 111, 145, 0.8);
+  padding: 8px 12px;
+  font-size: 13px;
+  pointer-events: none;
+  display: none;
+}
+.abyss #card .wcard {
+  padding: 6px 8px;
+}
+.abyss #card .wcard .nm {
+  font-size: 16px;
+}
+.abyss #card .who {
+  color: var(--ghost);
+  font-size: 14px;
+}
+.abyss #card .msg {
+  font-size: 17px;
+  margin: 4px 0;
+}
+.abyss #card .loot {
+  font-size: 14px;
+  color: var(--fire);
+}
+.abyss #card .hint {
+  font-size: 13px;
+  color: var(--dim);
+  margin-top: 4px;
+}
+.abyss #banner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 32%;
+  text-align: center;
+  font-size: 44px;
+  line-height: 1.2;
+  color: #fff1d6;
+  text-shadow:
+    0 0 18px rgba(255, 160, 60, 0.6),
+    0 3px 0 #000;
+  pointer-events: none;
+  opacity: 0;
+}
+.abyss #banner small {
+  display: block;
+  font-size: 24px;
+  color: #d8cbb4;
+}
+.abyss #banner.show {
+  animation: abyss-ban 2.4s ease-out;
+}
+@keyframes abyss-ban {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  15% {
+    opacity: 1;
+    transform: none;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.abyss #log {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  max-width: 60%;
+}
+.abyss #log li {
+  background: rgba(10, 8, 14, 0.78);
+  padding: 2px 8px;
+  margin-top: 4px;
+  transition: opacity 0.6s;
+}
+.abyss .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.abyss .chips button {
+  padding: 4px 10px;
+  min-height: 40px;
+  font-size: 15px;
+}
+.abyss .chips button.sel {
+  border-color: var(--ghost);
+  background: #163042;
+}
+.abyss .epitaph {
+  font-size: 24px;
+  text-align: center;
+  padding: 14px;
+  border: 2px dashed #3d6f91;
+  margin: 8px 0;
+  color: #d7efff;
+}
+.abyss .dbg {
+  margin-top: 14px;
+  border: 2px dashed #6a4a2a;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: var(--dim);
+}
+.abyss .dbg .btns {
+  margin-top: 6px;
+}
+.abyss .dbg button {
+  min-height: 40px;
+  padding: 4px 10px;
+  font-size: 14px;
+}
+.abyss .dbg b {
+  font-weight: 400;
+  color: var(--fire);
+}
+.abyss #maphint {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  background: rgba(10, 8, 14, 0.85);
+  border: 2px solid var(--edge);
+  padding: 4px 10px;
+  font-size: 13px;
+  display: none;
+}
+.abyss #dbgTag {
+  color: #ff9a3a;
+  display: none;
+}
+.abyss #bossbar {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  width: min(520px, calc(100% - 32px));
+  text-align: center;
+  display: none;
+  pointer-events: none;
+}
+.abyss #bossbar .bn {
+  font-size: 20px;
+  color: #ffe0c0;
+  text-shadow: 0 2px 0 #000;
+}
+.abyss #bossbar .bm {
+  height: 12px;
+  border: 2px solid #000;
+  outline: 2px solid #6a3a2a;
+  background: #2a1010;
+  margin-top: 2px;
+}
+.abyss #bossbar .bm div {
+  height: 100%;
+  background: linear-gradient(#ff7a4a, #c8301a);
+  transition: width 0.15s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .abyss #banner.show {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* ---------- スタート画面（TitleScreen.tsx・TitleArt.tsx） ---------- */
+.abyss .abyss-title {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  background: var(--bg);
+}
+.abyss .abyss-title-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.abyss .abyss-title-menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(48px, 14vh, 116px) 16px 72px;
+  overflow: auto;
+}
+.abyss .abyss-title-brand {
+  margin: 0;
+  font-size: 16px;
+  color: var(--ghost);
+  letter-spacing: 0.4em;
+}
+.abyss .abyss-title-name {
+  margin: 14px 0 0;
+  font-size: clamp(52px, 7vw, 84px);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0.12em;
+  text-shadow:
+    0 0 24px rgba(255, 179, 71, 0.35),
+    0 4px 0 #000;
+}
+.abyss .abyss-title-lead {
+  margin: 18px 0 0;
+  font-size: 18px;
+  color: var(--dim);
+}
+.abyss .abyss-title-nav {
+  margin-top: clamp(32px, 7vh, 56px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.abyss .abyss-title-record {
+  margin: -4px 0 6px;
+  font-size: 14px;
+  color: var(--dim);
+}
+.abyss .abyss-title-week {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 28px;
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--dim);
+}
+.abyss .abyss-title .mi {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 320px;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 2px solid var(--edge);
+  background: rgba(21, 17, 28, 0.82);
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+}
+.abyss .abyss-title .mi:hover,
+.abyss .abyss-title .mi:focus-visible {
+  border-color: var(--fire);
+  background: rgba(21, 17, 28, 0.92);
+  color: var(--fire);
+}
+.abyss .abyss-title .mi.main {
+  min-height: 60px;
+  border-color: var(--fire);
+  background: rgba(60, 36, 14, 0.85);
+  font-size: 24px;
+}
+.abyss .abyss-title .mi.main:hover,
+.abyss .abyss-title .mi.main:focus-visible {
+  background: rgba(90, 52, 18, 0.9);
+}
+.abyss .abyss-title .mi.back {
+  min-height: 44px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--dim);
+  font-size: 16px;
+}
+.abyss .abyss-title .mi:focus-visible,
+.abyss .abyss-title .sw:focus-visible {
+  outline: 2px solid var(--ghost);
+  outline-offset: 3px;
+}
+.abyss .abyss-title .key {
+  font-size: 14px;
+  color: var(--dim);
+}
+.abyss .abyss-title-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow: auto;
+}
+.abyss .abyss-title-panel {
+  width: min(640px, 100%);
+  padding: 36px 40px;
+  border: 2px solid var(--edge);
+  background: rgba(21, 17, 28, 0.94);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.abyss .abyss-title-panel h2 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+.abyss .abyss-title-panel .lead {
+  margin: 0;
+  line-height: 1.7;
+  color: var(--dim);
+}
+.abyss .abyss-title-panel .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 18px;
+}
+.abyss .abyss-title-panel .note {
+  font-size: 13px;
+  color: var(--dim);
+}
+.abyss .abyss-title-panel .volume {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.abyss .abyss-title-panel .volume input {
+  width: 240px;
+  accent-color: var(--fire);
+}
+.abyss .abyss-title-panel .volume span {
+  width: 52px;
+  text-align: right;
+  font-size: 16px;
+  color: var(--fire);
+}
+.abyss .abyss-title .sw {
+  min-width: 96px;
+  background: transparent;
+  box-shadow: none;
+  border-color: var(--edge);
+  color: var(--dim);
+  font-size: 16px;
+}
+.abyss .abyss-title .sw[aria-pressed="true"] {
+  border-color: var(--ghost);
+  color: var(--ghost);
+}
+.abyss .abyss-title .sw.danger {
+  border-color: #5a2a34;
+  color: #ff8a8a;
+}
+.abyss .abyss-title .sw.danger.solid {
+  border-color: var(--blood);
+  background: var(--blood);
+  color: var(--bg);
+}
+.abyss .abyss-title-panel .reset {
+  border-top: 2px solid var(--edge);
+  padding-top: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.abyss .abyss-title-panel .reset p {
+  margin: 0;
+  color: #ff8a8a;
+}
+.abyss .abyss-title-panel .reset .done {
+  color: var(--ghost);
+}
+.abyss .abyss-title-panel .btns {
+  display: flex;
+  gap: 12px;
+}
+.abyss .abyss-title-panel .back-btn {
+  align-self: center;
+  width: 220px;
+  min-height: 48px;
+  font-size: 18px;
+}
+.abyss .abyss-title-keys {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 17px;
+}
+.abyss .abyss-title-keys div {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 16px;
+}
+.abyss .abyss-title-keys dd {
+  margin: 0;
+}
+.abyss .abyss-title-keys kbd {
+  display: inline-block;
+  padding: 1px 10px;
+  border: 2px solid var(--edge);
+  border-bottom-width: 4px;
+  background: #1c1726;
+  font: inherit;
+}
+
+/* 背景の動き。動きを減らす設定の人と、「画面の揺れ・光を抑える」の人（.calm）には動かさない */
+.abyss-title-art .fx {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.abyss-title-art .glow {
+  animation: abyss-glow 2.3s infinite;
+}
+.abyss-title-art .glow.late {
+  animation-duration: 1.9s;
+  animation-delay: -0.7s;
+}
+.abyss-title-art .flame {
+  animation: abyss-flame 0.45s steps(1) infinite;
+}
+.abyss-title-art .flame.late {
+  animation-delay: -0.2s;
+}
+.abyss-title-art .soul {
+  animation: abyss-soul 4.5s ease-in-out infinite;
+}
+.abyss-title-art .walker {
+  animation: abyss-walk 26s linear infinite;
+}
+.abyss-title-art .bob {
+  animation: abyss-bob 0.5s steps(2) infinite;
+}
+.abyss-title-art .slime {
+  animation: abyss-slime 7s ease-in-out infinite;
+}
+.abyss-title-art .bat {
+  animation: abyss-bat 11s ease-in-out infinite;
+}
+.abyss-title-art .wing {
+  animation: abyss-flap 0.25s steps(1) infinite;
+}
+.abyss .abyss-title.calm .abyss-title-art * {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .abyss-title-art * {
+    animation: none !important;
+  }
+}
+@keyframes abyss-glow {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  18% {
+    opacity: 0.78;
+    transform: scale(0.95);
+  }
+  35% {
+    opacity: 0.95;
+  }
+  52% {
+    opacity: 0.7;
+    transform: scale(0.93);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+@keyframes abyss-flame {
+  0% {
+    fill: #ff6a1f;
+  }
+  33% {
+    fill: #ff8a2a;
+  }
+  66% {
+    fill: #ff5a14;
+  }
+}
+@keyframes abyss-soul {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+/* 約12秒かけて横切り、14秒ほど間を空ける */
+@keyframes abyss-walk {
+  0% {
+    transform: translateX(-30px);
+  }
+  45%,
+  100% {
+    transform: translateX(190px);
+  }
+}
+@keyframes abyss-bob {
+  50% {
+    transform: translateY(-0.6px);
+  }
+}
+@keyframes abyss-slime {
+  0%,
+  30%,
+  100% {
+    transform: translateX(0) scaleY(1);
+  }
+  12% {
+    transform: translateX(-4px) scaleY(0.8);
+  }
+  20% {
+    transform: translateX(-8px) scaleY(1.1);
+  }
+  60% {
+    transform: translateX(-8px);
+  }
+  75% {
+    transform: translateX(0) scaleY(0.85);
+  }
+}
+@keyframes abyss-bat {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(10px, -4px);
+  }
+  50% {
+    transform: translate(18px, 3px);
+  }
+  75% {
+    transform: translate(6px, 6px);
+  }
+}
+@keyframes abyss-flap {
+  50% {
+    transform: scaleY(-1);
+  }
+}
+
+/* 拠点の強化の上限 */
+.abyss .base .cap {
+  margin-left: 10px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.abyss .base .capped {
+  min-width: 64px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--dim);
+}
+.abyss .wcard .en {
+  color: #8fe0c8;
+}
+.abyss .wcard .ea {
+  margin-left: 4px;
+  color: var(--dim);
+  font-size: 12px;
+}
+/* 強化した結果。大成功と節目（+5・+10）は金色で目立たせる */
+.abyss .enhres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border: 2px solid var(--edge);
+  font-size: 14px;
+  animation: abyss-enh 0.4s ease-out;
+}
+.abyss .enhres b {
+  font-size: 18px;
+}
+.abyss .enhres.great,
+.abyss .enhres.mile {
+  border-color: #ffa62b;
+  color: #ffd36b;
+  box-shadow: 0 0 16px rgba(255, 166, 43, 0.35);
+}
+@keyframes abyss-enh {
+  from {
+    transform: scale(1.06);
+    filter: brightness(1.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .abyss .enhres {
+    animation: none;
+  }
+}
+.abyss .base .capnote {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+/* 確認用モードのチートの切り替え */
+.abyss .dbg .cheats {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.abyss .dbg .cheats button[aria-pressed="true"] {
+  border-color: var(--fire);
+  color: var(--fire);
+}
+
+/* 拠点の持ち込みの道具 */
+.abyss .base .tools-h {
+  margin: 14px 0 4px;
+  font-size: 14px;
+}
+.abyss .base .row kbd {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid #5a4e66;
+  font-size: 11px;
+}
+.abyss .base .tdesc {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+}
+.abyss .base .trow .ticon {
+  flex: none;
+  box-sizing: content-box;
+  padding: 2px;
+  border: 2px solid var(--edge);
+  background: #08060c;
+  image-rendering: pixelated;
+}
+.abyss .base .trow > span {
+  flex: 1;
+}
+.abyss .base .trow button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* 鍛冶屋の引き直し */
+.abyss .base .forge {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--fire);
+}
+.abyss .base .forge h3 {
+  margin: 0 0 6px;
+}
+.abyss .base .forge .fcols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.abyss .base .forge ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+/* 倉庫を広げる */
+.abyss .base .storeh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+}
+.abyss .base .storeh h3 {
+  margin: 0;
+}
+
+/* 武器・倉庫のタブ: 左に一覧、右に選んだ武器 */
+.abyss .base .wlist.tall {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  max-height: 440px;
+  margin-top: 8px;
+}
+.abyss .base .wgrp {
+  grid-column: 1 / -1;
+  color: var(--dim);
+  font-size: 13px;
+  margin-top: 4px;
+}
+.abyss .base .storeh button.small {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 14px;
+}
+.abyss .base .wdetail h3 small {
+  color: var(--dim);
+  font-size: 13px;
+  margin-left: 4px;
+}
+.abyss .wacts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.abyss .act2 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 6px 8px;
+  line-height: 1.2;
+}
+.abyss .act2 b {
+  font-weight: 400;
+  font-size: 16px;
+}
+.abyss .act2 small {
+  color: var(--dim);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.abyss span.act2 {
+  border: 2px dashed var(--edge);
+  color: var(--dim);
+}
+
+/* スキン */
+.abyss .base .skins {
+  display: grid;
+  gap: 6px;
+}
+.abyss .base .skin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid #3a3048;
+}
+.abyss .base .skin.on {
+  border-color: var(--fire);
+}
+.abyss .base .skin img {
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+.abyss .base .skin > div {
+  flex: 1;
+}
+.abyss .base .skin small {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+}
+.abyss .base .skin button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* 拠点のタブ */
+.abyss .basehead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.abyss .basehead .bankbox {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--dim);
+}
+.abyss .basehead .baseside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.abyss .basehead .totitle {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.abyss .btabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 12px 0 16px;
+  border-bottom: 2px solid var(--edge);
+}
+.abyss .btabs button {
+  min-height: 44px;
+  padding: 0 16px;
+  margin-bottom: -2px;
+  border: 2px solid transparent;
+  border-bottom-color: var(--edge);
+  background: none;
+  box-shadow: none;
+  color: var(--dim);
+  font-size: 16px;
+}
+.abyss .btabs button small {
+  margin-left: 6px;
+  font-size: 12px;
+}
+.abyss .btabs button:hover:not(:disabled) {
+  background: none;
+  border-color: transparent;
+  border-bottom-color: var(--edge);
+  color: var(--ink);
+}
+.abyss .btabs button[aria-selected="true"]:hover:not(:disabled),
+.abyss .btabs button[aria-selected="true"] {
+  border-color: var(--edge);
+  border-bottom-color: var(--panel);
+  color: var(--fire);
+}
+.abyss .btabs button:focus-visible {
+  outline: 2px solid var(--ghost);
+  outline-offset: -4px;
+}
+/* タブを切り替えても枠の高さが変わらず、タブの位置が動かないように（いちばん長い「見た目」に合わせる） */
+@media (min-width: 761px) {
+  .abyss #bpanel {
+    min-height: 560px;
+    align-content: start;
+  }
+}
+
+/* 確認用モードのボス戦の記録 */
+.abyss .dbg .blog {
+  margin-top: 10px;
+  overflow-x: auto;
+}
+.abyss .dbg .blog table {
+  margin: 6px 0;
+  border-collapse: collapse;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.abyss .dbg .blog th,
+.abyss .dbg .blog td {
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--edge);
+  text-align: left;
+}
+
+/* ゲームの画面の上に重なる知らせは、マウスの操作を通す */
+.abyss #log,
+.abyss #prompt {
+  pointer-events: none;
+}
+
+/* 階段を降りる・地上へ戻るの確認 */
+.abyss #confirm {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(400px, calc(100% - 32px));
+  padding: 18px 20px;
+  background: rgba(16, 12, 22, 0.95);
+  border: 2px solid var(--fire);
+  text-align: center;
+  display: none;
+}
+.abyss #confirm .q {
+  margin: 0;
+  font-size: 20px;
+}
+.abyss #confirm .n {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--dim);
+}
+.abyss #confirm .btns {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.abyss #confirm button {
+  min-width: 120px;
+}
+.abyss #confirm kbd {
+  margin-left: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--fire);
+}
+
+/* ゲーム中の一時停止（スタート画面の部品を使い、後ろのゲームの画面を透かす） */
+.abyss .abyss-pause {
+  background: rgba(5, 4, 8, 0.72);
+}
+.abyss .abyss-pause-panel {
+  width: min(420px, 100%);
+}
+/* 一時停止の「拠点に戻る」（拾った物がなくなるので赤） */
+.abyss .abyss-pause .mi.danger {
+  color: #ff8a8a;
+}
+.abyss .abyss-pause .mi.danger.solid {
+  border: 2px solid var(--blood);
+  justify-content: center;
+}
+.abyss .abyss-pause .mi.danger.solid:hover,
+.abyss .abyss-pause .mi.danger.solid:focus-visible {
+  background: var(--blood);
+  color: var(--bg);
+}
+.abyss .abyss-pause .warn {
+  font-weight: 400;
+  color: #ff8a8a;
+}
+
+/* 祭壇で選ぶ祝福のカード */
+.abyss .bcards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 12px 0;
+}
+.abyss .bcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 170px;
+  padding: 12px;
+  border: 2px solid;
+  text-align: left;
+  white-space: normal;
+}
+.abyss .bcard b {
+  font-size: 20px;
+}
+.abyss .bcard small {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.abyss .bcard em {
+  font-style: normal;
+  font-size: 13px;
+}
+.abyss .bcard .bhead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.abyss .bcard .bhead img {
+  box-sizing: content-box;
+  padding: 2px;
+  border: 2px solid;
+  background: #08060c;
+  image-rendering: pixelated;
+}
+.abyss .bcard .bsys {
+  font-size: 14px;
+}
+.abyss .bcard .btier {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 14px;
+}
+.abyss .bcard kbd {
+  margin-top: auto;
+}
+.abyss .bown {
+  color: var(--dim);
+  font-size: 14px;
+}
+/* 持ち物の画面の道具 */
+.abyss .bagtools .trow {
+  padding: 5px 0;
+}
+.abyss .bagtools .ticon {
+  flex: none;
+  box-sizing: content-box;
+  padding: 2px;
+  border: 2px solid var(--edge);
+  background: #08060c;
+  image-rendering: pixelated;
+}
+.abyss .bagtools .trow > span {
+  flex: 1;
+}
+.abyss .bagtools .trow kbd {
+  margin: 0 4px 0 6px;
+  padding: 0 4px;
+  border: 1px solid #5a4e66;
+  font-size: 11px;
+}
+.abyss .bagtools .tdesc {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+}
+.abyss .bagtools .trow button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.abyss .bagtools .trow.none .ticon {
+  opacity: 0.4;
+}
+/* HUD の回復薬のアイコン。行の高さを変えないよう、上下をはみ出させる */
+#hPotIc {
+  display: inline-block;
+  margin: -9px 0 -9px -2px;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
+/* HUD の道具: アイコンと数。行の高さを変えないよう、上下をはみ出させる */
+#hTool {
+  display: inline-flex;
+  gap: 10px;
+  vertical-align: middle;
+}
+#hTool .hti {
+  display: inline-flex;
+  align-items: center;
+}
+#hTool .hti img {
+  margin: -9px 0 -9px -4px;
+  image-rendering: pixelated;
+}
+#hTool .hti.none {
+  opacity: 0.4;
+}
+#hBless {
+  align-items: center;
+}
+#hBless .hbs {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+}
+#hBless .hbs img {
+  display: inline-block;
+  margin: -9px 0 -9px -4px;
+  image-rendering: pixelated;
+}
+#hBless .hbs.res {
+  font-weight: 700;
+}
+#hBless .hbs.res img {
+  filter: drop-shadow(0 0 3px var(--c));
+}
+@media (max-width: 760px) {
+  .abyss .bcards {
+    grid-template-columns: 1fr;
+  }
+}
+/* 行商人の品 */
+.abyss .sgoods {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin: 12px 0;
+}
+.abyss .sgood {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 2px solid #5a4a30;
+  background: rgba(255, 211, 107, 0.04);
+}
+.abyss .sgood .ghead b {
+  font-size: 20px;
+  color: #ffd36b;
+}
+.abyss .sgood .ghead small {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.abyss .sgood button {
+  margin-top: auto;
+}
+.abyss .sgood .ghead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.abyss .sgood .ghead b,
+.abyss .sgood .ghead small {
+  display: block;
+}
+.abyss .sgood .gicon {
+  box-sizing: content-box;
+  padding: 2px;
+  border: 2px solid #5a4a30;
+  background: #08060c;
+  image-rendering: pixelated;
+  flex: none;
+}
+.abyss .sgood.sold {
+  opacity: 0.45;
+}
+@media (max-width: 760px) {
+  .abyss .sgoods {
+    grid-template-columns: 1fr;
+  }
+}
+/* 持ち物の画面の祝福のタブ */
+.abyss .blist {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* 閉じるボタンが画面の下にはみ出さないよう、画面の高さに合わせて抑える */
+  max-height: min(420px, calc(100vh - 470px));
+  min-height: 160px;
+  overflow: auto;
+  padding-right: 4px;
+}
+.abyss .blist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 2px solid var(--edge);
+  background: #0f0c14;
+}
+.abyss .blist li.off {
+  opacity: 0.5;
+}
+.abyss .blist img {
+  flex: none;
+  box-sizing: content-box;
+  padding: 2px;
+  border: 2px solid;
+  background: #08060c;
+  image-rendering: pixelated;
+}
+.abyss .blist li > div {
+  display: grid;
+  gap: 1px;
+}
+.abyss .blist .bsys2 {
+  font-size: 13px;
+}
+.abyss .blist b {
+  font-weight: 400;
+  font-size: 17px;
+}
+.abyss .blist small {
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.abyss .blist.reso li {
+  border-style: dashed;
+}
+.abyss .blist.reso li.on {
+  border-style: solid;
+  background: #1a1424;
+}
+.abyss .bpen {
+  margin-top: 12px;
+  color: #ff5f6f;
+}
+.abyss .bpen.good {
+  color: #7fe8cf;
+}
+/* どちらの記録で続けるかを選ぶ（ログインしている人の進み具合が、ブラウザとサーバーで別々に進んでいたとき） */
+.abyss .abyss-conflict {
+  z-index: 20;
+  background: rgba(8, 6, 12, 0.7);
+}
+.abyss .abyss-conflict p {
+  margin: 0;
+  line-height: 1.7;
+  color: var(--dim);
+}
+.abyss .abyss-conflict .choices {
+  display: grid;
+  gap: 12px;
+}
+.abyss .abyss-conflict .choices button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: #1b1622;
+  border: 2px solid var(--edge);
+  cursor: pointer;
+}
+.abyss .abyss-conflict .choices button:hover,
+.abyss .abyss-conflict .choices button:focus-visible {
+  border-color: var(--fire);
+}
+.abyss .abyss-conflict .choices small {
+  color: var(--dim);
+}
+/* 墓標に刻む名前（拠点の「見た目」タブ・倒れた画面） */
+.abyss .namebox {
+  display: flex;
+  gap: 8px;
+}
+.abyss .namebox input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  font: inherit;
+  color: var(--ink);
+  background: #0f0c14;
+  border: 2px solid var(--edge);
+}
+.abyss .namebox input:focus-visible {
+  outline: none;
+  border-color: var(--ghost);
+}
+.abyss .namenote {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--dim);
+}
+.abyss .gname {
+  color: var(--dim);
+}

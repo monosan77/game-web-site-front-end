@@ -3,10 +3,11 @@
 //   node .claude/skills/create-game/scripts/short-bgm.mjs <出力.wav> <長さ（秒）> <最後の画面が始まる秒> [曲調] [種]
 //
 // 曲は一から作る（借りない）ので、著作権の心配はない。動画ごとに同じ曲にならないよう、次の3つで変える:
-//   - 曲調（style）: calm（パズル向けのゆったり）・pop（明るい）・drive（アクション向けのノリ）。テンポ・コード・音色・ドラムが変わる
+//   - 曲調（style）: calm（パズル向けのゆったり）・pop（明るい）・drive（アクション向けのノリ）・dusk（暗めでしっとり。ダンジョンなど）。
+//     テンポ・コード・音色・ドラムが変わる
 //   - 種（seed）: メロディと調をここから作る。ゲームの slug を渡すと、ゲームごとにちがうメロディになる
 //   - 見どころ（accents）: 動画の見どころの秒に音を重ねる。big は4ライン消しや爆弾のような大きい見せ場（きらっと上がる音とシンバル）、
-//     small はリンゴを食べたなどの小さい出来事（鈴の音1つ）
+//     small はリンゴを食べたなどの小さい出来事（鈴の音1つ）、toll は倒れた・墓標が建ったなどの重い瞬間（低い鐘）
 // ゲーム感の強いピコピコした音（矩形波）は、ユーザーが「強すぎる」と感じたので使わない。
 // 最後の画面が始まるところで本編を止め、主和音でおさめて、最後の2秒（最後の画面が短いときはもっと短く）でフェードアウトする。
 import { writeFileSync } from "node:fs";
@@ -54,6 +55,19 @@ const STYLES = {
     home: [45, [57, 60, 64, 67, 71]],
     drums: "drive",
     lead: "pluck",
+  },
+  // 暗めでしっとり（短調）。エレピのメロディに、控えめなドラム
+  dusk: {
+    bpm: 96,
+    chords: [
+      [45, [60, 64, 67, 71]], // Am(add9) の形
+      [41, [60, 64, 65, 69]], // Fmaj7
+      [38, [60, 62, 65, 69]], // Dm7
+      [40, [59, 62, 64, 68]], // E7
+    ],
+    home: [45, [57, 60, 64, 67, 71]],
+    drums: "soft",
+    lead: "epiano",
   },
 };
 const SCALE = [0, 2, 4, 5, 7, 9, 11];
@@ -114,8 +128,8 @@ function makeMelody(style, random) {
 
 /**
  * BGM を作り、WAV（16bit・ステレオ）のバイト列を返す。
- * @param {{ total: number, end: number, style?: "calm" | "pop" | "drive", seed?: string,
- *   accents?: { at: number, kind: "big" | "small" }[], introBars?: number }} options
+ * @param {{ total: number, end: number, style?: "calm" | "pop" | "drive" | "dusk", seed?: string,
+ *   accents?: { at: number, kind: "big" | "small" | "toll" }[], introBars?: number }} options
  *   total: 曲の長さ（秒）。end: 最後の画面が始まる秒。introBars: 前奏（ドラムとメロディのない部分）の小節数。ゲームの動画は 0
  */
 export function makeBgm({ total, end, style: styleName = "pop", seed = "pikopla", accents = [], introBars = 0 }) {
@@ -178,6 +192,11 @@ export function makeBgm({ total, end, style: styleName = "pop", seed = "pikopla"
     // 鉄琴のような音（ゆったり）
     bell: (f) => (t) =>
       (Math.sin(TAU * f * t) + 0.4 * Math.sin(TAU * f * 3.01 * t) * Math.exp(-t * 4)) * Math.exp(-t * 1.6),
+    // エレピのような音（やわらかい FM）
+    epiano: (f) => (t) => {
+      const idx = 1.6 * Math.exp(-t * 5);
+      return (Math.sin(TAU * f * t + idx * Math.sin(TAU * f * t)) + 0.2 * Math.sin(TAU * 2 * f * t) * Math.exp(-t * 3)) * Math.exp(-t * 1.8);
+    },
     // 弦をはじいたような音（倍音を少し足した、角のない音）
     pluck: (f) => (t) => {
       let v = 0;
@@ -337,6 +356,21 @@ export function makeBgm({ total, end, style: styleName = "pop", seed = "pikopla"
       cymbal(at, 0.08);
       kick(at, 0.3);
       [...notes, ...notes.map((m) => m + 12)].forEach((m, i) => chime(at + i * 0.045, m + 12, 0.05, i % 2 ? 0.5 : -0.5));
+    } else if (kind === "toll") {
+      // 低い鐘: 根音を低く長く鳴らし、うなる倍音を重ねる
+      const root = chordAt(at)[0] + 12;
+      add(
+        at,
+        3.5,
+        (t) =>
+          (Math.sin(TAU * tone(root) * t) +
+            0.5 * Math.sin(TAU * tone(root) * 2.01 * t) * Math.exp(-t * 1.5) +
+            0.3 * Math.sin(TAU * tone(root) * 3.02 * t) * Math.exp(-t * 2.5)) *
+          Math.exp(-t * 1.1) *
+          Math.min(1, t * 300),
+        0.16,
+      );
+      kick(at, 0.2);
     } else {
       chime(at, notes[Math.floor(at * 7) % notes.length] + 24, 0.035, 0.3);
     }

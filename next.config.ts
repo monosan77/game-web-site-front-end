@@ -17,6 +17,14 @@ const nextConfig: NextConfig = {
     // サムネイルを差し替えるときはファイル名を変える決まり（create-game スキル）のため、古い画像が残ることはない
     minimumCacheTTL: 60 * 60 * 24 * 30,
   },
+  // 専用のページを持つゲーム（src/constants/routes.ts の DEDICATED_PAGES）は、詳細とプレイのパスを専用のページへ恒久的に転送する。
+  // 中身が同じページを2つ作らず、検索には入口のページだけを載せるため
+  async redirects() {
+    return [
+      { source: "/contents/abyss", destination: "/abyss", permanent: true },
+      { source: "/play/abyss", destination: "/abyss/play", permanent: true },
+    ];
+  },
   // ブラウザからの API 呼び出しを同一オリジンの /api/v1 で受け、back-end にプロキシする
   // （doc-repo/02-architecture/system-architecture.md 参照）
   async rewrites() {
