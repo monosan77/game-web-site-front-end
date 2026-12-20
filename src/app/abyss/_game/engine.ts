@@ -6689,13 +6689,14 @@ export function startAbyss(root, opts = {}) {
     // 祝福は系統ごとの数。共鳴している系統は太字
     const bs = $("#hBless"),
       sys = [...new Set(P.bl.map((k) => BL[k].sys))];
-    bs.style.display = playing && P.bl.length ? "inline" : "none";
+    bs.style.display = playing && P.bl.length ? "inline-flex" : "none";
+    // 系統ごとにアイコンと数。共鳴している系統は、アイコンを系統の色で光らせ、数を太くする
     bs.innerHTML = `祝福 ${sys
-      .map(
-        (sy) =>
-          `<b style="color:${SYS[sy].c};font-weight:${res(sy) ? 700 : 400}">${SYS[sy].n}${sysN(sy) || P.bl.filter((k) => BL[k].sys === sy).length}</b>`,
-      )
-      .join(" ")}`;
+      .map((sy) => {
+        const ks = P.bl.filter((k) => BL[k].sys === sy);
+        return `<b class="hbs${res(sy) ? " res" : ""}" title="${SYS[sy].n}${res(sy) ? "（共鳴）" : ""}" style="color:${SYS[sy].c};--c:${SYS[sy].c}"><img src="${blessImg(BL[ks[0]])}" alt="${SYS[sy].n}" width="32" height="32">${sysN(sy) || ks.length}</b>`;
+      })
+      .join("")}`;
     const hw = $("#hW");
     hw.textContent = `${wname(w)}（攻${w.atk}）`;
     hw.style.color = RCOL[w.rar];

@@ -1428,8 +1428,24 @@
 #hTool .hti.none {
   opacity: 0.4;
 }
-#hBless b {
-  margin-left: 4px;
+#hBless {
+  align-items: center;
+}
+#hBless .hbs {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+}
+#hBless .hbs img {
+  display: inline-block;
+  margin: -9px 0 -9px -4px;
+  image-rendering: pixelated;
+}
+#hBless .hbs.res {
+  font-weight: 700;
+}
+#hBless .hbs.res img {
+  filter: drop-shadow(0 0 3px var(--c));
 }
 @media (max-width: 760px) {
   .abyss .bcards {
