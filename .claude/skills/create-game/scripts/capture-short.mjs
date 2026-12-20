@@ -3,7 +3,7 @@
 //   node .claude/skills/create-game/scripts/capture-short.mjs <シナリオ.mjs> <出力.mp4>
 //
 // シナリオ（.claude/skills/create-game/shorts/<slug>.mjs）は、ゲームを自動で遊ばせる手順を書いた ES モジュール。
-// スマホの大きさ（360×640）の画面を3倍の解像度で録画する。何回か撮って（シナリオの takes）、play が返した点数が
+// スマホの大きさ（360×640。シナリオの viewport で変えられる）の画面を、横 1080 になる倍率で録画する。何回か撮って（シナリオの takes）、play が返した点数が
 // いちばん高い回を使い、1回の撮影から2本を書き出す（帯や最後の画面は、録画のあとで重ねる）:
 //   - <出力.mp4>（X 用）: 上下に文字の帯、最後にサイト名の画面を 3.5 秒
 //   - <出力>-shorts.mp4（YouTube ショート用）: ショートは画面の下の約3割にタイトルやボタンが重なるので、下に帯を置かない。
@@ -26,8 +26,8 @@ const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
 // patches を当てる front-end（既定は、このスクリプトがあるリポジトリ）
 const FRONTEND_DIR = process.env.FRONTEND_DIR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const FPS = 30;
-const VIEWPORT = { width: 360, height: 640 };
-const SCALE = 3;
+// 帯・一言・最後の画面は、この大きさで組む（録画の画面が大きいときは拡大して重ねる）
+const OVERLAY = { width: 360, height: 640 };
 // 書き出す2本。end は最後の画面の秒数
 const VERSIONS = [
   { suffix: "", end: 3.5, bands: "x", hook: false },
@@ -47,6 +47,13 @@ const scenario = await import(pathToFileURL(path.resolve(scenarioPath)).href);
 // 自動操作には運が入る。良い回が撮れないときは SHORT_TAKES=<回数> で増やす
 const takes = Number(process.env.SHORT_TAKES ?? scenario.takes ?? 1);
 const playSeconds = scenario.playSeconds ?? 20;
+// 録画する画面の大きさ（9:16）と開くページ。PC 向けのゲームは、広い画面（540×960 など）で撮る
+const VIEWPORT = scenario.viewport ?? OVERLAY;
+const SCALE = 1080 / VIEWPORT.width;
+const PAGE_PATH = scenario.path ?? `/play/${scenario.slug}`;
+// 帯と最後の画面に出す、遊べる場所の言い方（PC 向けのゲームは「PCのブラウザで」など）
+const PLATFORM = scenario.platform ?? "スマホでもPCでも";
+const END_NOTE = scenario.endNote ?? "無料・登録なしでブラウザですぐ遊べる";
 
 // H.264 の MP4 を作れる ffmpeg（Playwright に付いている ffmpeg は作れない）。初めて使うときに取ってくる
 function ffmpegPath() {
@@ -76,6 +83,9 @@ const BASE_CSS = `
   .hook { position: absolute; left: 12px; right: 12px; top: 250px; display: flex; justify-content: center; }
   .hook span { background: rgba(30, 27, 75, 0.9); color: #fff; font-size: 30px; font-weight: 900; line-height: 1.3; white-space: nowrap;
     text-align: center; padding: 12px 18px; border-radius: 18px; border: 3px solid #fcd34d; }
+  .cap { position: absolute; left: 10px; right: 10px; display: flex; justify-content: center; }
+  .cap span { background: rgba(10, 8, 20, 0.78); color: #fff; font-size: 22px; font-weight: 900; line-height: 1.35;
+    white-space: nowrap; text-align: center; padding: 8px 16px; border-radius: 12px; border: 2px solid rgba(252, 211, 77, 0.7); }
   .end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 14px; text-align: center; color: #fff; background: radial-gradient(circle at 50% 40%, #4338ca, #1e1b4b 70%); }
   .end .game { font-size: 30px; font-weight: 900; }
@@ -85,27 +95,34 @@ const BASE_CSS = `
   .end .search { margin-top: 18px; font-size: 16px; font-weight: 800; background: #fff; color: #1e1b4b;
     padding: 10px 18px; border-radius: 999px; }
 `;
-function overlayPages({ title, catchCopy, hook }) {
+function overlayPages({ title, catchCopy, hook }, captions) {
+  const top = scenario.captionTop ?? 84;
   return {
     x: `<div class="band top"><div class="sub">${catchCopy}</div><div class="main">${title}</div></div>
-      <div class="band bottom"><div class="sub">無料・登録なし／スマホでもPCでも</div><div class="main">ピコプラ pikopla.com</div></div>`,
+      <div class="band bottom"><div class="sub">無料・登録なし／${PLATFORM}</div><div class="main">ピコプラ pikopla.com</div></div>`,
     shorts: `<div class="band top"><div class="sub">無料・登録なし｜ピコプラ pikopla.com</div><div class="main">${title}</div></div>`,
     hook: `<div class="hook"><span>${hook ?? catchCopy}</span></div>`,
-    end: `<div class="end"><div class="game">${title}</div><div class="note">無料・登録なしでブラウザですぐ遊べる</div>
+    end: `<div class="end"><div class="game">${title}</div><div class="note">${END_NOTE}</div>
       <div class="site">ピコプラ</div><div class="url">pikopla.com</div><div class="search">「ピコプラ」で検索</div></div>`,
+    // 場面ごとの字幕（play の caption で出したもの）
+    ...Object.fromEntries(captions.map((c, i) => [`cap${i}`, `<div class="cap" style="top:${top}px"><span>${c.text}</span></div>`])),
   };
 }
 
-async function renderOverlays(browser, dir) {
+async function renderOverlays(browser, dir, captions) {
   const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: SCALE });
+  // 帯などは 360×640 で組み、録画の画面の大きさまで拡大する
+  const zoom = VIEWPORT.width / OVERLAY.width;
   const files = {};
-  for (const [name, html] of Object.entries(overlayPages(scenario))) {
-    await page.setContent(`<style>${BASE_CSS}</style>${html}`);
-    // 一言は1行に収める（長いときは字を小さくする）
-    await page.evaluate(() => {
-      const span = document.querySelector(".hook span");
-      for (let size = 30; span && size > 16 && span.getBoundingClientRect().width > 336; size--) span.style.fontSize = `${size}px`;
-    });
+  for (const [name, html] of Object.entries(overlayPages(scenario, captions))) {
+    await page.setContent(`<style>${BASE_CSS} html { zoom: ${zoom}; }</style>${html}`);
+    // 一言と字幕は1行に収める（長いときは字を小さくする）
+    await page.evaluate((zoom) => {
+      for (const [sel, max] of [[".hook span", 30], [".cap span", 22]]) {
+        const span = document.querySelector(sel);
+        for (let size = max; span && size > 14 && span.getBoundingClientRect().width / zoom > 336; size--) span.style.fontSize = `${size}px`;
+      }
+    }, zoom);
     files[name] = path.join(dir, `${name}.png`);
     await page.screenshot({ path: files[name], omitBackground: name !== "end" });
   }
@@ -133,7 +150,7 @@ async function restore(originals) {
 // 1回撮る。画面の画像（JPEG）を時間どおりの枚数だけためて返す（録画中に動画にすると重く、ゲームの動きが遅れるため）
 async function recordTake(browser) {
   const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: SCALE });
-  await page.goto(`${BASE_URL}/play/${scenario.slug}`);
+  await page.goto(`${BASE_URL}${PAGE_PATH}`);
   // 開発サーバーは通信が止まらないので、読み込みが終わってから少し待つ
   await page.waitForLoadState("load");
   await page.waitForTimeout(2000);
@@ -152,21 +169,63 @@ async function recordTake(browser) {
   });
   await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: 1080, maxHeight: 1920 });
   const startedAt = Date.now();
+  // 場面の切り替え（cut）の間は録画を止める。止めていた時間は、録画の秒に数えない
+  let pausedMs = 0;
+  let pausedAt = null;
+  const elapsed = () => ((pausedAt ?? Date.now()) - startedAt - pausedMs) / 1000;
   const timer = setInterval(() => {
-    const due = Math.floor(((Date.now() - startedAt) / 1000) * FPS);
+    const due = Math.floor(elapsed() * FPS);
     while (latest && frames.length < due) frames.push(latest);
   }, 1000 / FPS / 2);
 
   // 見どころの瞬間（録画の何秒目か）。判定は出来事より少し遅れるので、0.1 秒前に寄せる
   const accents = [];
-  const mark = (kind = "big") => accents.push({ at: Math.max(0, (Date.now() - startedAt) / 1000 - 0.1), kind });
-  const result = (await scenario.play(page, { until: Date.now() + playSeconds * 1000, mark })) ?? {};
+  const mark = (kind = "big") => accents.push({ at: Math.max(0, elapsed() - 0.1), kind });
+  // 字幕: 今から sec 秒、画面の上のほうに一言を出す（録画のあとで重ねる）
+  const captions = [];
+  const caption = (text, sec = 2.4) => {
+    // 前の字幕がまだ出ていたら、そこで消す（重ならないように）
+    const prev = captions.at(-1);
+    if (prev && prev.at + prev.dur > elapsed()) prev.dur = Math.max(0.4, elapsed() - prev.at);
+    captions.push({ text, at: elapsed(), dur: sec });
+  };
+  // 場面を切り替える: 暗転して録画を止め、setup（次の場面の用意）を済ませてから、録画を再開して明ける
+  const curtain = (opacity, sec) =>
+    page.evaluate(
+      ([opacity, sec]) => {
+        let c = document.getElementById("__short_curtain");
+        if (!c) {
+          c = document.createElement("div");
+          c.id = "__short_curtain";
+          c.style.cssText = "position:fixed;inset:0;background:#000;z-index:2147483647;pointer-events:none;opacity:0";
+          document.body.appendChild(c);
+          c.getBoundingClientRect();
+        }
+        c.style.transition = `opacity ${sec}s`;
+        c.style.opacity = String(opacity);
+      },
+      [opacity, sec],
+    );
+  const cut = async (setup, { fade = 0.3 } = {}) => {
+    await curtain(1, fade);
+    await page.waitForTimeout(fade * 1000 + 60);
+    pausedAt = Date.now();
+    await setup?.();
+    // setup でページを開き直したときは幕もなくなっているので、張り直してから明ける
+    await curtain(1, 0);
+    await page.waitForTimeout(150);
+    pausedMs += Date.now() - pausedAt;
+    pausedAt = null;
+    await curtain(0, fade);
+  };
+  const result =
+    (await scenario.play(page, { until: Date.now() + playSeconds * 1000, mark, caption, cut, elapsed })) ?? {};
   const played = frames.length;
   clearInterval(timer);
   await cdp.send("Page.stopScreencast");
   await page.close();
   frames.length = played;
-  return { frames, accents, score: result.score ?? 0, note: result.note ?? "" };
+  return { frames, accents, captions, score: result.score ?? 0, note: result.note ?? "" };
 }
 
 // 録画の画像を、いったん画質の高い動画にする（2本を書き出す元）
@@ -184,11 +243,11 @@ async function encodeRaw(frames, out) {
 }
 
 // 1本書き出す: 録画に帯（ショートは最初の一言も）を重ね、最後の画面へ切り替え、BGM を入れる
-function encodeVersion({ raw, played, accents, overlays, version, dir, out }) {
+function encodeVersion({ raw, played, accents, captions, overlays, version, dir, out }) {
   const total = played + version.end;
   const endAt = played - FADE;
   const wav = path.join(dir, `bgm${version.suffix}.wav`);
-  return writeFile(wav, makeBgm({ total, end: endAt, style: scenario.bgm?.style, seed: scenario.slug, accents })).then(() => {
+  return writeFile(wav, makeBgm({ total, end: endAt, style: scenario.bgm?.style, seed: scenario.bgm?.seed ?? scenario.slug, accents })).then(() => {
     const inputs = ["-i", raw, "-loop", "1", "-i", overlays[version.bands], "-loop", "1", "-t", String(version.end + FADE), "-i", overlays.end];
     let filter = "[0:v][1:v]overlay=0:0:shortest=1[g0];";
     let video = "g0";
@@ -197,6 +256,15 @@ function encodeVersion({ raw, played, accents, overlays, version, dir, out }) {
       filter += "[3:v]format=rgba,fade=t=in:st=0:d=0.15:alpha=1,fade=t=out:st=1.4:d=0.35:alpha=1[h];[g0][h]overlay=0:0:eof_action=pass[g1];";
       video = "g1";
     }
+    // 字幕: 出す秒にずらして重ね、少しずつ現れて消える
+    captions.forEach((c, i) => {
+      const n = inputs.filter((x) => x === "-i").length;
+      inputs.push("-loop", "1", "-t", String(c.dur), "-i", overlays[`cap${i}`]);
+      filter +=
+        `[${n}:v]format=rgba,fade=t=in:st=0:d=0.2:alpha=1,fade=t=out:st=${Math.max(0, c.dur - 0.3)}:d=0.3:alpha=1,` +
+        `setpts=PTS+${c.at.toFixed(3)}/TB[c${i}];[${video}][c${i}]overlay=0:0:eof_action=pass[k${i}];`;
+      video = `k${i}`;
+    });
     const audio = inputs.filter((x) => x === "-i").length;
     inputs.push("-i", wav);
     filter +=
@@ -227,17 +295,18 @@ try {
   // 書き換えたら、先に一度開いて組み直しを済ませる。済ませないと、撮っている途中でページが読み込み直されて最初に戻る
   if (originals.length > 0) {
     const warmup = await browser.newPage();
-    await warmup.goto(`${BASE_URL}/play/${scenario.slug}`);
+    await warmup.goto(`${BASE_URL}${PAGE_PATH}`);
     await warmup.waitForTimeout(8000);
     await warmup.close();
   }
   tmp = await mkdtemp(path.join(os.tmpdir(), "pikopla-short-"));
-  overlays = await renderOverlays(browser, tmp);
   for (let i = 0; i < takes; i++) {
     const take = await recordTake(browser);
     console.log(`${i + 1} 回目: 点数 ${take.score}${take.note ? `（${take.note}）` : ""}、${(take.frames.length / FPS).toFixed(1)} 秒、見どころの音 ${take.accents.length} 回`);
     if (!best || take.score > best.score) best = take;
   }
+  // 帯と字幕の画像は、使う回が決まってから作る（字幕は回ごとに出した秒が違う）
+  overlays = await renderOverlays(browser, tmp, best.captions);
   await browser.close();
 } finally {
   await restore(originals);
@@ -249,7 +318,7 @@ await encodeRaw(best.frames, raw);
 const played = best.frames.length / FPS;
 for (const version of VERSIONS) {
   const out = outPath.replace(/\.mp4$/, "") + version.suffix + ".mp4";
-  await encodeVersion({ raw, played, accents: best.accents, overlays, version, dir: tmp, out });
+  await encodeVersion({ raw, played, accents: best.accents, captions: best.captions, overlays, version, dir: tmp, out });
   console.log(`${out} を作りました（点数 ${best.score}、${(played + version.end).toFixed(1)} 秒）`);
 }
 await rm(tmp, { recursive: true, force: true });
