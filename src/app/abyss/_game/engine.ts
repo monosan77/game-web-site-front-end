@@ -935,6 +935,137 @@ export function startAbyss(root, opts = {}) {
     },
     1,
   );
+  // 祝福の系統のアイコン（祭壇の画面に出す）。武器だけの祝福は、その武器のアイコンを使う
+  const SYS_SPR = {
+    fire: spr(
+      [
+        ".......oo.......",
+        "......oyyo......",
+        "......oyYo......",
+        ".....oyYYyo.....",
+        "....oyyYYyyo....",
+        "...oyyYWWYyyo...",
+        "...oyYWWWWYyo...",
+        "..oryYWWWWYyro..",
+        "..oryYWWWWYyro..",
+        "..orryYWWYyrro..",
+        "...orryYYyrro...",
+        "....orrrrrro....",
+        ".....oooooo.....",
+      ],
+      { o: O, r: "#d04020", y: "#ff8a2a", Y: "#ffd36b", W: "#fff6d8" },
+      2,
+    ),
+    thunder: spr(
+      [
+        "........oooo....",
+        ".......oYYWo....",
+        "......oYYYo.....",
+        ".....oYYYo......",
+        "....oYYYoooo....",
+        "...oYYYYYYWo....",
+        "...ooooYYYo.....",
+        "......oYYo......",
+        ".....oYYo.......",
+        "....oYYo........",
+        "...oYo..........",
+        "...oo...........",
+      ],
+      { o: O, Y: "#fff16a", W: "#ffffff" },
+      2,
+    ),
+    ice: spr(
+      [
+        ".......W........",
+        "....B..B..B.....",
+        ".....B.B.B......",
+        "......BBB.......",
+        ".BBBBBBWBBBBBB..",
+        "......BBB.......",
+        ".....B.B.B......",
+        "....B..B..B.....",
+        ".......W........",
+      ],
+      { B: "#9fd8ff", W: "#ffffff" },
+      3,
+    ),
+    blood: spr(
+      [
+        ".......oo.......",
+        "......oRRo......",
+        "......oRRo......",
+        ".....oRRRRo.....",
+        ".....oRRRRo.....",
+        "....oRRRRRRo....",
+        "...oRWRRRRRRo...",
+        "...oRWRRRRRRo...",
+        "...oRRRRRRrRo...",
+        "...oRRRRRrrRo...",
+        "....oRRrrrRo....",
+        ".....oooooo.....",
+      ],
+      { o: O, R: "#ff5f6f", r: "#a02838", W: "#ffd0d6" },
+      2,
+    ),
+    wind: spr(
+      [
+        ".........GGG....",
+        "........G...G...",
+        "............G...",
+        "..GGGGGGGGGG....",
+        "................",
+        "GGGGGGGGGGGGGg..",
+        "..............G.",
+        "..........G...G.",
+        "...........GGG..",
+        "................",
+        "..ggGGGGGGGG....",
+        "............G...",
+        "..........GG....",
+      ],
+      { G: "#8fe0a0", g: "#4e9a64" },
+      1,
+    ),
+    greed: spr(
+      [
+        "....oooooooo....",
+        "...oYYYWYYYYo...",
+        "...oyyyyyyyyo...",
+        "....oooooooo....",
+        "...oYYYWYYYYo...",
+        "...oyyyyyyyyo...",
+        "....oooooooo....",
+        "...oYYYWYYYYo...",
+        "...oyyyyyyyyo...",
+        "....oooooooo....",
+        "...oYYYWYYYYo...",
+        "...oyyyyyyyyo...",
+        "....oooooooo....",
+      ],
+      { o: O, Y: "#ffd36b", y: "#b8862a", W: "#fff6d8" },
+      2,
+    ),
+    any: spr(
+      [
+        ".......W........",
+        ".......Y........",
+        "......YYY.......",
+        "......YWY.......",
+        ".....YYWYY......",
+        "WYYYYYWWWYYYYYW.",
+        ".....YYWYY......",
+        "......YWY.......",
+        "......YYY.......",
+        ".......Y........",
+        ".......W........",
+      ],
+      { Y: "#ffd36b", W: "#fff6d8" },
+      3,
+    ),
+  };
+  const sysUrls = {},
+    blessImg = (b) =>
+      b.sys === "weapon" ? wicon({ type: b.only, rar: 3 }) : (sysUrls[b.sys] ||= SYS_SPR[b.sys].toDataURL());
   const toolUrls = {},
     toolImg = (k) => (toolUrls[k] ||= TOOL_SPR[k].toDataURL());
   const tombRows = [
@@ -4486,7 +4617,7 @@ export function startAbyss(root, opts = {}) {
     const b = BL[k],
       sy = SYS[b.sys],
       reso = b.sys !== "weapon" && b.sys !== "any" && sysN(b.sys) === 1;
-    return `<button class="bcard" data-a="bpick" data-k="${k}" style="border-color:${TCOL[b.tier]}"><span class="bsys" style="color:${sy.c}">${sy.n}</span><span class="btier" style="color:${TCOL[b.tier]}">${TIER[b.tier]}</span><b>${b.t}</b><small>${b.d}</small>${reso ? `<em style="color:${sy.c}">共鳴：${sy.r}</em>` : ""}<kbd>${i + 1}</kbd></button>`;
+    return `<button class="bcard" data-a="bpick" data-k="${k}" style="border-color:${TCOL[b.tier]}"><span class="bhead"><img src="${blessImg(b)}" alt="" width="48" height="48" style="border-color:${sy.c}"><span class="bsys" style="color:${sy.c}">${sy.n}</span></span><span class="btier" style="color:${TCOL[b.tier]}">${TIER[b.tier]}</span><b>${b.t}</b><small>${b.d}</small>${reso ? `<em style="color:${sy.c}">共鳴：${sy.r}</em>` : ""}<kbd>${i + 1}</kbd></button>`;
   };
   function showAltar() {
     mode = "bless";

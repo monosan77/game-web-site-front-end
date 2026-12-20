@@ -1343,6 +1343,18 @@
   font-style: normal;
   font-size: 13px;
 }
+.abyss .bcard .bhead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.abyss .bcard .bhead img {
+  box-sizing: content-box;
+  padding: 2px;
+  border: 2px solid;
+  background: #08060c;
+  image-rendering: pixelated;
+}
 .abyss .bcard .bsys {
   font-size: 14px;
 }
