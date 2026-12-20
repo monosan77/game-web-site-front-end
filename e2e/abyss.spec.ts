@@ -134,9 +134,11 @@ test("行商人で回復薬を買うと、売り切れになり回復薬が1本�
   await page.keyboard.press("e");
   await expect(page.getByRole("heading", { name: "行商人" })).toBeVisible();
   await expect(page.locator(".sgood")).toHaveCount(4);
+  // 祭壇の祝福はランダムで、「薬師」（回復薬 +1）のこともあるので、買う前の本数から1本増えるかを見る
+  const before = parseInt((await page.locator("#hPot").textContent()) ?? "0", 10);
   await page.keyboard.press("1");
   await expect(page.locator(".sgood").first()).toContainText("売り切れ");
-  await expect(page.locator("#hPot")).toHaveText("1/10");
+  await expect(page.locator("#hPot")).toHaveText(`${before + 1}/10`);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: "行商人" })).toBeHidden();
 });
