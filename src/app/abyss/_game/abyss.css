@@ -1359,6 +1359,39 @@
   color: var(--dim);
   font-size: 14px;
 }
+/* 持ち物の画面の道具 */
+.abyss .bagtools .trow {
+  padding: 5px 0;
+}
+.abyss .bagtools .ticon {
+  flex: none;
+  box-sizing: content-box;
+  padding: 2px;
+  border: 2px solid var(--edge);
+  background: #08060c;
+  image-rendering: pixelated;
+}
+.abyss .bagtools .trow > span {
+  flex: 1;
+}
+.abyss .bagtools .trow kbd {
+  margin: 0 4px 0 6px;
+  padding: 0 4px;
+  border: 1px solid #5a4e66;
+  font-size: 11px;
+}
+.abyss .bagtools .tdesc {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+}
+.abyss .bagtools .trow button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.abyss .bagtools .trow.none .ticon {
+  opacity: 0.4;
+}
 /* HUD の道具: アイコンと数。行の高さを変えないよう、上下をはみ出させる */
 #hTool {
   display: inline-flex;

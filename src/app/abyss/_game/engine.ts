@@ -4460,7 +4460,12 @@ export function startAbyss(root, opts = {}) {
     mode = "bag";
     const sel = P.bag.find((w) => w.id === bagSel);
     panel.innerHTML = `<h2>持ち物</h2><p>地下 ${floor} 階。倒れると、装備中の武器以外は墓標に残る。地上に帰ると倉庫に入る。</p>
-  <div class="two"><div><h3 style="margin-top:0">装備中</h3>${wcard(P.w)}</div>
+  <div class="two"><div><h3 style="margin-top:0">装備中</h3>${wcard(P.w)}
+  <h3>道具</h3><div class="bagtools">${TOOLS.map((d) => {
+    const n = P.tools[d.k] || 0,
+      busy = (d.k === "torch" && torchOn) || (d.k === "ret" && P.ret > 0);
+    return `<div class="row trow${n ? "" : " none"}"><img class="ticon" src="${toolImg(d.k)}" alt="" width="32" height="32"><span>${d.name}<kbd>${d.key}</kbd> ×${n}<small class="tdesc">${d.desc}</small></span><button data-a="buse" data-k="${d.k}" ${!n || busy ? "disabled" : ""}>${busy ? "使っている" : "使う"}</button></div>`;
+  }).join("")}</div></div>
   <div><h3 style="margin-top:0">この回に拾った武器（${P.bag.length}）</h3>${P.bag.length ? `<div class="wlist">${P.bag.map((w) => wrow(w, w.id === bagSel, "bsel")).join("")}</div>` : '<div class="empty">まだ拾っていない。敵・宝箱・墓標から手に入る。</div>'}</div></div>
   ${sel ? `<h3>選んだ武器（装備中と比べて）</h3>${wcard(sel, P.w)}<div class="btns"><button data-a="bequip">装備する</button></div>` : ""}
   <button class="go" data-a="bclose">閉じる（I / Esc）</button>`;
@@ -4689,7 +4694,11 @@ export function startAbyss(root, opts = {}) {
       }
       return showBag();
     } else if (a === "bclose") return closeBag();
-    else if (a === "bpick") return pickBless(b.dataset.k);
+    else if (a === "buse") {
+      // 持ち物から道具を使う。閉じてから使う（1・2・3 のキーと同じ）
+      closeBag();
+      return useTool(b.dataset.k);
+    } else if (a === "bpick") return pickBless(b.dataset.k);
     else if (a === "bleave") return closeAltar();
     else if (a === "sbuy") return buy(+b.dataset.i);
     else if (a === "sclose") return closeShop();
