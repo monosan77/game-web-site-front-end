@@ -46,7 +46,7 @@ test("検索から来てもらうページ（トップ・一覧・詳細）は�
   page,
   request,
 }) => {
-  for (const path of ["/", "/contents", "/games", "/tools", "/contents/snake"]) {
+  for (const path of ["/", "/contents", "/games", "/tools", "/contents/snake", "/abyss"]) {
     await page.goto(path);
     await expect(page.locator('meta[name="robots"][content*="noindex"]'), path).toHaveCount(0);
   }

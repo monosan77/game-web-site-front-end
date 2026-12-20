@@ -12,12 +12,11 @@ import { currentWeekLabel } from "@/app/abyss/_utils/week";
 // 今週の深淵の期間を出すため、1時間ごとに作り直す（週は月曜0時に切り替わる）
 export const revalidate = 3600;
 
-// 公開する（contents の published を true にする）までは検索に載せない。公開するときに noindex を外す
+// 検索から来てもらう入口のページ（2026-12-20 に公開した）
 export const metadata: Metadata = pageMetadata({
   title: ABYSS_TITLE,
   description: ABYSS_DESCRIPTION,
   path: ROUTES.abyss,
-  noindex: true,
 });
 
 // 大きめの新作「深淵の墓標」の入口のページ。ショート動画・検索・ゲーム一覧から来た人が最初に見る。
