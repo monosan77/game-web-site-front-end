@@ -798,6 +798,72 @@ export function startAbyss(root, opts = {}) {
       CHP,
       5,
     );
+  // 持ち込みの道具のアイコン（拠点の「強化・道具」タブに出す）。地図の巻物・たいまつ・帰還の札
+  const TOOL_SPR = {
+    map: spr(
+      [
+        "................",
+        "................",
+        "..oo........oo..",
+        ".oRro......oRro.",
+        ".oRrooooooooRro.",
+        ".oRrPPPPPPPPRro.",
+        ".oRrPllPPxPxRro.",
+        ".oRrPPlPPPxPRro.",
+        ".oRrPPPllxPxRro.",
+        ".oRrPpPPPPPPRro.",
+        ".oRrPPPPPPPPRro.",
+        ".oRrooooooooRro.",
+        ".oRro......oRro.",
+        "..oo........oo..",
+      ],
+      { o: O, R: "#c8a870", r: "#8a6a40", P: "#ecd8a8", p: "#c9b07c", l: "#8a6a40", x: "#d04030" },
+      1,
+    ),
+    torch: spr(
+      [
+        "........o.......",
+        ".......oYo......",
+        ".......oYo......",
+        "......oYWYo.....",
+        ".....oyYWYyo....",
+        ".....oyYWYyo....",
+        ".....oyyYyyo....",
+        "......oyyyo.....",
+        ".....oKKKKKo....",
+        "......okkko.....",
+        ".......oSo......",
+        ".......oSo......",
+        ".......oso......",
+        ".......oSo......",
+        ".......oso......",
+        "........o.......",
+      ],
+      { o: O, Y: "#ffd36b", W: "#fff6d8", y: "#ff8a2a", K: "#8a8a96", k: "#55555e", S: "#a86a36", s: "#7a4a26" },
+    ),
+    ret: spr(
+      [
+        "................",
+        ".....oooooo.....",
+        ".....oWWWWo.....",
+        ".....oWbbWo.....",
+        ".....oWWbWo.....",
+        "...c.oWbbWo.c...",
+        "..c..oWWWWo..c..",
+        "..c..oWbWbo..c..",
+        "..c..oWWbWo..c..",
+        "...c.oWbWbo.c...",
+        ".....oWWWWo.....",
+        ".....oRRRRo.....",
+        ".....oWWWWo.....",
+        ".....oooooo.....",
+      ],
+      { o: O, W: "#f0e8d0", b: "#3a6ad8", R: "#d04030", c: "#8fd3ff" },
+      1,
+    ),
+  };
+  const toolUrls = {},
+    toolImg = (k) => (toolUrls[k] ||= TOOL_SPR[k].toDataURL());
   const tombRows = [
     "......oooo......",
     ".....oSSSSo.....",
@@ -1492,7 +1558,7 @@ export function startAbyss(root, opts = {}) {
   }
   function wcard(w, cmp) {
     const d = cmp && cmp !== w ? w.atk - cmp.atk : 0;
-    return `<div class="wcard"><div class="whead"><span class="wic" style="border-color:${RCOL[w.rar]}"><img src="${wicon(w)}" alt="" width="40" height="40"></span><div><div class="nm" style="color:${RCOL[w.rar]}">${wname(w)}</div><div class="meta">${RAR[w.rar]}・${TYPES[w.type].n}・強化 ${w.lv || 0}／${ENH_MAX}・売値 金${w.value}</div></div></div><ul><li>攻撃力 ${w.atk}${w.ea ? `<small class="ea">（強化 +${w.ea}）</small>` : ""}${d ? ` <span class="${d > 0 ? "up" : "dn"}">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</span>` : ""}</li>${w.aff.map((f) => `<li>${affText(f)}</li>`).join("")}${(w.en || []).map((f) => `<li class="en">刻印 ${engrText(f)}</li>`).join("")}${w.skill ? `<li class="sk">スキル「${SKILLS[w.skill].t}」 ${SKILLS[w.skill].d}</li>` : ""}${!w.aff.length && !w.skill && !(w.en || []).length ? '<li style="color:var(--dim)">付加効果なし</li>' : ""}</ul></div>`;
+    return `<div class="wcard"><div class="whead"><span class="wic" style="border-color:${RCOL[w.rar]}"><img src="${wicon(w)}" alt="" width="48" height="48"></span><div><div class="nm" style="color:${RCOL[w.rar]}">${wname(w)}</div><div class="meta">${RAR[w.rar]}・${TYPES[w.type].n}・強化 ${w.lv || 0}／${ENH_MAX}・売値 金${w.value}</div></div></div><ul><li>攻撃力 ${w.atk}${w.ea ? `<small class="ea">（強化 +${w.ea}）</small>` : ""}${d ? ` <span class="${d > 0 ? "up" : "dn"}">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</span>` : ""}</li>${w.aff.map((f) => `<li>${affText(f)}</li>`).join("")}${(w.en || []).map((f) => `<li class="en">刻印 ${engrText(f)}</li>`).join("")}${w.skill ? `<li class="sk">スキル「${SKILLS[w.skill].t}」 ${SKILLS[w.skill].d}</li>` : ""}${!w.aff.length && !w.skill && !(w.en || []).length ? '<li style="color:var(--dim)">付加効果なし</li>' : ""}</ul></div>`;
   }
   let ST = {};
   function calcStats(w) {
@@ -4246,7 +4312,7 @@ export function startAbyss(root, opts = {}) {
   </div>
   <div>
     <h3 style="margin-top:0">持ち込みの道具（合わせて ${toolCount(save.tools)}／${TOOL_MAX}）</h3>
-    ${TOOLS.map((d) => `<div class="row trow"><span>${d.name}<kbd>${d.key}</kbd> ×${save.tools[d.k]}<small class="tdesc">${d.desc}</small></span><button data-a="tool" data-k="${d.k}" ${save.bank < d.cost || toolCount(save.tools) >= TOOL_MAX ? "disabled" : ""}>金 ${d.cost}</button></div>`).join("")}
+    ${TOOLS.map((d) => `<div class="row trow"><img class="ticon" src="${toolImg(d.k)}" alt="" width="48" height="48"><span>${d.name}<kbd>${d.key}</kbd> ×${save.tools[d.k]}<small class="tdesc">${d.desc}</small></span><button data-a="tool" data-k="${d.k}" ${save.bank < d.cost || toolCount(save.tools) >= TOOL_MAX ? "disabled" : ""}>金 ${d.cost}</button></div>`).join("")}
     <p class="capnote">生きて帰れば、使わなかった道具は戻る。倒れると失う</p>
   </div>`,
       // 左に一覧（いちばん上に装備中）、右に選んだ武器（初めは装備中）のカードと操作
