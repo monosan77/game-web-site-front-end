@@ -4,14 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { BackButton, HowToPanel, SettingsFields } from "./TitleScreen";
 import type { AbyssSettings } from "./useAbyssSettings";
 
-type View = "menu" | "howto" | "settings" | "abandon" | "bless";
-
-// 持っている祝福と共鳴（engine.ts の blessings() が返す形）
-export type AbyssBlessings = {
-  list: { k: string; name: string; desc: string; tier: string; sys: string; color: string; active: boolean }[];
-  reso: { sys: string; color: string; desc: string }[];
-  penalty: number;
-};
+type View = "menu" | "howto" | "settings" | "abandon";
 
 type Props = {
   settings: AbyssSettings;
@@ -21,12 +14,12 @@ type Props = {
   onResume: () => void;
   // 拠点に戻る（この回に拾った物はなくなる）
   onAbandon: () => void;
-  blessings: AbyssBlessings | null;
 };
 
-// ゲーム中に Esc で開く一時停止のメニュー。続ける・遊び方・設定（音量など）を出す。
+// ゲーム中に Esc で開く一時停止のメニュー。続ける・遊び方・設定（音量など）・拠点に戻るを出す。
+// 持っている祝福は、持ち物の画面（I）の「祝福」タブで見る（2026-12-20 に一時停止から移した）。
 // 遊び方・設定では Esc でメニューに戻り、メニューで Esc を押すとゲームに戻る
-export function PauseMenu({ onResume, onAbandon, blessings, ...fields }: Props) {
+export function PauseMenu({ onResume, onAbandon, ...fields }: Props) {
   const [view, setView] = useState<View>("menu");
   const resumeRef = useRef<HTMLButtonElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
@@ -58,9 +51,6 @@ export function PauseMenu({ onResume, onAbandon, blessings, ...fields }: Props) 
               <button ref={resumeRef} type="button" className="mi main" onClick={onResume}>
                 続ける<span className="key">Esc</span>
               </button>
-              <button type="button" className="mi" onClick={() => setView("bless")}>
-                祝福（{blessings?.list.length ?? 0}）
-              </button>
               <button type="button" className="mi" onClick={() => setView("howto")}>
                 遊び方
               </button>
@@ -90,49 +80,6 @@ export function PauseMenu({ onResume, onAbandon, blessings, ...fields }: Props) 
                 やめる<span className="key">Esc</span>
               </button>
             </div>
-          </section>
-        </div>
-      )}
-      {view === "bless" && (
-        <div className="abyss-title-layer">
-          <section aria-labelledby="abyss-pause-bless" className="abyss-title-panel abyss-bless-panel">
-            <h2 id="abyss-pause-bless">祝福</h2>
-            {blessings && blessings.list.length > 0 ? (
-              <>
-                <ul className="abyss-bless-list">
-                  {blessings.list.map((b) => (
-                    <li key={b.k} className={b.active ? undefined : "off"}>
-                      <span className="sys" style={{ color: b.color }}>
-                        {b.sys}・{b.tier}
-                      </span>
-                      <b>{b.name}</b>
-                      <small>
-                        {b.desc}
-                        {b.active ? "" : "（今の武器では効かない）"}
-                      </small>
-                    </li>
-                  ))}
-                </ul>
-                {blessings.reso.length > 0 && (
-                  <ul className="abyss-bless-list reso">
-                    {blessings.reso.map((r) => (
-                      <li key={r.sys}>
-                        <span className="sys" style={{ color: r.color }}>
-                          共鳴：{r.sys}
-                        </span>
-                        <small>{r.desc}</small>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {blessings.penalty > 0 && <p className="lead">代償の祭壇で、最大ハート −{blessings.penalty}</p>}
-              </>
-            ) : (
-              <p className="lead">
-                まだ祝福を持っていない。祭壇で選ぶと、潜っている間だけ効く。同じ系統を2つ集めると共鳴する。
-              </p>
-            )}
-            <BackButton onClose={() => setView("menu")} />
           </section>
         </div>
       )}

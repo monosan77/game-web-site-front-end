@@ -1503,29 +1503,65 @@
     grid-template-columns: 1fr;
   }
 }
-/* 一時停止のメニューの祝福の一覧 */
-.abyss-bless-panel {
-  max-width: 560px;
-}
-.abyss-bless-list {
+/* 持ち物の画面の祝福のタブ */
+.abyss .blist {
   display: grid;
-  gap: 10px;
-  margin: 0 0 16px;
+  gap: 8px;
+  margin: 0;
   padding: 0;
   list-style: none;
-  text-align: left;
+  /* 閉じるボタンが画面の下にはみ出さないよう、画面の高さに合わせて抑える */
+  max-height: min(420px, calc(100vh - 470px));
+  min-height: 160px;
+  overflow: auto;
+  padding-right: 4px;
 }
-.abyss-bless-list li {
+.abyss .blist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 2px solid var(--edge);
+  background: #0f0c14;
+}
+.abyss .blist li.off {
+  opacity: 0.5;
+}
+.abyss .blist img {
+  flex: none;
+  box-sizing: content-box;
+  padding: 2px;
+  border: 2px solid;
+  background: #08060c;
+  image-rendering: pixelated;
+}
+.abyss .blist li > div {
   display: grid;
-  gap: 2px;
+  gap: 1px;
 }
-.abyss-bless-list li.off {
-  opacity: 0.55;
-}
-.abyss-bless-list .sys {
+.abyss .blist .bsys2 {
   font-size: 13px;
 }
-.abyss-bless-list.reso {
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.15);
+.abyss .blist b {
+  font-weight: 400;
+  font-size: 17px;
+}
+.abyss .blist small {
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.abyss .blist.reso li {
+  border-style: dashed;
+}
+.abyss .blist.reso li.on {
+  border-style: solid;
+  background: #1a1424;
+}
+.abyss .bpen {
+  margin-top: 12px;
+  color: #ff5f6f;
+}
+.abyss .bpen.good {
+  color: #7fe8cf;
 }

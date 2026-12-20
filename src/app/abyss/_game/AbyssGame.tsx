@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dotGothic } from "@/components/abyss/font";
 import { startAbyss } from "./engine";
-import { type AbyssBlessings, PauseMenu } from "./PauseMenu";
+import { PauseMenu } from "./PauseMenu";
 import { type AbyssRecord, TitleScreen } from "./TitleScreen";
 import { useAbyssSettings } from "./useAbyssSettings";
 import "./abyss.css";
@@ -40,15 +40,12 @@ export function AbyssGame() {
   const [fullscreen, setFullscreen] = useState(false);
   // ゲーム中に Esc で一時停止している
   const [paused, setPaused] = useState(false);
-  // 一時停止したときの祝福（一時停止のメニューに出す）
-  const [blessings, setBlessings] = useState<AbyssBlessings | null>(null);
 
   useEffect(() => {
     if (!rootRef.current) return;
     // 音量と揺れの設定は、下の effect で渡す
     const ctl = startAbyss(rootRef.current, {
       onPause: () => {
-        setBlessings(ctlRef.current?.blessings() ?? null);
         setPaused(true);
       },
       // 拠点の「スタート画面へ」。最も深く潜った階などを読み直してから出す
@@ -215,7 +212,6 @@ export function AbyssGame() {
           onFullscreenChange={changeFullscreen}
           onResume={resume}
           onAbandon={abandon}
-          blessings={blessings}
         />
       )}
       {onTitle && (

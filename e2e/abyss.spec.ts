@@ -99,7 +99,7 @@ test("拠点で武器を強化すると +1 になり、強化の結果が出る"
   await expect(page.locator(".wcard .nm").first()).toHaveText("錆びた剣 +1");
 });
 
-test("潜り始めた階の祭壇で祝福を1つ選ぶと、HUD と一時停止のメニューに出る", async ({ page }) => {
+test("潜り始めた階の祭壇で祝福を1つ選ぶと、HUD と持ち物の「祝福」タブに出る", async ({ page }) => {
   await page.goto("/abyss/play");
   await page.getByRole("button", { name: /はじめる/ }).click();
   await page.getByRole("button", { name: /地下1階から潜る/ }).click();
@@ -109,9 +109,12 @@ test("潜り始めた階の祭壇で祝福を1つ選ぶと、HUD と一時停止
   await expect(page.locator(".bcard")).toHaveCount(3);
   await page.keyboard.press("1");
   await expect(page.locator("#hBless")).toContainText("祝福");
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "祝福（1）" }).click();
-  await expect(page.getByRole("heading", { name: "祝福" })).toBeVisible();
+  // 持ち物を開き、右の矢印で「祝福」タブに切り替える
+  await page.keyboard.press("i");
+  await expect(page.getByRole("tab", { name: /武器・道具/ })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: /祝福/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".blist:not(.reso) li")).toHaveCount(1);
 });
 
 test("行商人で回復薬を買うと、売り切れになり回復薬が1本増える（確認用のキーで出す）", async ({ page }) => {

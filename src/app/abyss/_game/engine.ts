@@ -1064,8 +1064,8 @@ export function startAbyss(root, opts = {}) {
     ),
   };
   const sysUrls = {},
-    blessImg = (b) =>
-      b.sys === "weapon" ? wicon({ type: b.only, rar: 3 }) : (sysUrls[b.sys] ||= SYS_SPR[b.sys].toDataURL());
+    SYS_URL = (sy) => (sysUrls[sy] ||= SYS_SPR[sy].toDataURL()),
+    blessImg = (b) => (b.sys === "weapon" ? wicon({ type: b.only, rar: 3 }) : SYS_URL(b.sys));
   const toolUrls = {},
     toolImg = (k) => (toolUrls[k] ||= TOOL_SPR[k].toDataURL());
   const tombRows = [
@@ -4660,10 +4660,51 @@ export function startAbyss(root, opts = {}) {
       glowT = 0.4;
     }
   }
+  // 持ち物の画面のタブ（武器・道具 ／ 祝福）。前に開いていたタブを覚えておく
+  const BAG_TABS = [
+    ["items", "武器・道具"],
+    ["bless", "祝福"],
+  ];
+  let bagTab = "items";
+  // 祝福のタブ: 左に持っている祝福、右に共鳴（している系統・あと1つの系統）と代償
+  function blessTab() {
+    if (!P.bl.length)
+      return '<p class="empty">まだ祝福を持っていない。祭壇で選ぶと、潜っている間だけ効く。同じ系統を2つ集めると共鳴する。</p>';
+    const rows = P.bl
+      .map((k) => {
+        const b = BL[k],
+          sy = SYS[b.sys],
+          on = has(k);
+        return `<li class="${on ? "" : "off"}"><img src="${blessImg(b)}" alt="" width="32" height="32" style="border-color:${sy.c}"><div><span class="bsys2"><span style="color:${sy.c}">${sy.n}</span>・<span style="color:${TCOL[b.tier]}">${TIER[b.tier]}</span></span><b>${b.t}</b><small>${b.d}${on ? "" : "（今の武器では効かない）"}</small></div></li>`;
+      })
+      .join("");
+    const sys = Object.keys(SYS).filter((sy) => sy !== "weapon" && sy !== "any" && sysN(sy) > 0),
+      resoRow = (sy, done) =>
+        `<li class="${done ? "on" : ""}"><img src="${SYS_URL(sy)}" alt="" width="32" height="32" style="border-color:${SYS[sy].c}"><div><span class="bsys2" style="color:${SYS[sy].c}">${SYS[sy].n} ${Math.min(2, sysN(sy))}/2${done ? "・共鳴している" : "・あと1つで共鳴"}</span><small>${SYS[sy].r}</small></div></li>`,
+      done = sys.filter((sy) => res(sy)),
+      near = sys.filter((sy) => !res(sy));
+    return `<div class="two"><div><h3 style="margin-top:0">持っている祝福（${P.bl.length}）</h3><ul class="blist">${rows}</ul></div>
+  <div><h3 style="margin-top:0">共鳴</h3>${
+    done.length || near.length
+      ? `<ul class="blist reso">${done.map((sy) => resoRow(sy, true)).join("")}${near.map((sy) => resoRow(sy, false)).join("")}</ul>`
+      : '<p class="empty">同じ系統（炎・雷・氷・血・風・欲）の祝福を2つ集めると共鳴する。</p>'
+  }
+  ${P.mpen > 0 ? `<p class="bpen">代償の祭壇で、最大ハート −${P.mpen}</p>` : ""}${P.mpen < 0 ? `<p class="bpen good">癒しの泉で、最大ハート +${-P.mpen}</p>` : ""}</div></div>`;
+  }
   function showBag() {
     mode = "bag";
     const sel = P.bag.find((w) => w.id === bagSel);
-    panel.innerHTML = `<h2>持ち物</h2><p>地下 ${floor} 階。倒れると、装備中の武器以外は墓標に残る。地上に帰ると倉庫に入る。</p>
+    const tabs = `<div class="btabs" role="tablist" aria-label="持ち物">${BAG_TABS.map(
+      ([k, t]) =>
+        `<button role="tab" id="bagtab-${k}" aria-selected="${bagTab === k}" aria-controls="bagpanel" tabindex="${bagTab === k ? 0 : -1}" data-a="bagtab" data-t="${k}">${t}${k === "bless" ? `<small>${P.bl.length}</small>` : ""}</button>`,
+    ).join("")}</div>`;
+    if (bagTab === "bless") {
+      panel.innerHTML = `<h2>持ち物</h2>${tabs}<div id="bagpanel" role="tabpanel" aria-labelledby="bagtab-bless">${blessTab()}</div>
+  <button class="go" data-a="bclose">閉じる（I / Esc）</button>`;
+      ov.classList.add("on");
+      return;
+    }
+    panel.innerHTML = `<h2>持ち物</h2>${tabs}<div id="bagpanel" role="tabpanel" aria-labelledby="bagtab-items"><p>地下 ${floor} 階。倒れると、装備中の武器以外は墓標に残る。地上に帰ると倉庫に入る。</p>
   <div class="two"><div><h3 style="margin-top:0">装備中</h3>${wcard(P.w)}
   <h3>道具</h3><div class="bagtools">${TOOLS.map((d) => {
     const n = P.tools[d.k] || 0,
@@ -4671,7 +4712,7 @@ export function startAbyss(root, opts = {}) {
     return `<div class="row trow${n ? "" : " none"}"><img class="ticon" src="${toolImg(d.k)}" alt="" width="32" height="32"><span>${d.name}<kbd>${d.key}</kbd> ×${n}<small class="tdesc">${d.desc}</small></span><button data-a="buse" data-k="${d.k}" ${!n || busy ? "disabled" : ""}>${busy ? "使っている" : "使う"}</button></div>`;
   }).join("")}</div></div>
   <div><h3 style="margin-top:0">この回に拾った武器（${P.bag.length}）</h3>${P.bag.length ? `<div class="wlist">${P.bag.map((w) => wrow(w, w.id === bagSel, "bsel")).join("")}</div>` : '<div class="empty">まだ拾っていない。敵・宝箱・墓標から手に入る。</div>'}</div></div>
-  ${sel ? `<h3>選んだ武器（装備中と比べて）</h3>${wcard(sel, P.w)}<div class="btns"><button data-a="bequip">装備する</button></div>` : ""}
+  ${sel ? `<h3>選んだ武器（装備中と比べて）</h3>${wcard(sel, P.w)}<div class="btns"><button data-a="bequip">装備する</button></div>` : ""}</div>
   <button class="go" data-a="bclose">閉じる（I / Esc）</button>`;
     ov.classList.add("on");
   }
@@ -4898,7 +4939,12 @@ export function startAbyss(root, opts = {}) {
       }
       return showBag();
     } else if (a === "bclose") return closeBag();
-    else if (a === "buse") {
+    else if (a === "bagtab") {
+      bagTab = b.dataset.t;
+      showBag();
+      $(`#bagtab-${bagTab}`).focus();
+      return;
+    } else if (a === "buse") {
       // 持ち物から道具を使う。閉じてから使う（1・2・3 のキーと同じ）
       closeBag();
       return useTool(b.dataset.k);
@@ -4973,6 +5019,14 @@ export function startAbyss(root, opts = {}) {
     }
     if (mode === "bag") {
       if (k === "i" || k === "Tab" || k === "Escape") closeBag();
+      // タブは左右の矢印で切り替える
+      else if (k === "ArrowLeft" || k === "ArrowRight") {
+        const i = BAG_TABS.findIndex(([t]) => t === bagTab),
+          n = BAG_TABS.length;
+        bagTab = BAG_TABS[(i + (k === "ArrowRight" ? 1 : n - 1)) % n][0];
+        showBag();
+        $(`#bagtab-${bagTab}`).focus();
+      }
       return;
     }
     if (mode === "bless") {
@@ -6862,24 +6916,6 @@ export function startAbyss(root, opts = {}) {
       persist();
       homeNote = "潜るのをやめて拠点に戻った。この回に拾った物は持ち帰れなかった。";
       showBase();
-    },
-    // 一時停止のメニューに出す、持っている祝福と共鳴
-    blessings() {
-      return {
-        list: P.bl.map((k) => ({
-          k,
-          name: BL[k].t,
-          desc: BL[k].d,
-          tier: TIER[BL[k].tier],
-          sys: SYS[BL[k].sys].n,
-          color: SYS[BL[k].sys].c,
-          active: has(k),
-        })),
-        reso: Object.keys(SYS)
-          .filter((sy) => res(sy))
-          .map((sy) => ({ sys: SYS[sy].n, color: SYS[sy].c, desc: SYS[sy].r })),
-        penalty: P.mpen,
-      };
     },
     // 一時停止から戻る
     resume() {
