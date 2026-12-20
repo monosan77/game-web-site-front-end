@@ -236,3 +236,22 @@ test("倉庫の武器を複数選んで、まとめて売れる（確認して�
   await expect(page.getByRole("heading", { name: /倉庫（17／/ })).toBeVisible();
   expect(await bank()).toBeGreaterThan(before);
 });
+
+test("倉庫の下のほうの武器を選んでも、一覧のスクロールの位置が一番上に戻らない", async ({ page }) => {
+  await page.goto("/abyss/play");
+  await page.evaluate(() => localStorage.setItem("pikopla-abyss-v1", JSON.stringify({ debug: true, runs: 1 })));
+  await page.reload();
+  await page.getByRole("button", { name: /続きから/ }).click();
+  await page.getByRole("button", { name: /倉庫を見本の武器19本にする/ }).click();
+  await page.getByRole("tab", { name: /武器・倉庫/ }).click();
+  await page.getByRole("button", { name: "まとめて売る" }).click();
+
+  const list = page.locator("#panel .wlist");
+  const rows = page.locator('#panel button[data-a="spick"]');
+  await rows.last().scrollIntoViewIfNeeded();
+  const top = await list.evaluate((el) => el.scrollTop);
+  expect(top).toBeGreaterThan(0);
+  await rows.last().click();
+  await expect(rows.last()).toHaveAttribute("aria-pressed", "true");
+  expect(await list.evaluate((el) => el.scrollTop)).toBe(top);
+});
