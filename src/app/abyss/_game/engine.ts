@@ -883,6 +883,58 @@ export function startAbyss(root, opts = {}) {
     { o: O, C: "#b08a5a", c: "#7a5a38", G: "#c8d8e8", W: "#ffffff", P: "#ff8fb0", p: "#c8507a" },
     1,
   );
+  // 祝福の巻物（行商人の品）: 丸めた巻物に紫のひもと封、まわりに光の粒
+  TOOL_SPR.bless = spr(
+    [
+      "..s..........s..",
+      ".sYs............",
+      "..s.....oo......",
+      "......ooPPo.....",
+      ".....oPPPPRo....",
+      "....oPPPPRRo....",
+      "...oPPPPRPPo....",
+      "..oVVVVVVPo.....",
+      "..oPvvVPPPo.....",
+      "..oPPVPPPo......",
+      ".oPPPPPPo....s..",
+      ".oRPPPPo....sYs.",
+      ".oRRPoo......s..",
+      "..ooo...........",
+    ],
+    { o: O, P: "#ecd8a8", R: "#c9b07c", V: "#b07ae8", v: "#e0c8ff", Y: "#fff6d8", s: "#c9a8ff" },
+    1,
+  );
+  // 砥石（行商人の品）: 灰色の砥石に刃を当てて、火花が散る
+  TOOL_SPR.whet = spr(
+    [
+      "...........s.s..",
+      "..oo.......sYs..",
+      ".oHHo.....s.s.s.",
+      ".oHHHo..........",
+      "..oHHHoo........",
+      "...ooKKWoo......",
+      ".....oWWWWoo....",
+      "......ooWWWWWo..",
+      "..oooooooooooo..",
+      ".oGGGGGGGGGGGGo.",
+      ".oGgGGGGGgGGGGo.",
+      ".oggggggggggggo.",
+      ".okkkkkkkkkkkko.",
+      "..oooooooooooo..",
+    ],
+    {
+      o: O,
+      W: "#e8eef4",
+      K: "#8a8a96",
+      H: "#a86a36",
+      G: "#9aa0aa",
+      g: "#6e7480",
+      k: "#454a54",
+      s: "#ffb347",
+      Y: "#fff6d8",
+    },
+    1,
+  );
   const toolUrls = {},
     toolImg = (k) => (toolUrls[k] ||= TOOL_SPR[k].toDataURL());
   const tombRows = [
@@ -3244,7 +3296,7 @@ export function startAbyss(root, opts = {}) {
         body =
           g.k === "wep"
             ? wcard(g.w, P.w)
-            : `<div class="ghead">${g.k === "pot" ? `<img class="gicon" src="${toolImg("pot")}" alt="" width="48" height="48">` : ""}<div><b>${GOODS[g.k].t}</b><small>${g.k === "whet" ? `装備中の ${wname(P.w)} を、その場で +${(P.w.lv || 0) + 1} に強化する` : GOODS[g.k].d}</small></div></div>`;
+            : `<div class="ghead"><img class="gicon" src="${toolImg(g.k)}" alt="" width="48" height="48"><div><b>${GOODS[g.k].t}</b><small>${g.k === "whet" ? `装備中の ${wname(P.w)} を、その場で +${(P.w.lv || 0) + 1} に強化する` : GOODS[g.k].d}</small></div></div>`;
       return `<div class="sgood${g.sold ? " sold" : ""}">${body}<button data-a="sbuy" data-i="${i}" ${g.sold || max || P.gold < pr ? "disabled" : ""}>${g.sold ? "売り切れ" : max ? (g.k === "pot" ? `これ以上持てない（${POT_MAX}本まで）` : "これ以上強化できない") : `買う（金 ${pr}）`}<kbd>${i + 1}</kbd></button></div>`;
     })
     .join("")}</div>
