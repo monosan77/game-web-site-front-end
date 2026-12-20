@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { DEDICATED_PAGES } from "@/constants/routes";
 import { SITE_URL } from "../src/constants/site";
 
 // 検索エンジン向けの情報（正規 URL・共有用の情報・構造化データ・サイトマップ）が壊れていないことを確かめる
@@ -64,7 +65,9 @@ test("登録されているすべてのゲーム・ツールの詳細画面が�
 
   const sitemap = await (await request.get("/sitemap.xml")).text();
   for (const slug of slugs) {
-    expect(sitemap, slug).toContain(`<loc>${SITE_URL}/contents/${encodeURIComponent(slug)}</loc>`);
+    // 専用のページを持つゲーム（深淵の墓標）は、そのページ（/abyss）で載る
+    const path = DEDICATED_PAGES[slug]?.detail ?? `/contents/${encodeURIComponent(slug)}`;
+    expect(sitemap, slug).toContain(`<loc>${SITE_URL}${path}</loc>`);
   }
 });
 
