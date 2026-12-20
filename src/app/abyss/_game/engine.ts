@@ -1416,7 +1416,7 @@ export function startAbyss(root, opts = {}) {
       sys: "weapon",
       tier: 1,
       t: "飛ぶ斬撃",
-      d: "剣を振ると、短い斬撃が前に飛ぶ（攻撃力の60%・貫く）",
+      d: "剣を振ると、短い斬撃が前に飛ぶ（攻撃力の45%・貫く）",
       only: "sword",
     },
     { k: "nagayari", sys: "weapon", tier: 1, t: "長槍", d: "槍の届く距離 +40%、ダメージ +15%", only: "spear" },
@@ -1489,7 +1489,7 @@ export function startAbyss(root, opts = {}) {
   }
   function wcard(w, cmp) {
     const d = cmp && cmp !== w ? w.atk - cmp.atk : 0;
-    return `<div class="wcard"><div class="nm" style="color:${RCOL[w.rar]}">${wname(w)}</div><div class="meta">${RAR[w.rar]}・${TYPES[w.type].n}・強化 ${w.lv || 0}／${ENH_MAX}・売値 金${w.value}</div><ul><li>攻撃力 ${w.atk}${w.ea ? `<small class="ea">（強化 +${w.ea}）</small>` : ""}${d ? ` <span class="${d > 0 ? "up" : "dn"}">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</span>` : ""}</li>${w.aff.map((f) => `<li>${affText(f)}</li>`).join("")}${(w.en || []).map((f) => `<li class="en">刻印 ${engrText(f)}</li>`).join("")}${w.skill ? `<li class="sk">スキル「${SKILLS[w.skill].t}」 ${SKILLS[w.skill].d}</li>` : ""}${!w.aff.length && !w.skill ? '<li style="color:var(--dim)">付加効果なし</li>' : ""}</ul></div>`;
+    return `<div class="wcard"><div class="nm" style="color:${RCOL[w.rar]}">${wname(w)}</div><div class="meta">${RAR[w.rar]}・${TYPES[w.type].n}・強化 ${w.lv || 0}／${ENH_MAX}・売値 金${w.value}</div><ul><li>攻撃力 ${w.atk}${w.ea ? `<small class="ea">（強化 +${w.ea}）</small>` : ""}${d ? ` <span class="${d > 0 ? "up" : "dn"}">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</span>` : ""}</li>${w.aff.map((f) => `<li>${affText(f)}</li>`).join("")}${(w.en || []).map((f) => `<li class="en">刻印 ${engrText(f)}</li>`).join("")}${w.skill ? `<li class="sk">スキル「${SKILLS[w.skill].t}」 ${SKILLS[w.skill].d}</li>` : ""}${!w.aff.length && !w.skill && !(w.en || []).length ? '<li style="color:var(--dim)">付加効果なし</li>' : ""}</ul></div>`;
   }
   let ST = {};
   function calcStats(w) {
@@ -2204,13 +2204,13 @@ export function startAbyss(root, opts = {}) {
       px(g, "#7a1f2a", 11, 9, 1, 4);
     }),
   );
-  // ボスの体力は「標準の強さ」（確認用モードの同じ名前のボタン）の剣で、当て続けられるのが3割として約1分になるように決めた。
-  // 標準の剣の1発は会心込みで約 6・11・18・25・35（エリア順）、0.3秒に1回 → 1秒に約 6・12・19・26・37
+  // ボスの体力は「標準の強さ」（確認用モードの同じ名前のボタン。祝福なし）で、当て続けられるのが3割として
+  // ボスは約1分、中ボスは約30秒になるように決めた（2026-12-20 に、拠点の強化・刻印・希少の武器を入れた強さで決め直した）
   const BOSS = [
     {
       name: "骨の王",
       s: SKB,
-      hp: 380,
+      hp: 670,
       size: 32,
       r: 11,
       dmg: 3,
@@ -2223,7 +2223,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "沼の大ガエル",
       s: TD,
-      hp: 700,
+      hp: 1330,
       size: 44,
       r: 13,
       dmg: 3,
@@ -2236,7 +2236,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "炉の巨人",
       s: GM,
-      hp: 1130,
+      hp: 2430,
       size: 44,
       r: 14,
       dmg: 3,
@@ -2250,7 +2250,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "氷の大司教",
       s: BISHOP,
-      hp: 1580,
+      hp: 3870,
       size: 44,
       r: 13,
       dmg: 3,
@@ -2264,7 +2264,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "深淵の眼",
       s: EYE,
-      hp: 2200,
+      hp: 5830,
       size: 44,
       r: 13,
       dmg: 3,
@@ -2292,7 +2292,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "墓守の骸骨",
       s: SK,
-      hp: 190,
+      hp: 320,
       size: 24,
       r: 8,
       dmg: 2,
@@ -2306,7 +2306,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "大毒スライム",
       s: PSL,
-      hp: 350,
+      hp: 670,
       size: 32,
       r: 10,
       dmg: 2,
@@ -2320,7 +2320,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "火トカゲの長",
       s: LZ,
-      hp: 570,
+      hp: 1200,
       size: 32,
       r: 10,
       dmg: 2,
@@ -2335,7 +2335,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "凍てつく騎士",
       s: SKI,
-      hp: 790,
+      hp: 1900,
       size: 30,
       r: 10,
       dmg: 2,
@@ -2350,7 +2350,7 @@ export function startAbyss(root, opts = {}) {
     {
       name: "影の騎士",
       s: SHADEK,
-      hp: 1100,
+      hp: 2920,
       size: 30,
       r: 10,
       dmg: 2,
@@ -3478,7 +3478,7 @@ export function startAbyss(root, opts = {}) {
         vx: dx * 190,
         vy: dy * 190,
         l: 0.32,
-        m: mult * gm * 0.6,
+        m: mult * gm * 0.45,
         pierce: true,
         hit: [],
         wave: 1,
@@ -3628,7 +3628,8 @@ export function startAbyss(root, opts = {}) {
       if (!e.b.boss) e.stun = 0;
       burst(e.x, e.y - 6, "#d8f4ff", 18, 120);
       sfx(1800, 0.12, "square", 0.04, -1200);
-      deal(e, ST.atk * 3, 0, 0, false);
+      // ボスは凍らず遅くなるだけなので、何度でも砕ける。ボスには半分（攻撃力の150%）
+      deal(e, ST.atk * (e.b.boss ? 1.5 : 3), 0, 0, false);
     } else if (has("shimo") && chance(20)) {
       if (e.slow > 0) freeze(e, 1);
       e.slow = Math.max(e.slow || 0, 2);
@@ -3958,17 +3959,26 @@ export function startAbyss(root, opts = {}) {
     save.deepest = Math.max(save.deepest, floor);
     persist();
   }
-  // 確認用: そのエリアを遊ぶときの標準の強さにそろえる。強化はそのエリアに入るときの上限、
-  // 武器はエリアの真ん中の階で拾う良品の剣、回復薬は3つ
+  // 確認用: そのエリアを遊ぶときの標準の強さにそろえる。
+  // 拠点の強化（体力・攻撃・移動・攻撃の速さ・会心率・会心のダメージ）はすべてそのエリアに入るときの上限。
+  // 武器はエリアの真ん中の階で拾う希少の剣を +5 にしたもの（攻撃力 +19%・刻印 攻撃力 +8%・会心率 +5%。強化の平均）、回復薬は3つ。
+  // 2026-12-20 に、拠点の強化が4つ増え、エリートから希少以上が必ず出るようになったので、良品の剣から変えた
   function standardGear(f) {
     const ar = areaOf(f),
       cap = 2 + 2 * ar;
     save.hpLv = cap;
     save.atkLv = cap;
+    for (const u of UPS) save[u.k] = cap;
     save.potions = 3;
     if (save.store.length < storeMax()) save.store.push(save.equip);
-    save.equip = makeWeapon(ar * 10 + 5, 1, "sword");
+    save.equip = makeWeapon(ar * 10 + 5, 2, "sword");
     save.equip.aff = [];
+    save.equip.atk = Math.round(save.equip.atk * 1.19);
+    save.equip.lv = 5;
+    save.equip.en = [
+      { k: "atkP", v: 8 },
+      { k: "crit", v: 5 },
+    ];
     save.equip.name = `標準の剣（地下${ar * 10 + 1}〜${ar * 10 + 10}階用）`;
   }
   function stockWeapons() {
