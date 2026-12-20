@@ -6531,6 +6531,12 @@ export function startAbyss(root, opts = {}) {
     $("#hearts").innerHTML = `${hs}<small>${hp}/${mx}</small>`;
     $("#hFloor").textContent = playing ? floor : "-";
     $("#hGold").textContent = playing ? P.gold : 0;
+    // 回復薬の数の前にアイコン（初めの1回だけ入れる）
+    if (!$("#hPotIc"))
+      $("#hPot").insertAdjacentHTML(
+        "beforebegin",
+        `<img id="hPotIc" src="${toolImg("pot")}" alt="" width="32" height="32">`,
+      );
     $("#hPot").textContent = playing ? `${P.pot}/${POT_MAX}` : save.potions;
     const tl = (playing && P.tools) || save.tools;
     // 道具はアイコンと数（持っていない道具は薄く）

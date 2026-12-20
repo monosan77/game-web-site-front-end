@@ -1392,6 +1392,13 @@
 .abyss .bagtools .trow.none .ticon {
   opacity: 0.4;
 }
+/* HUD の回復薬のアイコン。行の高さを変えないよう、上下をはみ出させる */
+#hPotIc {
+  display: inline-block;
+  margin: -9px 0 -9px -2px;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
 /* HUD の道具: アイコンと数。行の高さを変えないよう、上下をはみ出させる */
 #hTool {
   display: inline-flex;
