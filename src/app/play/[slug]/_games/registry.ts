@@ -550,6 +550,22 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "光ったマスを覚えて、消えたらタップ（順番は自由）",
     },
   },
+  "kotoba-sagashi": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/kotobaSagashi/KotobaSagashiGame").then((mod) => mod.KotobaSagashiGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 持ち時間で進むので一時停止できる（止めている間は時間が減らず、文字も隠す）
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "言葉の最初の文字から最後の文字まで、マウスでなぞる（逆からでもよい） ・ スペースで一時停止",
+      touch: "言葉の最初の文字から最後の文字まで、指でなぞる（逆からでもよい）",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
