@@ -60,17 +60,17 @@ export function OboeteTouchGame(props: GameProps) {
         </span>
       </div>
 
-      {/* マス目 */}
+      {/* マス目。盤の高さはマス（正方形）の並びで決める。盤を aspect-square にしてマス目を高さ 100% にすると、iPhone の Safari で行が盤より高くなり下が切れた */}
       <div
         // 画面の確認（Playwright）で、光っているマスを読み取るための目印
         data-phase={phase}
         data-pattern={phase === "show" ? pattern.join(",") : ""}
-        className="relative aspect-square w-full overflow-hidden rounded-3xl bg-[radial-gradient(120%_100%_at_50%_0%,#4c1d95_0%,#2e1065_70%,#1e0a46_100%)] p-3 shadow-[0_12px_32px_-14px_rgba(76,29,149,0.8)] ring-1 ring-violet-900"
+        className="relative w-full overflow-hidden rounded-3xl bg-[radial-gradient(120%_100%_at_50%_0%,#4c1d95_0%,#2e1065_70%,#1e0a46_100%)] p-3 shadow-[0_12px_32px_-14px_rgba(76,29,149,0.8)] ring-1 ring-violet-900"
       >
         <div
           key={missCell !== null ? `m${state.round}` : `r${state.round}`}
           className={cn(
-            "grid size-full gap-[clamp(4px,1.6vw,10px)]",
+            "grid w-full gap-[clamp(4px,1.6vw,10px)]",
             phase === "miss" && "animate-shake motion-reduce:animate-none",
           )}
           style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
@@ -90,7 +90,7 @@ export function OboeteTouchGame(props: GameProps) {
                 disabled={phase !== "input"}
                 onPointerDown={onCell(cell)}
                 className={cn(
-                  "relative touch-manipulation rounded-[22%] transition-[background-color,box-shadow,scale] duration-150 select-none [-webkit-touch-callout:none]",
+                  "relative aspect-square w-full touch-manipulation rounded-[22%] transition-[background-color,box-shadow,scale] duration-150 select-none [-webkit-touch-callout:none]",
                   "bg-violet-950/70 shadow-[inset_0_-3px_0_rgba(0,0,0,0.35)] ring-1 ring-violet-700/60",
                   phase === "input" && "cursor-pointer active:scale-95 active:bg-violet-800",
                   glowing &&
