@@ -5,27 +5,18 @@ import { Fish, Play, Timer } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
-import { FISH, HURRY_SECONDS, TIME_LIMIT } from "@/app/play/[slug]/_games/tsuriZanmai/constants";
+import { HURRY_SECONDS, TIME_LIMIT } from "@/app/play/[slug]/_games/tsuriZanmai/constants";
 import { FishArt } from "@/app/play/[slug]/_games/tsuriZanmai/FishArt";
 import { pointsFor } from "@/app/play/[slug]/_games/tsuriZanmai/logic";
+import { BOBBER_X, Scene, WATER_Y } from "@/app/play/[slug]/_games/tsuriZanmai/Scene";
 import { useTsuriZanmai } from "@/app/play/[slug]/_games/tsuriZanmai/useTsuriZanmai";
 
-// 絵の座標（viewBox 100 × 120）
-const ROD_TIP = { x: 34, y: 8 };
-const BOBBER_X = 68;
-const WATER_Y = 34;
 const MISS_TEXT = {
   early: "はやすぎ！ 魚がにげた",
   late: "おそかった… にげられた",
   snap: "プツン！ 糸が切れた",
   escape: "にげられた…",
 };
-// 背景を泳ぐ魚（影）
-const SHADOWS = [
-  { y: 62, speed: 7, offset: 0, kind: FISH[2] },
-  { y: 84, speed: -5, offset: 40, kind: FISH[3] },
-  { y: 104, speed: 4, offset: 70, kind: FISH[5] },
-];
 
 export function TsuriZanmaiGame(props: GameProps) {
   const { view, start, press, release } = useTsuriZanmai(props);
@@ -69,7 +60,6 @@ export function TsuriZanmaiGame(props: GameProps) {
   const far = reeling ? Math.min(1.3, reel.distance / 100) : 0;
   const wiggle = reeling ? Math.sin(view.clock * (view.surge ? 30 : 12)) * (view.surge ? 2.2 : 0.8) : 0;
   const fishPos = { x: BOBBER_X - 6 + far * 22 + wiggle, y: WATER_Y + 8 + far * 55 };
-  const lineEnd = reeling ? fishPos : { x: BOBBER_X, y: WATER_Y + bobberDip };
   const tension = reeling || (result?.type === "snap" && phase === "result") ? reel.tension : 0;
 
   const message =
@@ -120,91 +110,38 @@ export function TsuriZanmaiGame(props: GameProps) {
         onPointerCancel={release}
         className="relative aspect-[5/6] w-full touch-none overflow-hidden rounded-3xl shadow-[0_12px_30px_-14px_rgba(8,145,178,0.7)] ring-1 ring-cyan-200 select-none [-webkit-touch-callout:none]"
       >
-        <svg viewBox="0 0 100 120" className="absolute inset-0 size-full" aria-hidden>
-          <defs>
-            <linearGradient id="tsuri-sky" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#7dd3fc" />
-              <stop offset="1" stopColor="#e0f2fe" />
-            </linearGradient>
-            <linearGradient id="tsuri-sea" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#22d3ee" />
-              <stop offset="0.5" stopColor="#0891b2" />
-              <stop offset="1" stopColor="#164e63" />
-            </linearGradient>
-          </defs>
-          <rect width="100" height={WATER_Y} fill="url(#tsuri-sky)" />
-          <circle cx="86" cy="10" r="5" fill="#fde68a" />
-          <rect y={WATER_Y} width="100" height={120 - WATER_Y} fill="url(#tsuri-sea)" />
-          {/* 波 */}
-          <path
-            d={`M0 ${WATER_Y} ${Array.from({ length: 11 }, (_, i) => `Q${i * 10 + 5} ${WATER_Y - 1.4 + Math.sin(view.clock * 2 + i) * 0.5} ${i * 10 + 10} ${WATER_Y}`).join(" ")} V${WATER_Y + 3} H0 Z`}
-            fill="#a5f3fc"
-            opacity={0.7}
-          />
-          {/* 泳ぐ影 */}
-          {SHADOWS.map((shadow, i) => {
-            const x = ((((shadow.offset + view.clock * shadow.speed) % 140) + 140) % 140) - 20;
-            return (
-              <g key={i} opacity={0.18}>
-                <FishArt
-                  kind={{ ...shadow.kind, color: "#083344", belly: "#083344" }}
-                  x={x}
-                  y={shadow.y}
-                  flip={shadow.speed < 0}
-                />
-              </g>
-            );
-          })}
-          {/* 桟橋と人 */}
-          <rect x="0" y={WATER_Y - 6} width="24" height="3" rx="0.6" fill="#92400e" />
-          <rect x="4" y={WATER_Y - 3} width="2" height="10" fill="#78350f" />
-          <rect x="18" y={WATER_Y - 3} width="2" height="10" fill="#78350f" />
-          <circle cx="13" cy={WATER_Y - 17} r="3" fill="#fcd34d" />
-          <path d={`M9 ${WATER_Y - 6} q4 -12 8 0 z`} fill="#0ea5e9" />
-          <path d={`M8 ${WATER_Y - 19} h10 l-2 -3 h-6 z`} fill="#f97316" />
-          {/* さお */}
-          <line
-            x1="14"
-            y1={WATER_Y - 10}
-            x2={ROD_TIP.x}
-            y2={ROD_TIP.y + (reeling ? Math.min(6, reel.tension / 16) : 0)}
-            stroke="#451a03"
-            strokeWidth="1.1"
-            strokeLinecap="round"
-          />
-          {/* 糸 */}
-          {phase !== "ready" && !(phase === "result" && result?.type !== "catch") && (
-            <line
-              x1={ROD_TIP.x}
-              y1={ROD_TIP.y + (reeling ? Math.min(6, reel.tension / 16) : 0)}
-              x2={lineEnd.x}
-              y2={lineEnd.y}
-              stroke={reeling && reel.tension > 75 ? "#e11d48" : "#f8fafc"}
-              strokeWidth={reeling ? 0.5 + reel.tension / 220 : 0.35}
-            />
-          )}
-          {/* うき */}
-          {(phase === "wait" || phase === "bite") && (
-            <g transform={`translate(${BOBBER_X} ${WATER_Y + bobberDip})`}>
-              <ellipse cx="0" cy="0" rx="2" ry="2.6" fill="#ef4444" />
-              <ellipse cx="0" cy="1.2" rx="2" ry="1.4" fill="#f8fafc" />
-              <line x1="0" y1="2.6" x2="0" y2="20" stroke="#e0f2fe" strokeWidth="0.25" opacity="0.6" />
-            </g>
-          )}
-          {phase === "bite" && (
-            <text x={BOBBER_X} y={WATER_Y - 6} textAnchor="middle" fontSize="11" fontWeight="900" fill="#e11d48">
-              !
-            </text>
-          )}
-          {/* 巻いている魚 */}
-          {reeling && <FishArt kind={fish.kind} x={fishPos.x} y={fishPos.y} flip />}
-        </svg>
+        <Scene
+          clock={view.clock}
+          lineVisible={phase !== "ready" && !(phase === "result" && result?.type !== "catch")}
+          hooked={reeling ? { kind: fish.kind, x: fishPos.x, y: fishPos.y, tilt: 16 + wiggle * 4 } : null}
+          tension={tension}
+          bobber={{
+            visible: phase === "wait" || phase === "bite",
+            dip: bobberDip,
+            rippleAge:
+              phase === "bite" ? view.t % 0.7 : phase === "wait" && view.dipAt >= 0 ? view.t - view.dipAt : null,
+            splashAge: phase === "wait" ? view.t : null,
+          }}
+          alert={reeling && reel.tension > 75}
+        />
+        {phase === "bite" && (
+          <span
+            className="pointer-events-none absolute flex size-9 -translate-x-1/2 items-center justify-center rounded-full bg-white text-2xl font-black text-rose-600 shadow-lg ring-2 ring-rose-500"
+            style={{ left: `${BOBBER_X}%`, top: `${((WATER_Y - 14) / 120) * 100}%` }}
+          >
+            !
+          </span>
+        )}
 
         {/* 釣れた */}
         {phase === "result" && result?.type === "catch" && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
             <div className="flex animate-result-pop flex-col items-center gap-1 rounded-3xl bg-white/95 px-6 py-3 text-center shadow-xl motion-reduce:animate-none">
-              <svg viewBox="-22 -10 44 20" className="h-16 w-36" aria-hidden>
+              <svg
+                viewBox="-24 -11 48 22"
+                className="h-20 w-40 rounded-2xl bg-[radial-gradient(120%_100%_at_50%_0%,#bfeaf5_0%,#5fb8d3_60%,#2b7fa3_100%)]"
+                aria-hidden
+              >
                 <FishArt kind={result.fish.kind} x={0} y={0} scale={1.4 / result.fish.kind.scale} />
               </svg>
               <span className="text-lg font-black text-slate-800">

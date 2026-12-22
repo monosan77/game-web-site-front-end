@@ -49,8 +49,9 @@ export type FishKind = {
   biteWindow: number;
   // かかったときの距離
   distance: number;
-  // 絵の色（からだ・おなか）と長さ（絵の上の大きさ）
+  // 絵の色（背中・わき腹・おなか）と長さ（絵の上の大きさ）
   color: string;
+  side: string;
   belly: string;
   scale: number;
 };
@@ -66,8 +67,9 @@ export const FISH: FishKind[] = [
     weight: 7,
     biteWindow: 1,
     distance: 50,
-    color: "#475569",
-    belly: "#64748b",
+    color: "#4a2e1c",
+    side: "#7a4a2c",
+    belly: "#a8683c",
     scale: 0.8,
   },
   {
@@ -80,8 +82,9 @@ export const FISH: FishKind[] = [
     weight: 30,
     biteWindow: 0.9,
     distance: 55,
-    color: "#94a3b8",
-    belly: "#e2e8f0",
+    color: "#3f6474",
+    side: "#b7c6c4",
+    belly: "#f3f6f4",
     scale: 0.6,
   },
   {
@@ -94,8 +97,9 @@ export const FISH: FishKind[] = [
     weight: 24,
     biteWindow: 0.8,
     distance: 65,
-    color: "#2563eb",
-    belly: "#dbeafe",
+    color: "#1d5a74",
+    side: "#8fb9c0",
+    belly: "#f6f9fa",
     scale: 0.8,
   },
   {
@@ -108,8 +112,9 @@ export const FISH: FishKind[] = [
     weight: 17,
     biteWindow: 0.75,
     distance: 75,
-    color: "#f43f5e",
-    belly: "#fecdd3",
+    color: "#c93650",
+    side: "#ef8796",
+    belly: "#fde4e6",
     scale: 0.95,
   },
   {
@@ -122,8 +127,9 @@ export const FISH: FishKind[] = [
     weight: 11,
     biteWindow: 0.65,
     distance: 85,
-    color: "#64748b",
-    belly: "#f1f5f9",
+    color: "#36454f",
+    side: "#a9b5bf",
+    belly: "#f2f5f7",
     scale: 1.1,
   },
   {
@@ -136,8 +142,9 @@ export const FISH: FishKind[] = [
     weight: 7,
     biteWindow: 0.55,
     distance: 95,
-    color: "#1e3a8a",
-    belly: "#cbd5e1",
+    color: "#18264a",
+    side: "#62789c",
+    belly: "#e6eaf1",
     scale: 1.25,
   },
   {
@@ -150,8 +157,9 @@ export const FISH: FishKind[] = [
     weight: 4,
     biteWindow: 0.5,
     distance: 100,
-    color: "#0f172a",
-    belly: "#94a3b8",
+    color: "#0c1a30",
+    side: "#566884",
+    belly: "#dde4ec",
     scale: 1.5,
   },
 ];
