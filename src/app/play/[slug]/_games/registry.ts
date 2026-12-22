@@ -566,6 +566,23 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "言葉の最初の文字から最後の文字まで、指でなぞる（逆からでもよい）",
     },
   },
+  "tsuri-zanmai": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/tsuriZanmai/TsuriZanmaiGame").then((mod) => mod.TsuriZanmaiGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 制限時間で進むので一時停止できる。スペースは合わせる・巻くに使うので、一時停止は P キー
+    pausable: true,
+    pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "うきが沈んだらスペースキーか画面を押して合わせる ・ 押している間だけ巻く ・ P キーで一時停止",
+      touch: "うきが沈んだら画面を押して合わせる ・ 押している間だけ巻く",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {
