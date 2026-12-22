@@ -291,7 +291,11 @@ let tmp;
 let overlays;
 try {
   // 3倍の解像度で録画するには、Chrome をこの設定で起動する必要がある
-  const browser = await chromium.launch({ args: [`--force-device-scale-factor=${SCALE}`] });
+  // クラウドでは、入っている Chromium の場所を PW_CHROMIUM で渡す
+  const browser = await chromium.launch({
+    executablePath: process.env.PW_CHROMIUM,
+    args: [`--force-device-scale-factor=${SCALE}`],
+  });
   // 書き換えたら、先に一度開いて組み直しを済ませる。済ませないと、撮っている途中でページが読み込み直されて最初に戻る
   if (originals.length > 0) {
     const warmup = await browser.newPage();
