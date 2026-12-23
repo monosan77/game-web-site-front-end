@@ -566,6 +566,22 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "言葉の最初の文字から最後の文字まで、指でなぞる（逆からでもよい）",
     },
   },
+  "hasami-shogi": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/hasamiShogi/HasamiShogiGame").then((mod) => mod.HasamiShogiGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 時間制限のない交互の対戦なので、一時停止はいらない
+    pausable: false,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "動かす駒をクリック → 動かしたいマスをクリック",
+      touch: "動かす駒をタップ → 動かしたいマスをタップ",
+    },
+  },
   "tsuri-zanmai": {
     component: dynamic(
       () => import("@/app/play/[slug]/_games/tsuriZanmai/TsuriZanmaiGame").then((mod) => mod.TsuriZanmaiGame),

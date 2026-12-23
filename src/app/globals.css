@@ -201,6 +201,20 @@
   }
 
   /* トランプのカードが表になる（横に縮んだところから開く） */
+  @keyframes piece-vanish {
+    0% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    35% {
+      opacity: 1;
+      transform: scale(1.18) rotate(-6deg);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(0.4) translateY(-30%) rotate(20deg);
+    }
+  }
   @keyframes card-flip {
     from {
       transform: scaleX(0);
