@@ -1,14 +1,5 @@
 // はさみ将棋のルールとコンピューター（React に依存しない）
-import {
-  FAST_MOVES,
-  FAST_POINTS,
-  LEVELS,
-  PIECE_POINTS,
-  SIZE,
-  STAGE_MULT_MAX,
-  WIN_CAPTURES,
-  WIN_POINTS,
-} from "@/app/play/[slug]/_games/hasamiShogi/constants";
+import { LEVELS, SIZE, WIN_CAPTURES } from "@/app/play/[slug]/_games/hasamiShogi/constants";
 
 // マスの中身: 0 = なし / 1 = あなた（歩・手前） / 2 = コンピューター（と・奥）
 export type Side = 1 | 2;
@@ -100,14 +91,6 @@ export function play(board: Board, move: Move, side: Side): { board: Board; capt
 }
 
 export const countPieces = (board: Board, side: Side) => board.reduce((n, v) => n + (v === side ? 1 : 0), 0);
-
-// 1勝の点
-export function winPoints(level: number, moves: number, remaining: number): number {
-  return (
-    Math.min(level, STAGE_MULT_MAX) *
-    (WIN_POINTS + Math.max(0, FAST_MOVES - moves) * FAST_POINTS + remaining * PIECE_POINTS)
-  );
-}
 
 export const levelConfig = (level: number) => LEVELS[Math.min(level, LEVELS.length) - 1];
 

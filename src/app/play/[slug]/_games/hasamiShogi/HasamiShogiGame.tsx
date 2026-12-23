@@ -4,7 +4,14 @@ import { Play, Swords } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
-import { MOVE_LIMIT, SIZE, WIN_CAPTURES } from "@/app/play/[slug]/_games/hasamiShogi/constants";
+import {
+  LEVEL_STORAGE_KEY,
+  LEVELS,
+  MOVE_LIMIT,
+  SIZE,
+  WIN_CAPTURES,
+} from "@/app/play/[slug]/_games/hasamiShogi/constants";
+import { useStoredState } from "@/app/play/[slug]/_hooks/useStoredState";
 import { Piece } from "@/app/play/[slug]/_games/hasamiShogi/Piece";
 import { useHasamiShogi } from "@/app/play/[slug]/_games/hasamiShogi/useHasamiShogi";
 
@@ -16,6 +23,11 @@ const LOSE_TEXT = {
   captured: `${WIN_CAPTURES}枚取られた…`,
   limit: `${MOVE_LIMIT}手で取った数が少なかった…`,
   stuck: "動かせる駒がなくなった…",
+};
+const WIN_TEXT = {
+  captured: `${WIN_CAPTURES}枚取った！`,
+  limit: `${MOVE_LIMIT}手で取った数が多かった！`,
+  stuck: "相手が動けなくなった！",
 };
 
 // 駒台: 取った駒（相手の駒）を並べる
@@ -38,14 +50,17 @@ function Stand({ side, count, label }: { side: 1 | 2; count: number; label: stri
 }
 
 export function HasamiShogiGame(props: GameProps) {
-  const { state, targets, start, tap } = useHasamiShogi(props);
+  const [storedLevel, setStoredLevel] = useStoredState(LEVEL_STORAGE_KEY, 1);
+  const chosen = Math.min(Math.max(Math.round(storedLevel) || 1, 1), LEVELS.length);
+  const { state, targets, start, tap } = useHasamiShogi(props, chosen);
   const { phase, board, selected, lastMove, vanishing } = state;
+  const level = LEVELS[state.level - 1];
   // 取られて消えていく駒の持ち主（直前に指した側の相手）
   const vanishingSide = lastMove && board[lastMove.to] === 1 ? 2 : 1;
 
   const message =
     phase === "ready"
-      ? "あなたは「歩」。先手です"
+      ? "相手のレベルを選んで、スタート"
       : phase === "player"
         ? selected === null
           ? "あなたの番：動かす駒を選んでください"
@@ -53,9 +68,9 @@ export function HasamiShogiGame(props: GameProps) {
         : phase === "cpu"
           ? "相手が考え中…"
           : phase === "won"
-            ? `勝ち！ +${state.gained.toLocaleString()}点`
+            ? `勝ち！ ${state.reason ? WIN_TEXT[state.reason] : ""}`
             : phase === "draw"
-              ? "引き分け。もう一度対戦します"
+              ? "引き分け（取った数が同じ）"
               : `負け… ${state.reason ? LOSE_TEXT[state.reason] : ""}`;
 
   return (
@@ -63,10 +78,10 @@ export function HasamiShogiGame(props: GameProps) {
       <div className="flex items-center justify-between rounded-xl bg-card px-3 py-2 shadow-sm ring-1 ring-border">
         <span className="flex items-center gap-1.5 text-sm font-bold">
           <Swords className="size-4 text-primary" />
-          レベル <span className="text-lg font-black tabular-nums">{state.level}</span>
+          レベル{state.level} <span className="text-base font-black">{level.name}</span>
         </span>
         <span className="text-xs text-muted-foreground tabular-nums">
-          {state.wins}勝 ・ {state.moves}/{MOVE_LIMIT}手
+          勝てば {level.points.toLocaleString()}点 ・ {state.moves}/{MOVE_LIMIT}手
         </span>
       </div>
 
@@ -133,16 +148,36 @@ export function HasamiShogiGame(props: GameProps) {
         </div>
 
         {phase === "ready" && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-xl bg-black/35 backdrop-blur-[1px]">
-            <p className="rounded-full bg-white/90 px-4 py-1 text-sm font-bold">相手の駒を縦か横にはさんで取ろう</p>
-            <Button size="lg" onClick={start}>
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 rounded-xl bg-black/45 p-4 backdrop-blur-[2px]">
+            <p className="text-base font-black text-white drop-shadow">相手のレベルを選んでください</p>
+            <div className="grid w-full max-w-xs grid-cols-3 gap-2">
+              {LEVELS.map((item, i) => (
+                <button
+                  key={item.name}
+                  type="button"
+                  onClick={() => setStoredLevel(i + 1)}
+                  aria-pressed={chosen === i + 1}
+                  className={cn(
+                    "flex flex-col items-center rounded-lg px-1 py-1.5 ring-2 transition-colors",
+                    chosen === i + 1
+                      ? "bg-amber-300 text-amber-950 ring-amber-100"
+                      : "bg-white/90 text-foreground ring-transparent hover:bg-white",
+                  )}
+                >
+                  <span className="text-[10px] font-bold opacity-70">レベル{i + 1}</span>
+                  <span className="text-base leading-tight font-black">{item.name}</span>
+                  <span className="text-[10px] font-bold tabular-nums">{item.points.toLocaleString()}点</span>
+                </button>
+              ))}
+            </div>
+            <Button size="lg" onClick={() => start(chosen)}>
               <Play className="size-[18px]" />
               スタート
             </Button>
           </div>
         )}
-        {(phase === "won" || phase === "draw" || phase === "over") && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        {(phase === "won" || phase === "draw" || phase === "lost") && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
             <div
               className={cn(
                 "animate-result-pop rounded-2xl px-6 py-3 text-center shadow-xl ring-2 motion-reduce:animate-none",
@@ -156,11 +191,11 @@ export function HasamiShogiGame(props: GameProps) {
               <p className="text-3xl font-black">
                 {phase === "won" ? "勝ち！" : phase === "draw" ? "引き分け" : "負け…"}
               </p>
-              {phase === "won" && (
-                <p className="text-sm font-bold">
-                  +{state.gained.toLocaleString()}点 ・ 次はレベル{state.level + 1}
-                </p>
-              )}
+              <p className="text-sm font-bold">
+                {phase === "won"
+                  ? `レベル${state.level} ${level.name}に勝った ・ ${level.points.toLocaleString()}点`
+                  : "0点"}
+              </p>
             </div>
           </div>
         )}
@@ -171,7 +206,7 @@ export function HasamiShogiGame(props: GameProps) {
       <p
         className={cn(
           "min-h-5 text-center text-sm font-bold",
-          phase === "over" ? "text-rose-600" : phase === "won" ? "text-amber-600" : "text-foreground",
+          phase === "lost" ? "text-rose-600" : phase === "won" ? "text-amber-600" : "text-foreground",
         )}
         aria-live="polite"
       >
