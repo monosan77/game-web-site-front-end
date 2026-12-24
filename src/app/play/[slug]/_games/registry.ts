@@ -566,6 +566,22 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "言葉の最初の文字から最後の文字まで、指でなぞる（逆からでもよい）",
     },
   },
+  "slide-puzzle": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/slidePuzzle/SlidePuzzleGame").then((mod) => mod.SlidePuzzleGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 時計があるので一時停止できる（止めている間は盤を隠す）
+    pausable: true,
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "パネルをクリック（同じ列・行ならまとめてすべる）・矢印キーでも動かせる",
+      touch: "パネルをタップ（同じ列・行ならまとめてすべる）",
+    },
+  },
   "hasami-shogi": {
     component: dynamic(
       () => import("@/app/play/[slug]/_games/hasamiShogi/HasamiShogiGame").then((mod) => mod.HasamiShogiGame),

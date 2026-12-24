@@ -201,6 +201,11 @@
   }
 
   /* トランプのカードが表になる（横に縮んだところから開く） */
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
   @keyframes piece-vanish {
     0% {
       opacity: 1;
