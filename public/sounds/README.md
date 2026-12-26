@@ -62,6 +62,12 @@ Kenney（www.kenney.nl）の次の素材集から選び、`scripts/convert-sound
 | makeTen | clear | chips-collide-2, chips-collide-4 | Casino Audio |
 | makeTen | sweep | chips-handle-1 | Casino Audio |
 | maruttoMerge | drop | impactSoft_medium_003 | Impact Sounds |
+| minesweeper | dig | footstep_snow_000, footstep_snow_002, footstep_snow_004 | Impact Sounds |
+| minesweeper | cloth | clothBelt | RPG Audio |
+| minesweeper | stake | impactWood_medium_003 | Impact Sounds |
+| minesweeper | trigger | switch_001 | Interface Sounds |
+| minesweeper | boom | impactPunch_heavy_001 | Impact Sounds |
+| minesweeper | rubble | impactMining_001 | Impact Sounds |
 | miniGolf | putt | impactMetal_light_001, impactMetal_light_004 | Impact Sounds |
 | miniGolf | wall | footstep_wood_000, footstep_wood_003 | Impact Sounds |
 | miniGolf | cup | die-throw-2, die-throw-3 | Casino Audio |

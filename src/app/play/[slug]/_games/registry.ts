@@ -65,6 +65,7 @@ const GAMES: Record<string, GameDefinition> = {
       },
     ),
     pausable: true,
+    sound: true,
     size: "wide",
     controls: {
       pointer: "クリックで開ける ・ 右クリックで旗 ・ 数字をクリックでまとめて開ける ・ スペースで一時停止",

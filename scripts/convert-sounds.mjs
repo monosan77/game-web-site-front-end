@@ -96,6 +96,14 @@ const SOUNDS = {
   maruttoMerge: {
     drop: ["impactSoft_medium_003"],
   },
+  minesweeper: {
+    dig: ["footstep_snow_000", "footstep_snow_002", "footstep_snow_004"],
+    cloth: ["clothBelt"],
+    stake: ["impactWood_medium_003"],
+    trigger: ["switch_001"],
+    boom: ["impactPunch_heavy_001"],
+    rubble: ["impactMining_001"],
+  },
   miniGolf: {
     putt: ["impactMetal_light_001", "impactMetal_light_004"],
     wall: ["footstep_wood_000", "footstep_wood_003"],

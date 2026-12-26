@@ -18,6 +18,7 @@ import {
   type Note,
   type Pad,
 } from "@/app/play/[slug]/_games/manekkoRhythm/logic";
+import { playEnd } from "@/app/play/[slug]/_games/manekkoRhythm/sounds";
 import {
   barSeconds,
   contextTimeAt,
@@ -259,7 +260,7 @@ export function useManekkoRhythm({ onScoreChange, onGameOver, paused }: GameProp
       if (run.lives <= 0) {
         run.overAt = performance.now();
         run.synth.dispose();
-        playEnd(run.ctx);
+        playEnd();
         changePhase("over");
       }
     };
@@ -405,12 +406,4 @@ function viewAt(run: { phrases: Phrase[] }, now: number): ManekkoView {
     teacherHit: lastPlayed && now - noteTime(lastPlayed) < 0.14 ? lastPlayed.pad : null,
     barMs: phrase.bar * 1000,
   };
-}
-
-// 終わりの音（予約した伴奏を止めたあとに、別に鳴らす）
-function playEnd(ctx: AudioContext) {
-  const synth = createSynth(ctx);
-  const now = ctx.currentTime + 0.05;
-  [392, 330, 262, 196].forEach((frequency, i) => synth.marimba(frequency, now + i * 0.17, 0.4));
-  window.setTimeout(() => synth.dispose(), 2000);
 }
