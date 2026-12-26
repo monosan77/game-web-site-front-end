@@ -1,127 +1,164 @@
-// スターシューターの効果音（Web Audio で作る電子音）。効果音のオン・オフ設定に従う
-import { getAudioContext, playTone } from "@/app/play/[slug]/_sound/audio";
-import { isSoundEnabled } from "@/app/play/[slug]/_sound/soundSetting";
+// スターシューターの効果音。宇宙戦。レーザー、シールド、真空に響く爆発、警報。
+// ほかのゲームと似た音にならないよう、楽器・音階・素材はこのゲーム専用にする。効果音のオン・オフ設定に従う
+import { fm, sweep, tone, type Note } from "@/app/play/[slug]/_sound/instruments";
+import { openChannel, type Channel } from "@/app/play/[slug]/_sound/mixer";
+import { notes, run } from "@/app/play/[slug]/_sound/phrases";
+import { createSampler } from "@/app/play/[slug]/_sound/samples";
 
-function context(): AudioContext | null {
-  const ctx = getAudioContext();
-  return ctx && isSoundEnabled() ? ctx : null;
-}
+const sample = createSampler("starShooter", { blast: 2, shield: 1 });
 
-// 高さを from から to へ下げながら鳴らす（爆発の「ボン」など）
-function sweep(
-  ctx: AudioContext,
-  from: number,
-  to: number,
-  duration: number,
-  volume: number,
-  type: OscillatorType,
-  delay = 0,
-) {
-  const at = ctx.currentTime + delay;
-  const oscillator = ctx.createOscillator();
-  const gain = ctx.createGain();
-  oscillator.type = type;
-  oscillator.frequency.setValueAtTime(from, at);
-  oscillator.frequency.exponentialRampToValueAtTime(to, at + duration);
-  gain.gain.setValueAtTime(volume, at);
-  gain.gain.exponentialRampToValueAtTime(0.001, at + duration);
-  oscillator.connect(gain).connect(ctx.destination);
-  oscillator.start(at);
-  oscillator.stop(at + duration);
-}
+// 宇宙船のシンセサイザー。ゆっくり明るくなる和音
+const starship = (c: Channel, n: Note, duration = 0.5) => {
+  tone(c, { ...n, type: "square", duration, attack: 0.06, release: 0.4, cutoff: 1.5, cutoffTo: 6, detune: [-11, 11] });
+};
 
 // 弾を撃つ音。連射でうるさくならないよう、ごく小さく短くする
 export function playShot() {
-  const ctx = context();
-  if (!ctx) return;
-  playTone(ctx, { frequency: 1500, at: ctx.currentTime, duration: 0.025, volume: 0.018, type: "triangle" });
+  const channel = openChannel({ space: "vast", reverb: 0.03 });
+  if (!channel) return;
+  tone(channel, {
+    type: "sawtooth",
+    frequency: 1700,
+    to: 420,
+    duration: 0.05,
+    attack: 0.002,
+    release: 0.02,
+    volume: 0.022,
+    cutoff: 3,
+  });
 }
 
 // 弾が敵に当たった（倒していない）
 export function playHit() {
-  const ctx = context();
-  if (!ctx) return;
-  playTone(ctx, { frequency: 900, at: ctx.currentTime, duration: 0.02, volume: 0.025, type: "square" });
+  const channel = openChannel({ space: "vast", reverb: 0.04 });
+  if (!channel) return;
+  fm(channel, { frequency: 310, ratio: 2.63, index: 3, decay: 0.05, volume: 0.045 });
 }
 
-// 敵を倒した「ボン」。大きい敵ほど低く長く
+// 敵を倒した。大きい敵ほど低く長く
 export function playExplosion(big: boolean) {
-  const ctx = context();
-  if (!ctx) return;
+  const channel = openChannel({ space: "vast", reverb: 0.3 });
+  if (!channel) return;
   if (big) {
-    sweep(ctx, 260, 40, 0.45, 0.16, "sawtooth");
+    sample(channel, "blast", { volume: 0.6, rate: 0.55 });
+    fm(channel, { frequency: 68, ratio: 1.41, index: 9, decay: 0.7, volume: 0.3 });
+    sweep(channel, { filter: "lowpass", from: 4200, to: 160, duration: 0.8, volume: 0.3, q: 3 });
   } else {
-    sweep(ctx, 420, 80, 0.14, 0.08, "square");
+    sample(channel, "blast", { volume: 0.17, rate: 1.4 });
+    fm(channel, { frequency: 190, ratio: 1.41, index: 5, decay: 0.16, volume: 0.11 });
   }
 }
 
-// パワーアップ・ボーナスを取った
+// パワーアップ・ボーナスを取った。エネルギーが充填される
 export function playItem() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  [659.25, 880, 1318.51].forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + i * 0.05, duration: 0.12, volume: 0.08, type: "triangle" });
+  const channel = openChannel({ space: "vast", reverb: 0.3 });
+  if (!channel) return;
+  tone(channel, {
+    type: "sawtooth",
+    frequency: 220,
+    to: 880,
+    duration: 0.24,
+    volume: 0.07,
+    cutoff: 2,
+    cutoffTo: 7,
+    q: 6,
+  });
+  run(channel, (c, n) => fm(c, { ...n, ratio: 1.5, index: 1.4, decay: 0.3 }), notes("A5 E6"), {
+    step: 0.07,
+    volume: 0.11,
+    delay: 0.2,
   });
 }
 
-// やられた
+// やられた。機体が壊れ、通信が途切れる
 export function playPlayerHit() {
-  const ctx = context();
-  if (!ctx) return;
-  sweep(ctx, 600, 60, 0.6, 0.18, "sawtooth");
+  const channel = openChannel({ space: "vast", reverb: 0.4 });
+  if (!channel) return;
+  sample(channel, "blast", { volume: 0.7, rate: 0.7 });
+  fm(channel, { frequency: 90, ratio: 2.7, index: 8, decay: 0.9, volume: 0.3 });
+  tone(channel, {
+    type: "sawtooth",
+    frequency: 760,
+    to: 50,
+    duration: 0.8,
+    volume: 0.11,
+    cutoff: 6,
+    q: 4,
+    vibrato: [24, 200],
+  });
 }
 
-// ボスが出てくる警告「ウー、ウー」
+// ボスが出てくる警報「ウーーッ、ウーーッ」
 export function playWarning() {
-  const ctx = context();
-  if (!ctx) return;
+  const channel = openChannel({ space: "vast", reverb: 0.25 });
+  if (!channel) return;
   for (let i = 0; i < 3; i++) {
-    sweep(ctx, 880, 440, 0.35, 0.07, "square", i * 0.45);
+    tone(channel, {
+      type: "sawtooth",
+      frequency: 330,
+      to: 620,
+      delay: i * 0.45,
+      duration: 0.32,
+      volume: 0.1,
+      cutoff: 4,
+      q: 3,
+      detune: [-8, 8],
+    });
   }
 }
 
-// ボスを倒した: 大きな爆発のあとにファンファーレ
+// ボスを倒した。連なる爆発のあと、宇宙が開けるような和音
 export function playBossDestroyed() {
-  const ctx = context();
-  if (!ctx) return;
-  sweep(ctx, 300, 30, 1.0, 0.2, "sawtooth");
-  const now = ctx.currentTime + 0.7;
-  [523.25, 659.25, 783.99, 1046.5].forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + i * 0.1, duration: i === 3 ? 0.6 : 0.16, volume: 0.09, type: "triangle" });
-  });
+  const channel = openChannel({ space: "vast", reverb: 0.4 });
+  if (!channel) return;
+  [0, 0.18, 0.32, 0.55].forEach((delay, i) =>
+    sample(channel, "blast", { delay, volume: 0.6 - i * 0.06, rate: 0.75 - i * 0.1 }),
+  );
+  fm(channel, { frequency: 52, ratio: 1.41, index: 10, decay: 1.4, volume: 0.35 });
+  sweep(channel, { filter: "lowpass", from: 5000, to: 120, duration: 1.2, volume: 0.25 });
+  for (const f of notes("F3 C4 G4 A4 E5")) starship(channel, { frequency: f, delay: 0.8, volume: 0.05 }, 0.5);
+  for (const f of notes("G3 D4 B4 D5 G5")) starship(channel, { frequency: f, delay: 1.35, volume: 0.05 }, 0.8);
 }
 
-// ボスの攻撃が激しくなった「ギュイーン」
+// ボスの攻撃が激しくなった。動力が上がる
 export function playBossPhase() {
-  const ctx = context();
-  if (!ctx) return;
-  const at = ctx.currentTime;
-  const oscillator = ctx.createOscillator();
-  const gain = ctx.createGain();
-  oscillator.type = "sawtooth";
-  oscillator.frequency.setValueAtTime(220, at);
-  oscillator.frequency.exponentialRampToValueAtTime(880, at + 0.4);
-  gain.gain.setValueAtTime(0.08, at);
-  gain.gain.exponentialRampToValueAtTime(0.001, at + 0.45);
-  oscillator.connect(gain).connect(ctx.destination);
-  oscillator.start(at);
-  oscillator.stop(at + 0.45);
-}
-
-// 母艦のレーザーが出た「ブォン」
-export function playLaser() {
-  const ctx = context();
-  if (!ctx) return;
-  sweep(ctx, 140, 70, 0.6, 0.12, "sawtooth");
-}
-
-// バリアが攻撃を防いだ「パリン」
-export function playBarrierBroken() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  [1760, 1318.51, 2093].forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + i * 0.03, duration: 0.15, volume: 0.06, type: "square" });
+  const channel = openChannel({ space: "vast", reverb: 0.3 });
+  if (!channel) return;
+  tone(channel, {
+    type: "sawtooth",
+    frequency: 70,
+    to: 420,
+    duration: 0.55,
+    volume: 0.14,
+    cutoff: 3,
+    cutoffTo: 9,
+    q: 7,
+    detune: [-15, 15],
   });
+}
+
+// 母艦のレーザーが出た「ヴォォン」
+export function playLaser() {
+  const channel = openChannel({ space: "vast", reverb: 0.3 });
+  if (!channel) return;
+  tone(channel, {
+    type: "sawtooth",
+    frequency: 98,
+    to: 82,
+    duration: 0.6,
+    volume: 0.17,
+    cutoff: 14,
+    cutoffTo: 4,
+    q: 4,
+    detune: [-20, 0, 20],
+    vibrato: [32, 60],
+  });
+}
+
+// バリアが攻撃を防いだ
+export function playBarrierBroken() {
+  const channel = openChannel({ space: "vast", reverb: 0.4 });
+  if (!channel) return;
+  sample(channel, "shield", { volume: 0.35, rate: 0.8 });
+  fm(channel, { frequency: 880, ratio: 3.17, index: 4, decay: 0.45, volume: 0.13 });
 }

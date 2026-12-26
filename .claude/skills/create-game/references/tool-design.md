@@ -60,7 +60,8 @@ src/app/play/[slug]/
 ├── _hooks/useRecordPlay.ts   ← 開いたときに1回だけ POST /contents/{slug}/plays（ゲーム・ツール共通）
 ├── _hooks/useStoredState.ts  ← localStorage に覚えておく useState（読み書きの失敗は無視。ゲーム・ツール共通）
 ├── _sound/
-│   ├── audio.ts              ← 共通の AudioContext・primeAudio()（iPhone の audioSession の設定もここ。効果音はほかの音楽と混ぜる ambient、アラームは playback）・playTone()・playNoise()
+│   ├── audio.ts              ← 共通の AudioContext・primeAudio()（iPhone の audioSession の設定もここ。効果音はほかの音楽と混ぜる ambient、アラームは playback）・playTone()（アラーム用）
+│   ├── mixer.ts / instruments.ts / samples.ts / phrases.ts ← 効果音の出口・楽器・録音素材・共通の一般音（秒読み・できない操作）
 │   └── soundSetting.ts       ← 効果音のオン・オフ（useSyncExternalStore。localStorage "playhub:sound"）
 └── _tools/
     ├── types.ts              ← ToolDefinition { component; sound? }
@@ -81,7 +82,7 @@ src/app/play/[slug]/
 - **結果の欄**: `rounded-2xl bg-primary/5 p-5`、一番大事な数を `text-4xl〜5xl font-extrabold tabular-nums` で大きく、補足をその下に小さく。`aria-live="polite"` を付ける
 - **選択肢のボタン**: 2つなら丸い切り替え（`rounded-full bg-slate-200 p-1` の中に `role="radio"`）、3つ以上なら `rounded-full border` のボタンを横に並べる
 - **コピー**: `navigator.clipboard.writeText` → 「コピーしました」を 1.5〜2 秒出す。失敗したら何もしない
-- **演出**（ルーレット・くじ引き）: Web Audio で作った音（`playTone`、ラッパ風はのこぎり波2本＋ローパス）、`animate-result-pop`（globals.css）。動きを減らす設定には `motion-reduce:animate-none`
+- **演出**（ルーレット・くじ引き）: ツール専用の音（`sounds.ts`。`_sound/` の楽器と素材で作る。例: ルーレットは金管とシンバル）、`animate-result-pop`（globals.css）。動きを減らす設定には `motion-reduce:animate-none`
 - **計算は logic.ts の純粋関数**にして、ゲームと同じくスクラッチパッドでテストする（割り勘・日数・和暦は、ランダムな入力を数万通り試して「足りなくならない」「往復で一致する」などの性質も確かめた）
 
 ## 6. ハマりどころ

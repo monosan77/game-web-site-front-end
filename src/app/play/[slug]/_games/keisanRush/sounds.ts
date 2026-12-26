@@ -1,59 +1,94 @@
-// 計算ラッシュの効果音（Web Audio の軽い電子音）。効果音のオン・オフ設定に従う
-import { getAudioContext, playTone } from "@/app/play/[slug]/_sound/audio";
-import { isSoundEnabled } from "@/app/play/[slug]/_sound/soundSetting";
+// 計算ラッシュの効果音。クイズ番組のスタジオ。早押し・正解・不正解のおなじみの音。
+// ほかのゲームと似た音にならないよう、楽器・音階・素材はこのゲーム専用にする。効果音のオン・オフ設定に従う
+import { fm, tone, type Note } from "@/app/play/[slug]/_sound/instruments";
+import { openChannel, type Channel } from "@/app/play/[slug]/_sound/mixer";
+import { countdown, notes, run } from "@/app/play/[slug]/_sound/phrases";
+import { createSampler } from "@/app/play/[slug]/_sound/samples";
 
-function context(): AudioContext | null {
-  const ctx = getAudioContext();
-  return ctx && isSoundEnabled() ? ctx : null;
-}
+const sample = createSampler("keisanRush", { key: 1 });
 
-// キーを押した「ポッ」
+// 正解のチャイム。スタジオの電子音
+const chime = (c: Channel, n: Note) => fm(c, { ...n, ratio: 3.5, index: 0.7, decay: 0.75 });
+
+// キーを押した「カチッ」
 export function playKey() {
-  const ctx = context();
-  if (!ctx) return;
-  playTone(ctx, { frequency: 1200, at: ctx.currentTime, duration: 0.025, volume: 0.05, type: "sine" });
+  const channel = openChannel({ space: "room", reverb: 0.06 });
+  if (!channel) return;
+  sample(channel, "key", { volume: 0.12, rate: 1.5 });
 }
 
-// 正解の「ピンポン」。連続正解が続くほど少し高い
+// 正解の「ピンポーン」。連続正解が続くほど高く、5問ごとに「ピンポンピンポン」になる
 export function playCorrect(combo: number) {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
+  const channel = openChannel({ space: "room", reverb: 0.25 });
+  if (!channel) return;
   const up = 2 ** (Math.min(combo, 12) / 24);
-  playTone(ctx, { frequency: 988 * up, at: now, duration: 0.09, volume: 0.12, type: "sine" });
-  playTone(ctx, { frequency: 1319 * up, at: now + 0.08, duration: 0.16, volume: 0.12, type: "sine" });
+  const pair = notes("E5 C5").map((f) => f * up);
+  const lucky = combo > 0 && combo % 5 === 0;
+  run(channel, chime, lucky ? [...pair, ...pair] : pair, { step: lucky ? 0.1 : 0.14, volume: 0.2 });
 }
 
-// まちがいの「ブッ」
+// まちがいの「ブブー」
 export function playWrong() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  playTone(ctx, { frequency: 180, at: now, duration: 0.22, volume: 0.1, type: "square" });
+  const channel = openChannel({ space: "room", reverb: 0.15 });
+  if (!channel) return;
+  for (const [delay, duration] of [
+    [0, 0.09],
+    [0.14, 0.26],
+  ]) {
+    tone(channel, {
+      type: "square",
+      frequency: 155.56,
+      delay,
+      duration,
+      volume: 0.09,
+      cutoff: 6,
+      detune: [-9, 9],
+      release: 0.03,
+    });
+  }
 }
 
-// レベルが上がった「タラララン」
+// レベルが上がった。番組のジングル
 export function playLevelUp() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  [784, 988, 1175, 1568].forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + 0.12 + i * 0.06, duration: 0.12, volume: 0.07, type: "triangle" });
-  });
+  const channel = openChannel({ space: "room", reverb: 0.3 });
+  if (!channel) return;
+  run(channel, chime, notes("G5 G5 A5 B5"), { step: 0.09, volume: 0.13, delay: 0.14 });
+  for (const f of notes("C4 E4 G4 C5")) {
+    tone(channel, {
+      type: "sawtooth",
+      frequency: f,
+      delay: 0.5,
+      duration: 0.22,
+      volume: 0.06,
+      cutoff: 5,
+      cutoffTo: 2,
+      detune: [-7, 7],
+    });
+  }
+  chime(channel, { frequency: 1046.5, delay: 0.5, volume: 0.15 });
 }
 
-// カウントと、残りわずかの「ピッ」
+// カウントと、残りわずか
 export function playTick(high = false) {
-  const ctx = context();
-  if (!ctx) return;
-  playTone(ctx, { frequency: high ? 1760 : 880, at: ctx.currentTime, duration: 0.08, volume: 0.08, type: "square" });
+  const channel = openChannel({ space: "room", reverb: 0.15 });
+  if (!channel) return;
+  countdown(channel, high);
 }
 
-// タイムアップの「ピーー」
+// タイムアップ。終了のブザーと、番組の締め
 export function playTimeUp() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  playTone(ctx, { frequency: 1047, at: now, duration: 0.5, volume: 0.1, type: "square" });
-  playTone(ctx, { frequency: 784, at: now + 0.5, duration: 0.6, volume: 0.08, type: "triangle" });
+  const channel = openChannel({ space: "room", reverb: 0.35 });
+  if (!channel) return;
+  for (const f of [220, 277.18]) {
+    tone(channel, {
+      type: "sawtooth",
+      frequency: f,
+      duration: 0.65,
+      volume: 0.09,
+      cutoff: 8,
+      detune: [-6, 6],
+      release: 0.04,
+    });
+  }
+  run(channel, chime, notes("C5 E5 G5 E5 C6"), { step: 0.1, volume: 0.13, delay: 0.85 });
 }

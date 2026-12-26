@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
 import type { GridCell } from "@/app/play/[slug]/_games/useGridPointer";
+import { primeAudio } from "@/app/play/[slug]/_sound/audio";
 import {
   GAME_OVER_DELAY_MS,
   REVEAL_STAGGER_MAX_MS,
@@ -23,6 +24,7 @@ import {
   type Board,
   type RevealResult,
 } from "@/app/play/[slug]/_games/minesweeper/logic";
+import { playClear, playExplode, playFlag, playOpen } from "@/app/play/[slug]/_games/minesweeper/sounds";
 import { START_STAGE, stageAt } from "@/app/play/[slug]/_games/minesweeper/stages";
 
 // ready: ステージの最初のマスを開ける前 / playing: プレイ中 / cleared: クリアの演出中 / over: 地雷を踏んだ
@@ -108,6 +110,7 @@ export function useMinesweeper({ onScoreChange, onGameOver, paused }: GameProps)
   const clearStage = useCallback(
     (cleared: Board) => {
       changePhase("cleared");
+      playClear();
       changeBoard(flagAllMines(cleared));
       const result = {
         clear: clearBonus(stageRef.current),
@@ -142,7 +145,11 @@ export function useMinesweeper({ onScoreChange, onGameOver, paused }: GameProps)
         );
       }
       addScore(openScore(opened.length));
+      if (hit === null && opened.length > 0) {
+        playOpen(Math.max(...opened.map((o) => o.depth)), Math.max(...opened.map((o) => next.cells[o.index].adjacent)));
+      }
       if (hit !== null) {
+        playExplode();
         changePhase("over");
         setExploded(hit);
         window.setTimeout(() => {
@@ -159,6 +166,7 @@ export function useMinesweeper({ onScoreChange, onGameOver, paused }: GameProps)
     (cell: GridCell, action: TapMode) => {
       const current = phaseRef.current;
       if (pausedRef.current || current === "cleared" || current === "over") return;
+      primeAudio();
       let target = boardRef.current!;
       const index = cell.row * target.cols + cell.col;
 
@@ -169,7 +177,9 @@ export function useMinesweeper({ onScoreChange, onGameOver, paused }: GameProps)
       }
       if (action === "flag") {
         // 地雷を置く前（ステージの最初の1マス目より前）は旗を立てない
-        if (target.generated) changeBoard(toggleFlag(target, index));
+        if (!target.generated || target.cells[index].status === "open") return;
+        changeBoard(toggleFlag(target, index));
+        playFlag(target.cells[index].status === "hidden");
         return;
       }
       if (target.cells[index].status !== "hidden") return;

@@ -1,58 +1,97 @@
-// スパッと斬りの効果音（Web Audio で作る電子音）。効果音のオン・オフ設定に従う
-import { getAudioContext, playTone } from "@/app/play/[slug]/_sound/audio";
-import { isSoundEnabled } from "@/app/play/[slug]/_sound/soundSetting";
+// スパッと斬りの効果音。居合斬り。刀が風を切り、野菜がみずみずしく切れる。和太鼓と尺八。
+// ほかのゲームと似た音にならないよう、楽器・音階・素材はこのゲーム専用にする。効果音のオン・オフ設定に従う
+import { glide, sweep, tone, type Note } from "@/app/play/[slug]/_sound/instruments";
+import { openChannel, type Channel } from "@/app/play/[slug]/_sound/mixer";
+import { run } from "@/app/play/[slug]/_sound/phrases";
+import { createSampler } from "@/app/play/[slug]/_sound/samples";
 
-function context(): AudioContext | null {
-  const ctx = getAudioContext();
-  return ctx && isSoundEnabled() ? ctx : null;
-}
+const sample = createSampler("spattoGiri", { slash: 2, chop: 1, draw: 1, drop: 1, boom: 1 });
 
-// 切った「シュッ」。続けて切るほど少しずつ高い音
+// 尺八。強い息から、揺れる音へ
+const shakuhachi = (c: Channel, n: Note, duration = 0.25) => {
+  const f = n.frequency;
+  tone(c, { ...n, type: "triangle", duration, attack: 0.04, release: 0.15, cutoff: 3, vibrato: [5, 35] });
+  sweep(c, {
+    filter: "bandpass",
+    from: f * 3,
+    to: f * 2,
+    duration: 0.2,
+    volume: n.volume * 1.4,
+    q: 2.5,
+    delay: n.delay,
+  });
+};
+const drum = (c: Channel, n: Note) => {
+  glide(c, { from: n.frequency * 2, to: n.frequency, duration: 0.22, volume: n.volume, delay: n.delay });
+};
+
+// 切った「シャッ、サクッ」。続けて切るほど少しずつ高い音
 export function playCut(combo: number) {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const base = 520 * 2 ** (Math.min(combo - 1, 8) / 12);
-  playTone(ctx, { frequency: base * 2, at: now, duration: 0.04, volume: 0.06, type: "sawtooth" });
-  playTone(ctx, { frequency: base, at: now + 0.02, duration: 0.09, volume: 0.12, type: "triangle" });
+  const channel = openChannel({ space: "outdoor", reverb: 0.12 });
+  if (!channel) return;
+  const up = 1 + Math.min(combo - 1, 8) * 0.05;
+  sample(channel, "slash", { volume: 0.26, rate: 1.3 * up });
+  sample(channel, "chop", { delay: 0.04, volume: 0.3, rate: 1.2 * up });
+  // 切り口から水がはねる
+  sweep(channel, { filter: "bandpass", from: 1600 * up, to: 700, duration: 0.09, volume: 0.16, delay: 0.06, q: 1.5 });
 }
 
-// 連斬りのボーナス「ピロリン」
+// 連斬りのボーナス。続けた数だけ太鼓が鳴り、尺八が決める
 export function playCombo(count: number) {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const notes = [659.25, 783.99, 1046.5, 1318.51].slice(0, Math.min(count - 1, 4));
-  notes.forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + i * 0.06, duration: 0.12, volume: 0.1, type: "square" });
-  });
+  const channel = openChannel({ space: "outdoor", reverb: 0.35 });
+  if (!channel) return;
+  const beats = Math.min(count - 1, 4);
+  run(
+    channel,
+    drum,
+    Array.from({ length: beats }, (_, i) => 150 + i * 35),
+    { step: 0.065, volume: 0.32 },
+  );
+  shakuhachi(channel, { frequency: 587.33 * 2 ** (Math.min(count - 3, 4) / 6), delay: beats * 0.065, volume: 0.13 });
 }
 
-// 落とした「ポトッ」
+// 落とした「ドサッ」
 export function playDrop() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  playTone(ctx, { frequency: 220, at: now, duration: 0.12, volume: 0.16, type: "triangle" });
-  playTone(ctx, { frequency: 165, at: now + 0.1, duration: 0.18, volume: 0.14, type: "triangle" });
+  const channel = openChannel({ space: "outdoor", reverb: 0.15 });
+  if (!channel) return;
+  sample(channel, "drop", { volume: 0.65, rate: 0.9 });
+  shakuhachi(channel, { frequency: 220, delay: 0.08, volume: 0.12 }, 0.18);
 }
 
-// 爆弾の「ドーン」
+// 爆弾。花火のように「ドォン、パラパラ」
 export function playBomb() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  [110, 82.41, 61.74, 46.25].forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + i * 0.05, duration: 0.3, volume: 0.22, type: "sawtooth" });
-  });
+  const channel = openChannel({ space: "outdoor", reverb: 0.45 });
+  if (!channel) return;
+  sample(channel, "boom", { volume: 0.7, rate: 0.55 });
+  glide(channel, { from: 120, to: 36, duration: 0.6, volume: 0.4 });
+  sweep(channel, { filter: "lowpass", from: 2200, to: 120, duration: 0.7, volume: 0.35 });
+  for (let i = 0; i < 14; i++) {
+    sweep(channel, {
+      filter: "highpass",
+      from: 3500,
+      to: 5000,
+      duration: 0.03,
+      volume: 0.1 * Math.random(),
+      delay: 0.3 + Math.random() * 0.6,
+    });
+  }
 }
 
-// 終わり
+// 終わり。刀を納め、太鼓が2つ
 export function playOver() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  [523.25, 392, 329.63, 261.63].forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + 0.3 + i * 0.14, duration: 0.2, volume: 0.1, type: "triangle" });
+  const channel = openChannel({ space: "outdoor", reverb: 0.35 });
+  if (!channel) return;
+  sample(channel, "draw", { delay: 0.35, volume: 0.8, rate: 0.8 });
+  run(channel, drum, [82, 82], { step: 0.3, volume: 0.45, delay: 0.75 });
+  tone(channel, {
+    type: "triangle",
+    frequency: 293.66,
+    to: 277,
+    delay: 0.75,
+    duration: 0.7,
+    attack: 0.08,
+    volume: 0.1,
+    cutoff: 3,
+    vibrato: [4.5, 40],
   });
 }

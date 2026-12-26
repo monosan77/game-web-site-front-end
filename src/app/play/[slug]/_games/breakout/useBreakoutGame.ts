@@ -149,8 +149,13 @@ function addEffects(effects: Effects, events: BreakoutEvent[], state: BreakoutSt
   }
 }
 
+// 盤面の横の位置を、音の左右の位置に直す。端でも片方の耳だけに寄りすぎないよう、幅は控えめにする
+function panAt(x: number): number {
+  return (x / FIELD_WIDTH - 0.5) * 1.1;
+}
+
 // 起きたことに合わせて効果音を鳴らす。同じフレームに同じ音が重なってうるさくならないよう、種類ごとに1回だけ鳴らす
-function playEventSounds(events: BreakoutEvent[]) {
+function playEventSounds(events: BreakoutEvent[], state: BreakoutState) {
   const types = new Set(events.map((event) => event.type));
   if (types.has("gameOver")) {
     playGameOver();
@@ -160,16 +165,18 @@ function playEventSounds(events: BreakoutEvent[]) {
   if (types.has("stageClear")) {
     playStageClear();
   } else {
-    const destroyed = events.filter((event) => event.type === "blockHit" && event.destroyed);
-    if (destroyed.length > 0) {
-      playBreak(Math.max(...destroyed.map((event) => (event.type === "blockHit" ? event.combo : 0))));
-    } else if (events.some((event) => event.type === "blockHit")) {
-      playHardHit();
+    const hits = events.filter((event) => event.type === "blockHit");
+    // コンボは壊すたびに増えるので、最後に壊したものが一番大きい
+    const lastDestroyed = hits.findLast((event) => event.destroyed);
+    if (lastDestroyed) {
+      playBreak(lastDestroyed.combo, panAt(lastDestroyed.block.x + lastDestroyed.block.width / 2));
+    } else if (hits.length > 0) {
+      playHardHit(panAt(hits[0].block.x + hits[0].block.width / 2));
     }
   }
   if (types.has("explosion")) playExplosion();
   if (types.has("itemCaught")) playItem();
-  if (types.has("paddleHit")) playPaddle();
+  if (types.has("paddleHit")) playPaddle(panAt(state.paddleX));
 }
 
 // Canvas を親要素の幅に合わせ（高さは盤面の比率から決める）、devicePixelRatio 倍で描く
@@ -264,7 +271,7 @@ export function useBreakoutGame(
         const result = update(state, dt);
         state = result.state;
         addEffects(effects, result.events, state);
-        playEventSounds(result.events);
+        playEventSounds(result.events, state);
         updateEffects(effects, dt);
         const leadBall = state.balls[0];
         if (!state.serving && leadBall) {

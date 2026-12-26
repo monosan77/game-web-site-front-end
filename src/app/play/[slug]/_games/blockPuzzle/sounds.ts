@@ -1,70 +1,72 @@
-// ブロックパズルの効果音（Web Audio で作る電子音）。効果音のオン・オフ設定に従う
-import { getAudioContext, playNoise, playTone } from "@/app/play/[slug]/_sound/audio";
-import { isSoundEnabled } from "@/app/play/[slug]/_sound/soundSetting";
+// ブロックパズルの効果音。机の上の積み木。木の手触りと、親指ピアノの素朴な音。
+// ほかのゲームと似た音にならないよう、楽器・音階・素材はこのゲーム専用にする。効果音のオン・オフ設定に従う
+import { strike, type Note } from "@/app/play/[slug]/_sound/instruments";
+import { openChannel, type Channel } from "@/app/play/[slug]/_sound/mixer";
+import { notes, run } from "@/app/play/[slug]/_sound/phrases";
+import { createSampler } from "@/app/play/[slug]/_sound/samples";
 
-// ライン消しの音階（ドレミソラの繰り返し）。コンボが続くほど高い音から鳴らす
-const SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093];
+const sample = createSampler("blockPuzzle", { place: 3, pick: 2 });
 
-function context(): AudioContext | null {
-  const ctx = getAudioContext();
-  return ctx && isSoundEnabled() ? ctx : null;
-}
+// 親指ピアノ（カリンバ）。丸い音に、金属の歯のかすかな響きが混ざる
+const kalimba = (c: Channel, n: Note) => {
+  strike(c, n, [
+    [1, 1, 0.65],
+    [2.01, 0.12, 0.3],
+    [5.4, 0.22, 0.07],
+    [6.9, 0.1, 0.04],
+  ]);
+};
 
-// ピースを持ち上げたときの「ポッ」
+// ライン消しの始まりの高さ（ヘ長調）。コンボが続くほど高くなる
+const SCALE = notes("F4 G4 A4 C5 D5 F5 G5 A5 C6 D6 F6");
+
+// ピースを持ち上げたときの「コッ」
 export function playPickUp() {
-  const ctx = context();
-  if (!ctx) return;
-  playTone(ctx, { frequency: 880, at: ctx.currentTime, duration: 0.05, volume: 0.06, type: "triangle" });
+  const channel = openChannel({ space: "room", reverb: 0.2 });
+  if (!channel) return;
+  sample(channel, "pick", { volume: 0.2, rate: 1.3 });
 }
 
 // 置いたときの「コトッ」
 export function playPlace() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  playTone(ctx, { frequency: 196, at: now, duration: 0.09, volume: 0.22, type: "triangle" });
-  playTone(ctx, { frequency: 392, at: now, duration: 0.04, volume: 0.06, type: "square" });
+  const channel = openChannel({ space: "room", reverb: 0.25 });
+  if (!channel) return;
+  sample(channel, "place", { volume: 0.45 });
 }
 
-// 置けない場所で離したときの低い「ブッ」
+// 置けない場所で離した。木がこつんと戻る
 export function playMiss() {
-  const ctx = context();
-  if (!ctx) return;
-  playTone(ctx, { frequency: 110, at: ctx.currentTime, duration: 0.08, volume: 0.08, type: "square" });
+  const channel = openChannel({ space: "room", reverb: 0.15 });
+  if (!channel) return;
+  sample(channel, "place", { volume: 0.2, rate: 0.7 });
+  sample(channel, "place", { delay: 0.09, volume: 0.14, rate: 0.65 });
 }
 
-// ライン消し。消したライン数＋1 の音を駆け上がり、コンボが続くほど始まりの音が高くなる
+// ライン消し。積み木がカタカタと外れ、カリンバが交互に跳ねる
 export function playClear(lines: number, combo: number) {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const start = Math.min(combo - 1, SCALE.length - 1);
-  for (let i = 0; i <= lines; i++) {
-    const frequency = SCALE[Math.min(start + i, SCALE.length - 1)];
-    const at = now + i * 0.06;
-    playTone(ctx, { frequency, at, duration: 0.18, volume: 0.1, type: "triangle" });
-    playTone(ctx, { frequency: frequency * 2, at, duration: 0.08, volume: 0.03, type: "square" });
-  }
-  // 光の帯が走る「シャーッ」
-  playNoise(ctx, { at: now, duration: 0.25 + lines * 0.05, volume: 0.06, filter: "highpass", frequency: 5000 });
+  const channel = openChannel({ space: "room", reverb: 0.4 });
+  if (!channel) return;
+  const start = Math.min(Math.max(combo - 1, 0), SCALE.length - 1);
+  for (let i = 0; i < 4 + lines * 2; i++)
+    sample(channel, "pick", { delay: i * 0.035, volume: 0.1, rate: 1.1 + i * 0.05 });
+  const phrase = [0, 2, 1, 3, 2, 4].slice(0, lines + 2).map((step) => SCALE[Math.min(start + step, SCALE.length - 1)]);
+  run(channel, kalimba, phrase, { step: 0.075, volume: 0.24 });
 }
 
-// 全消しの「キラキラーン」
+// 全消し。両手で弾くカリンバ
 export function playAllClear() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime + 0.25;
-  [1046.5, 1318.51, 1567.98, 2093].forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + i * 0.07, duration: 0.5, volume: 0.07, type: "triangle" });
-  });
+  const channel = openChannel({ space: "room", reverb: 0.5 });
+  if (!channel) return;
+  run(channel, kalimba, notes("F5 C6 A5 D6 C6 F6"), { step: 0.09, volume: 0.2, delay: 0.3 });
+  run(channel, kalimba, notes("F4 A4 C5"), { step: 0.18, volume: 0.18, delay: 0.3 });
 }
 
-// 置ける場所がなくなったときの下がる音
+// 置ける場所がなくなった。カリンバがゆっくり止まる
 export function playGameOver() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime + 0.15;
-  [392, 329.63, 261.63].forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + i * 0.16, duration: 0.22, volume: 0.1, type: "triangle" });
+  const channel = openChannel({ space: "room", reverb: 0.5 });
+  if (!channel) return;
+  [0, 0.2, 0.44, 0.76].forEach((delay, i) => {
+    kalimba(channel, { frequency: notes("C5 A4 G4 F4")[i], delay: 0.2 + delay, volume: 0.24 });
   });
+  run(channel, kalimba, notes("F3 C4"), { step: 0, volume: 0.16, delay: 0.96 });
 }
