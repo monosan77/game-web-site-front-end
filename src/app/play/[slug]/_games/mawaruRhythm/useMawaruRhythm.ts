@@ -434,6 +434,6 @@ function viewAt(bars: Bar[], now: number): MawaruView {
 function playEnd(ctx: AudioContext) {
   const synth = createSynth(ctx);
   const now = ctx.currentTime + 0.05;
-  [392, 330, 262, 196].forEach((frequency, i) => synth.lead(frequency, now + i * 0.14, i === 3 ? 0.5 : 0.16, 0.07));
+  [392, 330, 262, 196].forEach((frequency, i) => synth.marimba(frequency, now + i * 0.17, 0.4));
   window.setTimeout(() => synth.dispose(), 2000);
 }

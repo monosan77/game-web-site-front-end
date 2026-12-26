@@ -1,59 +1,78 @@
-// おぼえてタッチの効果音（Web Audio の澄んだ音）。効果音のオン・オフ設定に従う
-import { getAudioContext, playTone } from "@/app/play/[slug]/_sound/audio";
-import { isSoundEnabled } from "@/app/play/[slug]/_sound/soundSetting";
+// おぼえてタッチの効果音。暗い宇宙に光がともる、電子的なこだま。マスの光を音で覚えられる。
+// ほかのゲームと似た音にならないよう、楽器・音階・素材はこのゲーム専用にする。効果音のオン・オフ設定に従う
+import { fm, tone, type Note } from "@/app/play/[slug]/_sound/instruments";
+import { openChannel, type Channel } from "@/app/play/[slug]/_sound/mixer";
+import { notes, run } from "@/app/play/[slug]/_sound/phrases";
 
-function context(): AudioContext | null {
-  const ctx = getAudioContext();
-  return ctx && isSoundEnabled() ? ctx : null;
-}
+// 光の音。少し遅れて、小さなこだまが2回返る
+const light = (c: Channel, n: Note) => {
+  [1, 0.4, 0.16].forEach((level, i) => {
+    fm(c, {
+      ...n,
+      delay: (n.delay ?? 0) + i * 0.19,
+      volume: n.volume * level,
+      ratio: 2,
+      index: 0.9,
+      decay: 0.55,
+      attack: 0.012,
+    });
+  });
+};
 
-// ペンタトニック（ド・レ・ミ・ソ・ラ）を上へ
-const SCALE = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093];
+// 全音を積んだ、浮かぶような音階
+const SCALE = notes("Ab4 Bb4 C5 D5 E5 F#5 Ab5 Bb5 C6 D6 E6");
 
-// マスが光る「シャラン」
+// マスが光る。霧のような和音が開く
 export function playShow(lit: number) {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const count = Math.min(5, lit);
-  for (let i = 0; i < count; i++) {
-    playTone(ctx, { frequency: SCALE[i * 2], at: now + i * 0.04, duration: 0.5, volume: 0.05, type: "sine" });
+  const channel = openChannel({ space: "vast", reverb: 0.5 });
+  if (!channel) return;
+  for (let i = 0; i < Math.min(5, lit); i++) {
+    tone(channel, {
+      type: "sine",
+      frequency: SCALE[i * 2],
+      delay: i * 0.04,
+      duration: 0.45,
+      attack: 0.2,
+      release: 0.5,
+      volume: 0.06,
+    });
   }
 }
 
 // 当たり。当てた数が増えるほど高くなる
 export function playHit(index: number) {
-  const ctx = context();
-  if (!ctx) return;
-  const frequency = SCALE[Math.min(index, SCALE.length - 1)];
-  playTone(ctx, { frequency, at: ctx.currentTime, duration: 0.18, volume: 0.1, type: "triangle" });
+  const channel = openChannel({ space: "vast", reverb: 0.4 });
+  if (!channel) return;
+  light(channel, { frequency: SCALE[Math.min(index, SCALE.length - 1)], volume: 0.2 });
 }
 
-// ミスの「ボン」
+// ミス。にごった光が、またたきながら消える
 export function playMiss() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  playTone(ctx, { frequency: 220, at: now, duration: 0.18, volume: 0.1, type: "sawtooth" });
-  playTone(ctx, { frequency: 147, at: now + 0.12, duration: 0.3, volume: 0.1, type: "sawtooth" });
+  const channel = openChannel({ space: "vast", reverb: 0.4 });
+  if (!channel) return;
+  [0, 0.09, 0.2, 0.34].forEach((delay, i) => {
+    fm(channel, {
+      frequency: 311.13 * 0.89 ** i,
+      delay,
+      volume: 0.17 - i * 0.03,
+      ratio: 1.41,
+      index: 2.2,
+      decay: 0.3,
+      attack: 0.008,
+    });
+  });
 }
 
-// クリアの和音
+// クリア。覚えた光がいっせいに瞬く
 export function playClear() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  [1047, 1319, 1568, 2093].forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + i * 0.07, duration: 0.35, volume: 0.06, type: "sine" });
-  });
+  const channel = openChannel({ space: "vast", reverb: 0.55 });
+  if (!channel) return;
+  run(channel, light, notes("E5 Ab5 C6 F#5 Bb5 D6"), { step: 0.06, volume: 0.09, delay: 0.1 });
 }
 
-// 終わりの音
+// 終わり。遠ざかっていく
 export function playOver() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  [659, 523, 392].forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + i * 0.18, duration: 0.3, volume: 0.08, type: "triangle" });
-  });
+  const channel = openChannel({ space: "vast", reverb: 0.6 });
+  if (!channel) return;
+  notes("C5 Ab4 E4 C4").forEach((f, i) => light(channel, { frequency: f, delay: i * 0.24, volume: 0.17 - i * 0.025 }));
 }

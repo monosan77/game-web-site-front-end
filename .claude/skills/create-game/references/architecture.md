@@ -39,7 +39,7 @@ src/app/play/[slug]/
 - スコア登録とプレイ履歴の記録は、外枠がゲーム終了時に自動で行う。ゲーム側で API を呼ぶ必要はない
 - プレイ回数（`playCount`）は、プレイ画面を開いたときに外枠（`_hooks/useRecordPlay`）が `POST /contents/{slug}/plays` で1回数える（ログイン不要。リスタートでは数えない。スコア登録では増やさない）
 - `page.tsx` はコンテンツの type で外枠を出し分ける（GAME → `GamePlayView`、TOOL → `ToolPlayView`）。ツールについては `tool-design.md`
-- 効果音の共通部品は `_sound/`（`audio.ts` の `primeAudio()`・`playTone()`（電子音）・`playNoise()`（フィルターをかけたノイズ。カードの「シュッ」「パチッ」など紙や物の音。例: `solitaire/sounds.ts`）、`soundSetting.ts` のオン・オフ）。ゲームに効果音を付けるときは、registry で `sound: true` にする（ヘッダーに音のオン・オフボタンが出る）。音はゲームの `sounds.ts` に関数としてまとめ、鳴らす前に `isSoundEnabled()` を確かめる（例: `blockPuzzle/sounds.ts`）。スマホでは指を離したとき（`pointerup`）でないと音を鳴らせるようにならないので、`primeAudio()` は押したときと離したときの両方で呼ぶ
+- 効果音の共通部品は `_sound/`（`audio.ts` の `primeAudio()`、`mixer.ts` の `openChannel()`（残響・左右の位置・オン・オフ）、`instruments.ts`（楽器のもと。打楽器・弦・金属・声・風切り音など）、`samples.ts`（録音素材を読み込む `createSampler()`）、`phrases.ts`（音を並べる `notes()`・`run()` と、共通の一般音 `countdown`・`refuse`）、`soundSetting.ts` のオン・オフ）。**ほかのゲームの音を使いまわさない**。作る前に「場所・材質・楽器・音階」を題材から決め、よく鳴る音・クリア・ゲームオーバーはそのゲーム専用に作る（既存のゲームと楽器や素材が重ならないか、各 `sounds.ts` の先頭のコメントで確かめる）。共通でよいのは秒読みとできない操作だけ。単純な波形の「ピッ」という音は使わない。素材は `public/sounds/<ゲーム名>/` に置く。CC0 だけにし、`scripts/convert-sounds.mjs` で WAV にして、`public/sounds/README.md` に出どころを書く。ゲームに効果音を付けるときは、registry で `sound: true` にする（ヘッダーに音のオン・オフボタンが出る）。音はゲームの `sounds.ts` に関数としてまとめ、`openChannel()` が null なら何もしない（例: `blockPuzzle/sounds.ts`）。スマホでは指を離したとき（`pointerup`）でないと音を鳴らせるようにならないので、`primeAudio()` は押したときと離したときの両方で呼ぶ
 - ランキングは `ORDER BY best_score DESC`（高いほど上位）。スコアは `int`
 
 ## 2. 外枠とゲームの取り決め

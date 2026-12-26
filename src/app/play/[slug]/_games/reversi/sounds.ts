@@ -1,62 +1,61 @@
-// リバーシの効果音（Web Audio で作る電子音）。効果音のオン・オフ設定に従う
-import { getAudioContext, playTone } from "@/app/play/[slug]/_sound/audio";
-import { isSoundEnabled } from "@/app/play/[slug]/_sound/soundSetting";
+// リバーシの効果音。格式のある洋館の盤上遊戯。磁石の石と、チェンバロ。
+// ほかのゲームと似た音にならないよう、楽器・音階・素材はこのゲーム専用にする。効果音のオン・オフ設定に従う
+import { pluck, strike, type Note } from "@/app/play/[slug]/_sound/instruments";
+import { openChannel, type Channel } from "@/app/play/[slug]/_sound/mixer";
+import { notes, run } from "@/app/play/[slug]/_sound/phrases";
+import { createSampler } from "@/app/play/[slug]/_sound/samples";
 import { FLIP_STAGGER_MS } from "@/app/play/[slug]/_games/reversi/constants";
 
-function context(): AudioContext | null {
-  const ctx = getAudioContext();
-  return ctx && isSoundEnabled() ? ctx : null;
-}
+const sample = createSampler("reversi", { disc: 2, flip: 2 });
 
-// 石を置く「コトッ」と、返る石の「カチカチ」（遠い石ほど遅れて、少しずつ高く）。CPU の手は少し低い音
+// チェンバロ。爪が弦をはじく鋭い音に、1オクターブ上の弦が重なる
+const harpsichord = (c: Channel, n: Note) => {
+  pluck(c, { ...n, decay: 0.9, brightness: 0.95 });
+  pluck(c, { ...n, frequency: n.frequency * 2, volume: n.volume * 0.5, decay: 0.6, brightness: 1 });
+};
+
+// 石を置く「カツッ」と、返る石の「パタパタ」（遠い石ほど遅れる）。CPU の手は少し低い音
 export function playPlace(distances: number[], byCpu: boolean) {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const base = byCpu ? 175 : 220;
-  playTone(ctx, { frequency: base, at: now, duration: 0.1, volume: 0.22, type: "triangle" });
-  playTone(ctx, { frequency: base * 2, at: now, duration: 0.04, volume: 0.06, type: "square" });
+  const channel = openChannel({ space: "hall", reverb: 0.15 });
+  if (!channel) return;
+  sample(channel, "disc", { volume: 0.35, rate: byCpu ? 0.8 : 1 });
   const sorted = [...distances].sort((a, b) => a - b);
   sorted.forEach((distance, i) => {
-    const at = now + 0.06 + (distance * FLIP_STAGGER_MS) / 1000 + i * 0.012;
-    playTone(ctx, { frequency: 880 + i * 60, at, duration: 0.035, volume: 0.05, type: "triangle" });
+    const delay = 0.06 + (distance * FLIP_STAGGER_MS) / 1000 + i * 0.012;
+    sample(channel, "flip", { delay, volume: 0.2, rate: 0.5 + i * 0.035 });
+    strike(channel, { frequency: 540 + i * 40, delay, volume: 0.07 }, [
+      [1, 1, 0.05],
+      [2.9, 0.5, 0.02],
+    ]);
   });
 }
 
-// パスの「ポポン」
+// パス
 export function playPass() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  playTone(ctx, { frequency: 660, at: now, duration: 0.08, volume: 0.08, type: "triangle" });
-  playTone(ctx, { frequency: 494, at: now + 0.1, duration: 0.12, volume: 0.08, type: "triangle" });
+  const channel = openChannel({ space: "hall", reverb: 0.3 });
+  if (!channel) return;
+  run(channel, harpsichord, notes("D5 A4"), { step: 0.13, volume: 0.16 });
 }
 
-// 勝ったときのファンファーレ
+// 勝った。バロック風の装飾をつけた終止
 export function playWin() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  [523.25, 659.25, 783.99, 1046.5].forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + i * 0.1, duration: i === 3 ? 0.5 : 0.16, volume: 0.1, type: "triangle" });
-  });
+  const channel = openChannel({ space: "hall", reverb: 0.4 });
+  if (!channel) return;
+  run(channel, harpsichord, notes("A4 B4 C#5 D5 E5 F#5 E5 F#5 E5"), { step: 0.065, volume: 0.15, delay: 0.1 });
+  run(channel, harpsichord, notes("D3 A3 D4 F#4 A4 D5"), { step: 0.03, volume: 0.15, delay: 0.75 });
 }
 
-// 引き分けの「ポーン」
+// 引き分け。解決しない和音
 export function playDraw() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  playTone(ctx, { frequency: 587.33, at: now, duration: 0.3, volume: 0.1, type: "triangle" });
-  playTone(ctx, { frequency: 587.33, at: now + 0.32, duration: 0.3, volume: 0.08, type: "triangle" });
+  const channel = openChannel({ space: "hall", reverb: 0.4 });
+  if (!channel) return;
+  run(channel, harpsichord, notes("A3 D4 E4 A4"), { step: 0.045, volume: 0.17, delay: 0.1 });
 }
 
-// 負けたときの下がる音
+// 負けた。短調の終止
 export function playLose() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  [392, 329.63, 261.63].forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + i * 0.16, duration: 0.24, volume: 0.1, type: "triangle" });
-  });
+  const channel = openChannel({ space: "hall", reverb: 0.4 });
+  if (!channel) return;
+  run(channel, harpsichord, notes("A4 G4 F4 E4"), { step: 0.17, volume: 0.17, delay: 0.1 });
+  run(channel, harpsichord, notes("D3 A3 D4 F4"), { step: 0.05, volume: 0.17, delay: 0.85 });
 }

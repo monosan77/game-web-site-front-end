@@ -1,64 +1,90 @@
-// 二角取りの効果音（Web Audio で作る電子音）。効果音のオン・オフ設定に従う
-import { getAudioContext, playTone } from "@/app/play/[slug]/_sound/audio";
-import { isSoundEnabled } from "@/app/play/[slug]/_sound/soundSetting";
+// 二角取りの効果音。中国の茶館。麻雀牌の音と、古筝・銅鑼。
+// ほかのゲームと似た音にならないよう、楽器・音階・素材はこのゲーム専用にする。効果音のオン・オフ設定に従う
+import { pluck, strike, sweep, type Note } from "@/app/play/[slug]/_sound/instruments";
+import { openChannel, type Channel } from "@/app/play/[slug]/_sound/mixer";
+import { notes, run } from "@/app/play/[slug]/_sound/phrases";
+import { createSampler } from "@/app/play/[slug]/_sound/samples";
 
-function context(): AudioContext | null {
-  const ctx = getAudioContext();
-  return ctx && isSoundEnabled() ? ctx : null;
-}
+const sample = createSampler("nikakudori", { tile: 4, shuffle: 1 });
 
-// 牌を選んだ
+// 古筝。はじいたあと、弦を押して高さを揺らす
+const guzheng = (c: Channel, n: Note) => pluck(c, { ...n, decay: 1.1, brightness: 0.8, bend: 0.965 });
+
+// 銅鑼。低い響きから、金属のざわめきが広がる
+const gong = (channel: Channel, volume: number, delay = 0) => {
+  strike(channel, { frequency: 98, delay, volume }, [
+    [1, 1, 2.4],
+    [1.52, 0.6, 2],
+    [2.27, 0.5, 1.8],
+    [3.61, 0.4, 1.4],
+    [5.33, 0.3, 1],
+    [7.9, 0.2, 0.7],
+  ]);
+  sweep(channel, {
+    filter: "bandpass",
+    from: 700,
+    to: 3200,
+    duration: 1.2,
+    volume: volume * 0.35,
+    attack: 0.25,
+    delay,
+  });
+};
+
+// 五声音階。残りの牌が減るほど高くなる
+const SCALE = notes("D4 E4 G4 A4 B4 D5 E5 G5 A5 B5 D6");
+
+// 牌を選んだ「カチッ」
 export function playSelect() {
-  const ctx = context();
-  if (!ctx) return;
-  playTone(ctx, { frequency: 1046.5, at: ctx.currentTime, duration: 0.04, volume: 0.04, type: "triangle" });
+  const channel = openChannel({ space: "room", reverb: 0.2 });
+  if (!channel) return;
+  sample(channel, "tile", { volume: 0.25, rate: 0.9 });
 }
 
-// ペアを消した。残りが少ないほど音を高くする（progress: 0 → 1）
+// ペアを消した。牌を打ち合わせる音と、古筝（progress: 0 → 1）
 export function playMatch(progress: number) {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const base = 660 * 2 ** (progress * 0.75);
-  playTone(ctx, { frequency: base, at: now, duration: 0.07, volume: 0.06, type: "triangle" });
-  playTone(ctx, { frequency: base * 1.5, at: now + 0.06, duration: 0.12, volume: 0.06, type: "triangle" });
+  const channel = openChannel({ space: "room", reverb: 0.3 });
+  if (!channel) return;
+  const step = Math.min(Math.floor(progress * SCALE.length), SCALE.length - 2);
+  sample(channel, "tile", { volume: 0.32, rate: 1.05 });
+  sample(channel, "tile", { delay: 0.055, volume: 0.24, rate: 1.2 });
+  run(channel, guzheng, [SCALE[step], SCALE[step + 1]], { step: 0.07, volume: 0.2, delay: 0.03 });
 }
 
-// ミス
+// ミス。牌が台に倒れる
 export function playMistake() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  playTone(ctx, { frequency: 196, at: now, duration: 0.12, volume: 0.08, type: "square" });
-  playTone(ctx, { frequency: 185, at: now + 0.1, duration: 0.16, volume: 0.08, type: "square" });
+  const channel = openChannel({ space: "room", reverb: 0.2 });
+  if (!channel) return;
+  sample(channel, "tile", { volume: 0.32, rate: 0.55 });
+  guzheng(channel, { frequency: 116.54, delay: 0.04, volume: 0.3 });
 }
 
-// ヒント
+// ヒント。弦をなでる
 export function playHint() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  [784, 988].forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + i * 0.08, duration: 0.1, volume: 0.05, type: "sine" });
-  });
+  const channel = openChannel({ space: "room", reverb: 0.35 });
+  if (!channel) return;
+  run(channel, guzheng, notes("A4 B4 D5 E5 G5"), { step: 0.03, volume: 0.13 });
 }
 
-// 手詰まりでシャッフルした
+// 手詰まりでシャッフルした「ジャラジャラ」（牌をかき混ぜる音）
 export function playShuffle() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  [523.25, 440, 587.33, 493.88, 659.25].forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + i * 0.05, duration: 0.06, volume: 0.05, type: "triangle" });
-  });
+  const channel = openChannel({ space: "room", reverb: 0.2 });
+  if (!channel) return;
+  sample(channel, "shuffle", { volume: 0.32, rate: 0.7 });
+  for (let i = 0; i < 16; i++) {
+    sample(channel, "tile", {
+      delay: i * 0.05 + Math.random() * 0.04,
+      volume: 0.1 + Math.random() * 0.12,
+      rate: 0.7 + Math.random() * 0.5,
+    });
+  }
 }
 
-// クリア
+// クリア。古筝の流れるような上りと、銅鑼
 export function playClear() {
-  const ctx = context();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((frequency, i) => {
-    playTone(ctx, { frequency, at: now + i * 0.08, duration: i === 4 ? 0.6 : 0.16, volume: 0.09, type: "triangle" });
-  });
+  const channel = openChannel({ space: "room", reverb: 0.4 });
+  if (!channel) return;
+  run(channel, guzheng, notes("D4 E4 G4 A4 B4 D5 E5 G5 A5 B5 D6"), { step: 0.045, volume: 0.18 });
+  gong(channel, 0.2, 0.55);
+  run(channel, guzheng, notes("D3 A3 D4 G4 D5"), { step: 0.02, volume: 0.2, delay: 0.58 });
 }
