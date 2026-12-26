@@ -35,12 +35,12 @@ const WEBSITE_JSON_LD = {
 
 export default async function Home() {
   const [recommendedGames, newGames, newTools] = await Promise.all([
-    getContents({ type: "GAME", recommend: true, size: RECOMMENDED_GAMES_SIZE }),
+    getContents({ type: "GAME", recommend: true, size: RECOMMENDED_GAMES_SIZE + 1 }),
     getContents({ type: "GAME", sort: "latest", size: NEW_GAMES_SIZE }),
     getContents({ type: "TOOL", sort: "latest", size: NEW_TOOLS_SIZE }),
   ]);
 
-  const featuredGame = recommendedGames.contents[0];
+  const [featuredGame, ...listedGames] = recommendedGames.contents;
 
   return (
     <div className="flex w-full flex-col items-center">
@@ -48,7 +48,7 @@ export default async function Home() {
       <HeroSection />
 
       <div className="flex w-full max-w-[1280px] flex-col gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-10">
-        <GameSection icon={SparklesPlus} title="おすすめゲーム" games={recommendedGames.contents} />
+        <GameSection icon={SparklesPlus} title="おすすめゲーム" games={listedGames} />
 
         {featuredGame && <FeaturedGameBanner game={featuredGame} />}
 
