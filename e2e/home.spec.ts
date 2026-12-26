@@ -100,3 +100,23 @@ test("ホームに「ピコプラとは」の紹介文があり、運営者情�
   await expect(page).toHaveURL(/\/about$/);
   await expect(page.getByRole("heading", { level: 1, name: "ピコプラについて" })).toBeVisible();
 });
+
+test.describe("ヘッダー", () => {
+  // 1024px 以上は横並び。幅に余裕のない 1024〜1280px で、文字が縦に折れていた
+  for (const width of [1024, 1100, 1200, 1280]) {
+    test(`幅 ${width}px で、文字が折り返さず横にはみ出さない`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      const header = page.getByRole("banner");
+      await expect(header.getByRole("button", { name: "ログイン" })).toBeVisible();
+
+      for (const name of ["ゲーム", "ツール", "お気に入り", "プロフィール", "ログイン"]) {
+        const box = await header.getByText(name, { exact: true }).boundingBox();
+        expect(box, name).not.toBeNull();
+        // 1行なら 36px。折れると 50px を超える
+        expect(box!.height, name).toBeLessThan(45);
+        expect(box!.x + box!.width, name).toBeLessThanOrEqual(width);
+      }
+    });
+  }
+});

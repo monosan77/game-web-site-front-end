@@ -9,7 +9,7 @@ import { useMe } from "@/hooks/useMe";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEM_CLASS =
-  "flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
+  "flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-bold whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground xl:px-4";
 
 // スマホのメニュー内では縦に並べ、押しやすいよう行全体を押せるようにする
 export const MENU_ITEM_CLASS =
