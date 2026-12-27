@@ -16,7 +16,8 @@ test("詳細画面に、正規 URL・共有用の画像・構造化データ（�
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${SITE_URL}/contents/snake`);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/images\/games\/.+\.png$/);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /.+/);
-  expect(await jsonLdTypes(page)).toEqual(["VideoGame", "BreadcrumbList"]);
+  // よくある質問があるゲームでは、このあとに FAQPage も付く
+  expect((await jsonLdTypes(page)).slice(0, 2)).toEqual(["VideoGame", "BreadcrumbList"]);
 });
 
 test("ツールの詳細画面の構造化データは WebApplication で、よくある質問は画面と FAQPage の両方に出る", async ({
@@ -113,4 +114,56 @@ test("ゲームの詳細画面は、最初の HTML からランキングが入�
   expect(html).not.toContain("ランキングを読み込み中");
   // スコアがあればランキングの見出し、なければ「まだスコアがありません」が HTML に入っている
   expect(html).toMatch(/ランキング TOP 100|まだスコアがありません/);
+});
+
+test("検索結果に出るタイトルに、探されている言葉が入っている（一覧・個別に決めたゲーム・深淵の墓標）", async ({
+  page,
+}) => {
+  for (const [path, title] of [
+    ["/games", /^無料ブラウザゲーム一覧.*\| ピコプラ$/],
+    ["/tools", /^無料オンラインツール一覧.*\| ピコプラ$/],
+    ["/contents/hasami-shogi", /^はさみ将棋｜無料でコンピューターと対戦/],
+    ["/contents/snake", /^スネークゲーム（ヘビゲーム）/],
+    ["/abyss", /^深淵の墓標｜無料で遊べる.*ブラウザゲーム/],
+  ] as const) {
+    await page.goto(path);
+    await expect(page, path).toHaveTitle(title);
+  }
+
+  expect(await jsonLdTypes(page)).toEqual(["VideoGame", "BreadcrumbList"]);
+});
+
+test("和暦・西暦の詳細画面は、最初の HTML から早見表が入っている", async ({ page, request }) => {
+  const html = await (await request.get("/contents/wareki")).text();
+  expect(html).toContain("平成31年 / 令和元年");
+
+  await page.goto("/contents/wareki");
+  const chart = page.getByRole("region", { name: "和暦・西暦・年齢早見表" });
+  await expect(chart.getByRole("row").filter({ hasText: "2000年" })).toContainText("平成12年");
+  await expect(chart.getByRole("row").filter({ hasText: "1926年" })).toContainText("大正15年 / 昭和元年");
+});
+
+test("ホームの見出し（h1・深淵の墓標の h2）は、最初の HTML に1つずつで、サイトと運営の構造化データがある", async ({
+  page,
+  request,
+}) => {
+  const html = await (await request.get("/")).text();
+  expect(html.match(/<h1[ >]/g)).toHaveLength(1);
+  expect(html.match(/<h2[^>]*>深淵の墓標<\/h2>/g)).toHaveLength(1);
+
+  await page.goto("/");
+  expect(await jsonLdTypes(page)).toEqual(["WebSite", "Organization"]);
+});
+
+test("存在しない URL では、日本語の案内と一覧へのリンクを出す（404・noindex）", async ({ page }) => {
+  for (const path of ["/no-such-page", "/contents/no-such-game"]) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "ページが見つかりません" }), path).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: "ゲーム一覧を見る" })).toHaveAttribute(
+      "href",
+      "/games",
+    );
+    await expect(page.locator('meta[name="robots"][content*="noindex"]').first(), path).toBeAttached();
+  }
 });

@@ -2,6 +2,11 @@
 
 export const ABYSS_TITLE = "深淵の墓標";
 
+// 検索結果に出すタイトル・説明（画面の見出しと説明は、上と下の ABYSS_TITLE・ABYSS_DESCRIPTION）
+export const ABYSS_SEO_TITLE = "深淵の墓標｜無料で遊べるダンジョン探索ブラウザゲーム";
+export const ABYSS_SEO_DESCRIPTION =
+  "地下50階のダンジョンへ潜る、ドット絵のアクションRPG。無料・登録なしで、PC のブラウザですぐ遊べます。武器と金を拾って持ち帰るか、さらに潜るか。倒れた場所には墓標が残り、ほかの誰かの探索を助けます。";
+
 export const ABYSS_DESCRIPTION =
   "地下50階のダンジョンへ潜る、ドット絵のアクション。あと1階潜るか、帰還の輪で持ち帰るか。倒れた場所には墓標が残り、ほかの誰かの探索を助ける。";
 

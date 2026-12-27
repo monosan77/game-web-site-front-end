@@ -202,10 +202,15 @@ app/contents/[slug]
 ### SEO（検索エンジン向けの情報）
 - ページのメタデータは `lib/seo.ts` の `pageMetadata` で作る（タイトル・説明・正規 URL・共有用の画像・noindex）。`openGraph` や `twitter` は子のページで書くと親の値がまるごと置き換わるため、画像も含めて毎回すべて指定する
 - タイトルはルートレイアウトの `title.template` で「〇〇 | ピコプラ」になる（ページでは「| ピコプラ」を書かない）
+- 詳細画面のタイトルは `contents/[slug]/_utils/detailTitle.ts` で決める。ふつうは「名前｜無料で遊べるブラウザゲーム」で、Search Console で検索されている言葉が分かったものは、slug ごとに個別のタイトルを書く。画面の見出し（h1）は名前のままにする
+- 一覧のタイトルは `(list)/_constants/list.ts` の `LIST_SEO_TITLE`、深淵の墓標は `abyss/_constants/entry.ts` の `ABYSS_SEO_TITLE`（どちらも画面の見出しとは別）
+- ツールの画面（`/play/:slug`）は noindex なので、検索で探されている中身（和暦・西暦の早見表など）は、詳細画面にも出す（`WarekiChartCard`）
+- ヒーローのスライダーは並びを3つ置くため、写しの中身（`copyContent`）では見出しのタグを使わない。ページの h1 は1つにする
+- 存在しない URL は `app/not-found.tsx`（日本語の案内と一覧へのリンク）を出す
 - ホームの下には「ピコプラとは」の紹介文（`(home)/_components/AboutSection.tsx`）を置き、サイト名と「無料・ブラウザゲーム・便利ツール」を文章で伝える。カードだけでは、何のサイトかが検索エンジンに伝わりにくいため
 - 検索から来てもらう入口は、ホーム・一覧（種類ごと）・詳細。プレイ画面・キーワード検索の結果・ログインした人だけのページは noindex にする
-- 詳細画面には構造化データ（ゲームは `VideoGame`、ツールは `WebApplication`、あわせて `BreadcrumbList`）を `components/common/JsonLd` で出す（`contents/[slug]/_utils/structuredData.ts`）
-- よくある質問（API の `faq`）があれば、詳細画面に「よくある質問」（`FaqCard`。折りたたまずに全部出す）と構造化データの `FAQPage` を出す。両方に同じ内容を出し、構造化データだけに質問を書かない。Google は FAQ のリッチリザルトを一部のサイトにしか出さないため、検索結果の見た目より、ページの中身を厚くするのが目的
+- 詳細画面には構造化データ（ゲームは `VideoGame`、ツールは `WebApplication`、あわせて `BreadcrumbList`）を `components/common/JsonLd` で出す（`contents/[slug]/_utils/structuredData.ts`。深淵の墓標は `abyss/_utils/structuredData.ts`）。ホームには `WebSite` と `Organization` を出す
+- よくある質問（API の `faq`）があれば、詳細画面に「よくある質問」（`FaqCard`。折りたたまずに全部出す）と構造化データの `FAQPage` を出す。両方に同じ内容を出し、構造化データだけに質問を書かない。Google は FAQ のリッチリザルトを 2026-05-07 に終了したため、検索結果の見た目ではなく、ページの中身を厚くするのが目的
 - 共有用の画像は、詳細・プレイ画面はゲーム・ツールのサムネイル、それ以外は `app/opengraph-image.tsx`（ロゴ入りの画像）
 - サイトマップ（`app/sitemap.ts`）は API からゲーム・ツールを取得して作る。contents に登録すれば自動で載る。運営者情報・規約・お問い合わせも載せる
 - サイトマップの更新日（lastmod）は、詳細は API の `updatedAt`（中身を変えた日時。プレイ回数などでは変わらない）、ホーム・一覧は載っているものの中で一番新しい `updatedAt`

@@ -1,5 +1,6 @@
 import { ROUTES } from "@/constants/routes";
 import { SITE_NAME, SITE_URL } from "@/constants/site";
+import { breadcrumbListJsonLd } from "@/lib/structuredData";
 import type { ContentDetail } from "@/types/content";
 import { CONTENT_TYPE_TEXT } from "@/app/contents/[slug]/_constants/detail";
 
@@ -31,21 +32,10 @@ export function contentJsonLd(content: ContentDetail): Record<string, unknown> {
 
 // ホーム > ゲーム一覧（ツール一覧）> タイトル。画面のパンくず（DetailBreadcrumb）と同じ並び
 export function breadcrumbJsonLd(content: ContentDetail): Record<string, unknown> {
-  const items = [
-    { name: "ホーム", path: ROUTES.home },
+  return breadcrumbListJsonLd([
     { name: CONTENT_TYPE_TEXT[content.type].listLabel, path: ROUTES.contents(content.type) },
     { name: content.title, path: ROUTES.detail(content.slug) },
-  ];
-  return {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: items.map((item, index) => ({
-      "@type": "ListItem",
-      position: index + 1,
-      name: item.name,
-      item: url(item.path),
-    })),
-  };
+  ]);
 }
 
 // よくある質問。画面の「よくある質問」（FaqCard）と同じ内容にする（画面にない質問を構造化データだけに書かない）
