@@ -8,6 +8,8 @@ export type HeroSlide = {
   // 点・「次へ」の読み上げに使う名前
   name: string;
   content: React.ReactNode;
+  // ループのために前後に置く写しの中身。見出し（h1・h2）がページに何度も出ないよう、見出しのタグを使わない
+  copyContent: React.ReactNode;
   // PC の幅（lg 以上）でだけ出す（深淵の墓標は PC 推奨のため）
   desktopOnly?: boolean;
   // スライドの背景（文字の色に合わせる）
@@ -155,7 +157,7 @@ export function HeroCarousel({ slides, arts }: HeroCarouselProps) {
                   slide.className,
                 )}
               >
-                {slide.content}
+                {isCopy ? slide.copyContent : slide.content}
               </div>
             );
           })}

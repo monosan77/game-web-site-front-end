@@ -48,6 +48,9 @@ export function toWarekiOn(year: number, month: number, day: number): WarekiPart
   return candidates[0];
 }
 
+// 早見表に載せる最初の年（昭和元年）
+export const TABLE_FROM = 1926;
+
 // 扱う西暦の範囲（明治元年から、少し先まで）
 export const MIN_YEAR = 1868;
 export const MAX_YEAR = 2100;

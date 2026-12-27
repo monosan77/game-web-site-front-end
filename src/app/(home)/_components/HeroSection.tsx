@@ -11,10 +11,11 @@ import { HeroCarousel, type HeroSlide } from "@/app/(home)/_components/HeroCarou
 const HERO_ART_SCRIPT = `(function(){var a=${JSON.stringify(ABYSS_HERO_ARTS)};var s=document.currentScript;var el=s&&s.previousElementSibling;if(el&&!el.dataset.art)el.dataset.art=a[Math.floor(Math.random()*a.length)];})();`;
 
 const SLIDES: HeroSlide[] = [
-  { name: "深淵の墓標", content: <AbyssHeroSlide />, desktopOnly: true },
+  { name: "深淵の墓標", content: <AbyssHeroSlide />, copyContent: <AbyssHeroSlide isCopy />, desktopOnly: true },
   {
     name: "ピコプラ",
     content: <SiteHeroContent />,
+    copyContent: <SiteHeroContent isCopy />,
     className: "bg-[linear-gradient(158deg,rgb(15,23,43)_0%,rgb(22,36,86)_50%,rgb(30,26,77)_100%)]",
   },
 ];
@@ -30,7 +31,7 @@ export function HeroSection() {
 }
 
 // サイトの紹介と検索（今までのヒーローの中身）
-function SiteHeroContent() {
+function SiteHeroContent({ isCopy = false }: { isCopy?: boolean }) {
   return (
     <div className="mx-auto w-full max-w-[1280px] px-4 py-16 sm:px-6 sm:py-28 lg:flex lg:h-full lg:items-center lg:px-14 lg:py-0">
       <div className="flex max-w-[672px] flex-col items-start">
@@ -41,7 +42,12 @@ function SiteHeroContent() {
           </Text>
         </div>
 
-        <Text variant="display" tone="inherit" className="pt-4 tracking-[-1px] sm:leading-[75px] sm:tracking-[-1.5px]">
+        <Text
+          as={isCopy ? "p" : "h1"}
+          variant="display"
+          tone="inherit"
+          className="pt-4 tracking-[-1px] sm:leading-[75px] sm:tracking-[-1.5px]"
+        >
           <span className="block text-white">遊んで、学んで、</span>
           <span className="block bg-gradient-to-r from-[#51a2ff] to-[#a3b3ff] bg-clip-text text-transparent">
             ランキングに挑め。

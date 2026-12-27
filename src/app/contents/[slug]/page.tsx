@@ -16,8 +16,10 @@ import { RankingSection } from "@/app/contents/[slug]/_components/RankingSection
 import { RankingTop3Card } from "@/app/contents/[slug]/_components/RankingTop3Card";
 import { RelatedContents } from "@/app/contents/[slug]/_components/RelatedContents";
 import { TagsCard } from "@/app/contents/[slug]/_components/TagsCard";
+import { WarekiChartCard } from "@/app/contents/[slug]/_components/WarekiChartCard";
 import { RELATED_CONTENTS_SIZE } from "@/app/contents/[slug]/_constants/detail";
 import { rankingQueryOptions } from "@/app/contents/[slug]/_utils/rankingQuery";
+import { detailTitle } from "@/app/contents/[slug]/_utils/detailTitle";
 import { breadcrumbJsonLd, contentJsonLd, faqJsonLd } from "@/app/contents/[slug]/_utils/structuredData";
 import { JsonLd } from "@/components/common/JsonLd";
 import { pageMetadata } from "@/lib/seo";
@@ -49,8 +51,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const content = await getContentOrNotFound(slug);
   return pageMetadata({
-    // 検索されやすい言葉（無料・ブラウザ）をタイトルに入れる
-    title: `${content.title}${DETAIL_TITLE_SUFFIX[content.type]}`,
+    title: detailTitle(content),
     description:
       content.description ??
       `${content.title}は、登録なし・無料でブラウザから${content.type === "GAME" ? "遊べるゲーム" : "使えるツール"}です。`,
@@ -60,11 +61,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     noindex: content.publishedAt === null,
   });
 }
-
-const DETAIL_TITLE_SUFFIX: Record<ContentDetail["type"], string> = {
-  GAME: "｜無料で遊べるブラウザゲーム",
-  TOOL: "｜無料で使えるオンラインツール",
-};
 
 // コンテンツ詳細（ゲーム/ツール共通）。ランキングはゲームのみ表示する
 export default async function ContentDetailPage({ params }: PageProps) {
@@ -108,6 +104,7 @@ export default async function ContentDetailPage({ params }: PageProps) {
               <PlayActionsCard contentId={content.id} type={content.type} playHref={playHref} />
             </div>
             <DescriptionCard content={content} />
+            {content.slug === "wareki" && <WarekiChartCard />}
             {content.howToPlay && <HowToPlayCard type={content.type} howToPlay={content.howToPlay} />}
             {content.faq.length > 0 && <FaqCard faq={content.faq} />}
             {isGame && <RankingSection slug={content.slug} playHref={playHref} />}

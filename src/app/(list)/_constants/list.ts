@@ -29,6 +29,13 @@ export const LIST_TEXT: Record<ContentType | "ALL", { title: string; noun: strin
   TOOL: { title: "ツール一覧", noun: "ツール" },
 };
 
+// 検索結果に出るタイトル（画面の見出しは LIST_TEXT の title）
+export const LIST_SEO_TITLE: Record<ContentType | "ALL", string> = {
+  ALL: "無料ブラウザゲーム・便利ツール一覧｜登録なし",
+  GAME: "無料ブラウザゲーム一覧｜登録なしですぐ遊べる",
+  TOOL: "無料オンラインツール一覧｜登録なしですぐ使える",
+};
+
 // 検索結果に出る説明文（meta description）
 export const LIST_DESCRIPTION: Record<ContentType | "ALL", string> = {
   ALL: "ピコプラで遊べる無料のブラウザゲームと便利ツールの一覧。登録なしで、PC・スマホからすぐに使えます。",

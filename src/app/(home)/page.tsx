@@ -31,6 +31,17 @@ const WEBSITE_JSON_LD = {
   url: SITE_URL,
   description: SITE_DESCRIPTION,
   inLanguage: "ja",
+  // サイト名の別の候補（検索結果でサイト名の代わりに使われることがある）
+  alternateName: "pikopla.com",
+};
+
+// 運営しているサイトの情報（名前・ロゴ）
+const ORGANIZATION_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: SITE_NAME,
+  url: SITE_URL,
+  logo: `${SITE_URL}/icons/icon-512.png`,
 };
 
 export default async function Home() {
@@ -45,6 +56,7 @@ export default async function Home() {
   return (
     <div className="flex w-full flex-col items-center">
       <JsonLd data={WEBSITE_JSON_LD} />
+      <JsonLd data={ORGANIZATION_JSON_LD} />
       <HeroSection />
 
       <div className="flex w-full max-w-[1280px] flex-col gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-10">

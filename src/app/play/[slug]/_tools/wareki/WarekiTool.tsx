@@ -8,6 +8,7 @@ import {
   ERAS,
   MAX_YEAR,
   MIN_YEAR,
+  TABLE_FROM,
   ages,
   eto,
   fromWareki,
@@ -16,11 +17,9 @@ import {
   toWareki,
   toWarekiOn,
   toWarekiParts,
-} from "@/app/play/[slug]/_tools/wareki/logic";
+} from "@/utils/wareki";
 
 const SEIREKI = "西暦";
-// 早見表に載せる最初の年
-const TABLE_FROM = 1926;
 // 入力の選択肢（新しい元号から）
 const CALENDARS = [SEIREKI, ...ERAS.map((era) => era.name).reverse()];
 const COPIED_MS = 1500;

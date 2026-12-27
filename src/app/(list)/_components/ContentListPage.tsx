@@ -10,7 +10,13 @@ import { ContentGridSkeleton, ListSummarySkeleton } from "@/app/(list)/_componen
 import { Pagination } from "@/app/(list)/_components/Pagination";
 import type { ContentType } from "@/types/content";
 import { pageMetadata } from "@/lib/seo";
-import { DEFAULT_SORT, LIST_DESCRIPTION, LIST_PAGE_SIZE, LIST_TEXT } from "@/app/(list)/_constants/list";
+import {
+  DEFAULT_SORT,
+  LIST_DESCRIPTION,
+  LIST_PAGE_SIZE,
+  LIST_SEO_TITLE,
+  LIST_TEXT,
+} from "@/app/(list)/_constants/list";
 import { buildListHref, parseListParams, type ListParams, type SearchParams } from "@/app/(list)/_utils/listParams";
 
 // 一覧の各画面（/contents・/games・/tools）の page.tsx が受け取る props
@@ -21,9 +27,9 @@ export type ListPageProps = {
 // 種類（パスで決まる。undefined はすべて）ごとの一覧画面のメタデータ
 export async function generateListMetadata(searchParams: SearchParams, type?: ContentType): Promise<Metadata> {
   const params = parseListParams(searchParams, type);
-  const text = LIST_TEXT[params.type ?? "ALL"];
+  const title = LIST_SEO_TITLE[params.type ?? "ALL"];
   return pageMetadata({
-    title: params.page > 1 ? `${text.title}（${params.page}ページ目）` : text.title,
+    title: params.page > 1 ? `${title}（${params.page}ページ目）` : title,
     description: LIST_DESCRIPTION[params.type ?? "ALL"],
     // 並び順・カテゴリの違いは同じ一覧として扱い、種類とページだけの URL を正規 URL にする
     path: buildListHref({ type: params.type, sort: DEFAULT_SORT, page: params.page }),
