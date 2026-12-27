@@ -112,9 +112,9 @@ description: ピコプラ（game-web-site）に新しいブラウザゲームや
    - 画像の URL（`previews`）と、画像で気づいたこと。サムネイルの候補がいくつあり、どれを PR に入れたか（ほかにしたいときは番号で伝えてもらう）
    - 紹介動画のリンク（`https://github.com/monosan77/game-web-site-doc-repo/blob/main/07-sns/videos/<slug>.mp4`）と、どんな場面が入っているか。**動画がないまま報告しない。** 試しても撮れなかったときだけ、試したことと理由を必ず書く
    - back-end・front-end の PR の URL。**マージは back-end → front-end の順**で、それぞれ CI が通ってからにしてもらう（back-end は下書きなので、本番に出ても誰にも見えない）
-   - マージしたあとに確かめる本番の URL
+   - マージしたあとに確かめる本番の URL（`?ga=off` を付ける）
    - 画像を見て見た目を直したくなったら、マージの前に直して撮り直し、同じ PR に push する（push の前に、PR がマージ済みでないかを確かめる。doc-repo の 05-workflow/workflow.md）
-5. **本番で確かめてもらう**: front-end がデプロイされたら、`https://pikopla.com/contents/<slug>`（詳細。下書きでも印は出ない）と `/play/<slug>`（プレイ）をスマホでも開いてもらう。直したいところがあれば、同じ流れ（front-end の修正 PR、説明なら back-end の PR）で直す
+5. **本番で確かめてもらう**: front-end がデプロイされたら、`https://pikopla.com/contents/<slug>?ga=off`（詳細。下書きでも印は出ない）と `https://pikopla.com/play/<slug>?ga=off`（プレイ）をスマホでも開いてもらう。直したいところがあれば、同じ流れ（front-end の修正 PR、説明なら back-end の PR）で直す
 6. **公開する**: back-end で `R__contents.sql` のその行の最後を `true` にする PR を作る（ブランチ名は `publish/<slug>` など）。CI が通ったらユーザーがマージする。デプロイの起動時に公開した日時が入り、試しのスコアとプレイ回数が消える。同じときに `previews` ブランチのそのゲームのフォルダを消す（`references/preview.md`「6. 公開したら消す」）
    - 一覧・ホームの新着・NEW の印・サイトマップは、ISR のキャッシュのため、遅くとも1時間で切り替わる。詳細には下書きの印を出さない（キャッシュで公開後も「下書き」と出続けたため、2026-12-07 にやめた）
 
@@ -134,7 +134,8 @@ description: ピコプラ（game-web-site）に新しいブラウザゲームや
   - push したブランチ: `https://github.com/monosan77/<リポジトリ>/tree/<ブランチ>`
   - 画面の画像: `https://github.com/monosan77/game-web-site-front-end/tree/previews/<slug>`
   - 紹介動画: `https://github.com/monosan77/game-web-site-doc-repo/blob/main/07-sns/videos/<slug>.mp4`
-  - マージしたあとに確かめるところ: `https://pikopla.com/contents/<slug>` と `https://pikopla.com/play/<slug>`
+  - マージしたあとに確かめるところ: `https://pikopla.com/contents/<slug>?ga=off` と `https://pikopla.com/play/<slug>?ga=off`
+- **ユーザーに渡す本番の URL には、必ず `?ga=off` を付ける。** 開いたブラウザがアクセス解析から外れ、ユーザーの確認が利用者の数字に混ざらない（`docs/analytics.md`）。X・YouTube の投稿など、利用者が開く URL には付けない（来てくれた人まで外れてしまう）
 
 既存のゲーム・ツールを直すとき（公開済み）は、下書きは関係ない。今までどおり同じ名前のブランチで作り、front-end → back-end の順にマージする（説明・遊び方だけなら back-end だけでよい）。
 

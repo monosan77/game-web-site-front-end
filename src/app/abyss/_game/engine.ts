@@ -3,6 +3,7 @@
 // 深淵の墓標のゲーム本体。root の中の決まった id の要素（AbyssGame.tsx が出す）を使って動く。
 // opts: { volume: 効果音 0〜100, bgm: BGM 0〜100, calm: 画面の揺れ・光を抑えるか }。初めはキー入力を受け付けない（スタート画面の間）。
 // onPause: Esc などで一時停止したとき。onTitle: 拠点の「スタート画面へ」を押したとき
+// onDive({ floor, runs }): 潜り始めたとき。onRunEnd({ result, floor }): 生還（return）・力尽きた（death）・途中でやめた（abandon）とき
 // 戻り値の stop を呼ぶと、描画の繰り返し・キー入力・大きさの監視を止める。ほかはスタート画面の設定から呼ぶ
 export function startAbyss(root, opts = {}) {
   let mapMode = opts.mapMode || "corner",
@@ -5084,9 +5085,11 @@ export function startAbyss(root, opts = {}) {
     mode = "play";
     banner(`地下 ${sf} 階`, AREAS[area].name);
     tip("move");
+    if (opts.onDive) opts.onDive({ floor: sf, runs: save.runs });
   }
   function goHome() {
     mode = "home";
+    if (opts.onRunEnd) opts.onRunEnd({ result: "return", floor });
     P.ret = 0;
     for (const d of TOOLS) save.tools[d.k] += (P.tools && P.tools[d.k]) || 0;
     save.bank += P.gold;
@@ -5110,6 +5113,7 @@ export function startAbyss(root, opts = {}) {
   function die() {
     if (bossOn && boss && !boss.dead) logBoss(boss, false);
     mode = "dead";
+    if (opts.onRunEnd) opts.onRunEnd({ result: "death", floor });
     save.deepest = Math.max(save.deepest, floor);
     save.equip = P.w;
     persist();
@@ -7287,6 +7291,7 @@ export function startAbyss(root, opts = {}) {
     // 装備中の武器は手元に残る（倒れたときと同じ）
     abandon() {
       if (mode !== "pause") return;
+      if (opts.onRunEnd) opts.onRunEnd({ result: "abandon", floor });
       save.deepest = Math.max(save.deepest, floor);
       save.equip = P.w;
       P.gold = 0;
