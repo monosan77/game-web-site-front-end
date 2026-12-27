@@ -34,6 +34,15 @@
 | `http://localhost:3000` など（開発・E2E・CI） | しない（GA4 のスクリプトも読み込まない） |
 | それ以外のドメイン | しない |
 
+| 本番でも、計測から外したブラウザ（下の「自分のアクセスを外す」） | しない |
+
+**自分のアクセスを外す**: 運営者が動作の確認で開いた分が混ざらないよう、ブラウザごとに計測から外せる。
+
+- `https://pikopla.com/?ga=off` を1回開くと、そのブラウザは次から GA4 に何も送らない（スクリプトも読み込まない）。`?ga=on` で戻る。どちらも画面の下に知らせが出る
+- スマホ・PC・ブラウザごとに1回ずつ開く。シークレットウィンドウ・SNS のアプリの中のブラウザには効かない
+- 印は `localStorage` の `playhub:analytics-off`。サイトのデータを消したときや、iPhone の Safari でしばらく開かなかったときは消えるので、もう一度 `?ga=off` を開く
+- 外す前に送った分は、GA4 から消えない。サイトの中のプレイ回数（`playCount`）は GA4 と別なので、外しても数える
+
 判定は `window.location.hostname` が `constants/site.ts` の `SITE_URL` のホスト名と同じかどうか。`www.pikopla.com` などを使い始めたら、判定も見直す。
 
 一般公開する前（Basic 認証の間）も本番のドメインなので計測される。この間のデータは、運営者自身のアクセス。
@@ -44,8 +53,10 @@
 
 | イベント名 | いつ送るか | 項目 | 送っている場所 |
 |---|---|---|---|
-| `play_content` | ゲーム・ツールのプレイ画面を開いたとき。**1回の表示で1回だけ**（ゲームのリスタートでは送らない）。本体のない「準備中」のコンテンツでは送らない | `content_slug`（例: `2048`）、`content_type`（`GAME` / `TOOL`） | `app/play/[slug]/_hooks/useRecordPlay.ts`（プレイ回数の API と同じタイミング） |
+| `play_content` | ゲーム・ツールのプレイ画面を開いたとき。**1回の表示で1回だけ**（ゲームのリスタートでは送らない）。本体のない「準備中」のコンテンツでは送らない | `content_slug`（例: `2048`）、`content_type`（`GAME` / `TOOL`） | `app/play/[slug]/_hooks/useRecordPlay.ts`（プレイ回数の API と同じタイミング）。深淵の墓標（`abyss`）は `app/abyss/_game/AbyssGame.tsx` |
 | `game_over` | ゲームが終わったとき（リスタートして遊んだ回もそのたびに送る） | `content_slug`、`score`（最終スコア・数値）、`logged_in`（ログインしているか・真偽値） | `app/play/[slug]/_components/GamePlayView.tsx` の `handleGameOver` |
+| `abyss_dive` | 深淵の墓標で、拠点から潜り始めたとき（そのたびに送る） | `start_floor`（始めた階・数値）、`run_number`（そのブラウザで何回目か・数値） | `app/abyss/_game/AbyssGame.tsx`（`engine.ts` の `onDive`） |
+| `abyss_run_end` | 深淵の墓標で、1回の探索が終わったとき。潜ったままページを閉じた回は送らない | `result`（`return` 生還 / `death` 力尽きた / `abandon` 途中でやめた）、`floor`（終わった階・数値） | `app/abyss/_game/AbyssGame.tsx`（`engine.ts` の `onRunEnd`） |
 | `guest_score_submit` | ログインせずに名前を入れてランキングに登録できたとき | `content_slug`、`score`（登録したスコア・数値） | `app/play/[slug]/_components/GamePlayView.tsx` の `handleGuestSubmit` |
 | `search` | **一覧の**検索欄で検索したとき（ヘッダーの検索欄では送らない。2.3 の `view_search_results` を参照）。Enter を押したとき、または入力が 400ms 止まって自動で検索したとき。検索語を消したときは送らない | `search_term`（検索語） | `app/(list)/_components/ContentSearchForm.tsx` の `search` |
 | `sign_up` | メールアドレスでの新規登録に成功したとき | `method`（`email`） | `components/auth/RegisterForm.tsx` |
@@ -97,7 +108,7 @@ GA4 の設定（`config`）と「拡張計測機能」で、次が自動で送�
 | 拡張計測機能の「サイト内検索」の検索パラメータ | `keyword` が含まれていること（初期設定の `q,s,search,query,keyword` に含まれる） | 検索語のパラメータ名が `keyword` のため（`constants/routes.ts` の `SEARCH_QUERY_NAME`） |
 | イベントデータの保持 | 14 か月 | 前の年と比べられるように |
 | Google シグナル | オフ | オンにすると集める情報が増え、プライバシーポリシーの追記が必要になる |
-| カスタム ディメンション（範囲: イベント） | `content_slug`・`content_type`・`metric_name`・`metric_rating` | 登録しないと、項目がレポートに出ない |
+| カスタム ディメンション（範囲: イベント） | `content_slug`・`content_type`・`metric_name`・`metric_rating`・`result`・`floor`・`run_number` | 登録しないと、項目がレポートに出ない。`floor`・`run_number` は数値だが、「どの階で何回終わったか」のように値ごとに分けて数えたいので、カスタム指標（合計する数値）ではなくこちらに登録する |
 
 ## 3. 設計
 
@@ -209,6 +220,8 @@ Next.js の `useReportWebVitals` で受け取り、`web_vitals` イベントと�
 |---|---|
 | 手元のドメインでは、Google アナリティクスを読み込まない | `localhost` で開いたとき、googletagmanager.com・google-analytics.com へのリクエストが1件もない |
 | 本番のドメインで開いたとき、ページビューとページを開いた直後のイベントが送られる | `page_view` と `play_content` が、正しい測定 ID で送られる（3.6 の取りこぼしが起きていないこと） |
+| 深淵の墓標で、開いた・潜った・途中でやめたことが送られる | `play_content`・`abyss_dive`・`abyss_run_end` と、その項目 |
+| `?ga=off` で開いたブラウザは、次から何も送らず、`?ga=on` で元に戻る | 外したあと、Google へのリクエストが1件もない |
 
 仕組み:
 
@@ -225,7 +238,7 @@ Next.js の `useReportWebVitals` で受け取り、`web_vitals` イベントと�
 5. **送る場所で `trackEvent` を呼ぶ。** 送る回数（1回だけか、毎回か）に注意する。React の effect で送るときは、開発時の StrictMode で2回走っても1回になるようにする（`useRecordPlay` の `recordedRef` を参照）
 6. **このドキュメントの「2. 仕様」を更新する**
 7. **プライバシーポリシー（`app/(legal)/privacy`）を確かめる。** 今の記載（閲覧したページ・端末の情報・おおよその地域）の範囲を超える情報を送るなら追記する
-8. **GA4 の管理画面で、新しい項目をカスタム ディメンション（数値ならカスタム指標）に登録する**
+8. **GA4 の管理画面で、新しい項目をカスタム ディメンション（値ごとに分けて見るなら数値でもこちら。合計して見る数値だけカスタム指標）に登録する**
 9. 送られることを確かめる（下の「6. 確かめ方」）。ページを開いた直後に送るイベントなら、E2E（`e2e/analytics.spec.ts`）にも足す
 
 ## 6. 確かめ方
@@ -251,7 +264,7 @@ GA4 に実際に送らないよう、`/g/collect` は `route.fulfill({ status: 2
 
 | 症状 | 確かめること |
 |---|---|
-| リアルタイムに何も出ない | 本番のドメインで開いているか。広告ブロッカーが GA4 を止めていないか。DevTools で `gtag/js` が読み込まれているか |
+| リアルタイムに何も出ない | 本番のドメインで開いているか。`?ga=off` で外したブラウザではないか。広告ブロッカーが GA4 を止めていないか。DevTools で `gtag/js` が読み込まれているか |
 | ページを開いた直後のイベントだけ出ない | `trackEvent` を経由せずに `window.gtag` を直接呼んでいないか（準備の前に呼ぶと捨てられる） |
 | 同じイベントが2回出る | effect が2回走っていないか。表示速度なら、受け取る関数を部品の中で作っていないか |
 | 画面を切り替えたときの `page_view` が出ない | GA4 の拡張計測機能の「ブラウザの履歴イベントに基づくページの変更」がオンか |

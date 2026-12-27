@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dotGothic } from "@/components/abyss/font";
+import { trackEvent } from "@/lib/analytics";
 import { createAbyssGrave, getAbyssGraves, getMyAbyssGraves, setAbyssName, takeAbyssGrave } from "@/services/abyss";
 import { startAbyss } from "./engine";
 import { PauseMenu } from "./PauseMenu";
@@ -61,6 +62,14 @@ export function AbyssGame() {
     notifyPersistRef.current = cloud.notifyPersist;
   }, [cloud.notifyPersist]);
 
+  // ほかのゲームと同じ「ゲームを開いた」を送る（開発時の StrictMode で2回走っても1回だけ）
+  const trackedRef = useRef(false);
+  useEffect(() => {
+    if (trackedRef.current) return;
+    trackedRef.current = true;
+    trackEvent("play_content", { content_slug: "abyss", content_type: "GAME" });
+  }, []);
+
   useEffect(() => {
     if (!rootRef.current) return;
     // 音量と揺れの設定は、下の effect で渡す
@@ -68,6 +77,10 @@ export function AbyssGame() {
       allowDebug: ALLOW_DEBUG,
       net: ABYSS_NET,
       onPersist: () => notifyPersistRef.current(),
+      onDive: ({ floor, runs }: { floor: number; runs: number }) =>
+        trackEvent("abyss_dive", { start_floor: floor, run_number: runs }),
+      onRunEnd: ({ result, floor }: { result: "return" | "death" | "abandon"; floor: number }) =>
+        trackEvent("abyss_run_end", { result, floor }),
       onPause: () => {
         setPaused(true);
       },
