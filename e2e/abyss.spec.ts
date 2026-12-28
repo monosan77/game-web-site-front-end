@@ -257,3 +257,16 @@ test("倉庫の下のほうの武器を選んでも、一覧のスクロール�
   await expect(rows.last()).toHaveAttribute("aria-pressed", "true");
   expect(await list.evaluate((el) => el.scrollTop)).toBe(top);
 });
+
+test("ゲームの画面を開くと、プレイ回数を1回だけ数える", async ({ page }) => {
+  const plays: number[] = [];
+  page.on("response", (response) => {
+    if (response.url().endsWith("/api/v1/contents/abyss/plays")) plays.push(response.status());
+  });
+
+  await page.goto("/abyss/play");
+  await expect(page.getByRole("button", { name: /はじめる/ })).toBeVisible();
+  await expect.poll(() => plays).toEqual([204]);
+  await page.waitForTimeout(500);
+  expect(plays).toEqual([204]);
+});

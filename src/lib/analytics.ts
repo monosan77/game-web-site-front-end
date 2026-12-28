@@ -81,6 +81,10 @@ type AnalyticsEvents = {
   abyss_run_end: { result: "return" | "death" | "abandon"; floor: number };
   // ログインせずに名前を入れてランキングに登録した
   guest_score_submit: { content_slug: string; score: number };
+  // リザルトの共有ボタンを使った（native: 端末の共有の画面で共有した / x: X の投稿画面を開いた / copy: コピーした）
+  share_result: { content_slug: string; method: "native" | "x" | "copy" };
+  // リザルトの「次に遊ぶゲーム」を押した（content_slug は遊び終わったゲーム）
+  select_next_game: { content_slug: string; next_slug: string };
   // 一覧でキーワード検索した（推奨イベント）
   search: { search_term: string };
   // メールアドレスで登録・ログインした（推奨イベント）

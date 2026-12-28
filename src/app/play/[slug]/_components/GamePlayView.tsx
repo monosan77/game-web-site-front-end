@@ -18,12 +18,15 @@ import { DEFAULT_PAUSE_KEYS, usePause } from "@/app/play/[slug]/_hooks/usePause"
 import { useRecordPlay } from "@/app/play/[slug]/_hooks/useRecordPlay";
 import { useSubmitGuestScore } from "@/app/play/[slug]/_hooks/useSubmitGuestScore";
 import { useSubmitScore } from "@/app/play/[slug]/_hooks/useSubmitScore";
+import { pickNextGames, type NextGame } from "@/app/play/[slug]/_utils/nextGames";
 import { ApiError } from "@/lib/api-client";
 import { trackEvent } from "@/lib/analytics";
 
 type GamePlayViewProps = {
   slug: string;
   title: string;
+  // リザルトの「次に遊ぶゲーム」の候補
+  nextGameCandidates: NextGame[];
 };
 
 // 盤面の最大幅。wide はヘッダー・スコア・操作説明（約17rem）を除いた画面の高さにも収める。
@@ -56,10 +59,11 @@ function toRankedSubmission(rank: number | null): ScoreSubmission {
 type GameResult = {
   score: number;
   isNewBest: boolean;
+  nextGames: NextGame[];
 };
 
 // プレイ画面の外枠（ヘッダー・スコア表示・リザルト・スコア登録）。ゲーム本体は slug で _games/registry.ts から選ぶ
-export function GamePlayView({ slug, title }: GamePlayViewProps) {
+export function GamePlayView({ slug, title, nextGameCandidates }: GamePlayViewProps) {
   const game = findGame(slug);
   const { data: me } = useMe();
   const { state: loginModal, open: openLoginModal } = useLoginModal();
@@ -96,14 +100,18 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
 
   const handleGameOver = useCallback(
     (finalScore: number) => {
-      setResult({ score: finalScore, isNewBest: finalScore > 0 && finalScore > best });
+      setResult({
+        score: finalScore,
+        isNewBest: finalScore > 0 && finalScore > best,
+        nextGames: pickNextGames(nextGameCandidates),
+      });
       setResultOpen(true);
       if (!isLoggedIn) {
         recordGuestScore(finalScore);
       }
       trackEvent("game_over", { content_slug: slug, score: finalScore, logged_in: isLoggedIn });
     },
-    [best, isLoggedIn, recordGuestScore, slug],
+    [best, isLoggedIn, nextGameCandidates, recordGuestScore, slug],
   );
 
   // ログイン済みならゲーム終了時に登録する。リザルトからメールアドレスでログインした場合も、ログインした時点で登録する
@@ -199,10 +207,13 @@ export function GamePlayView({ slug, title }: GamePlayViewProps) {
           // ログインモーダルを開いている間は重ならないよう閉じておき、閉じたら戻す
           open={resultOpen && !loginModal.open}
           onOpenChange={setResultOpen}
+          slug={slug}
+          title={title}
           score={result.score}
           isNewBest={result.isNewBest}
           isLoggedIn={isLoggedIn}
           submission={submission}
+          nextGames={result.nextGames}
           rankingHref={ROUTES.ranking(slug)}
           onPlayAgain={handleRestart}
           onRetrySubmit={() => submit(result.score)}

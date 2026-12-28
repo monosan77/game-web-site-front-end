@@ -82,6 +82,36 @@ test("ログインしていなくても、ゲームオーバーで名前を入�
   await expect(nameInput).toHaveCount(0);
 });
 
+test("リザルトから結果を共有でき、次のゲームをすぐに始められる", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await playSnakeToScore(page);
+
+  const result = page.getByRole("dialog", { name: "ゲームオーバー" });
+  await expect(result).toBeVisible({ timeout: 15_000 });
+
+  // X の投稿画面のリンクに、ゲームの名前・点・詳細画面の URL が入っている
+  const href = await result.getByRole("link", { name: "X でシェア" }).getAttribute("href");
+  const post = new URL(href!);
+  expect(post.origin).toBe("https://x.com");
+  expect(post.searchParams.get("text")).toMatch(/「スネーク」で [\d,]+ 点！/);
+  expect(post.searchParams.get("url")).toMatch(/^https:\/\/pikopla\.com\/contents\/snake\?utm_source=/);
+
+  await result.getByRole("button", { name: "結果をコピー" }).click();
+  await expect(result.getByRole("button", { name: "コピーしました" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("「スネーク」で");
+
+  // 次のゲームは3つで、今のゲームは入らない。押すと、そのままプレイ画面が開く
+  const next = result.getByRole("region", { name: "次に遊ぶゲーム" }).getByRole("link");
+  await expect(next).toHaveCount(3);
+  const paths = await next.evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  expect(new Set(paths).size).toBe(3);
+  expect(paths).not.toContain("/play/snake");
+  await next.first().click();
+  await expect(page).toHaveURL(new RegExp(`${paths[0]}$`));
+  await expect(result).toHaveCount(0);
+  await expect(page.getByTestId("game-body")).toBeVisible();
+});
+
 test("ログインしていないとき、0点ならランキングに登録する欄を出さない", async ({ page }) => {
   await playSnakeToZero(page);
 
@@ -89,4 +119,5 @@ test("ログインしていないとき、0点ならランキングに登録す�
   await expect(result).toBeVisible({ timeout: 15_000 });
   await expect(result.getByText("0点はランキングに登録されません")).toBeVisible();
   await expect(result.getByRole("textbox", { name: "ランキングに登録しますか？" })).toHaveCount(0);
+  await expect(result.getByRole("link", { name: "X でシェア" })).toHaveCount(0);
 });
