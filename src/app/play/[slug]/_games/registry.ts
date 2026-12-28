@@ -616,6 +616,24 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "うきが沈んだら画面を押して合わせる ・ 押している間だけ巻く",
     },
   },
+  "picture-logic": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/pictureLogic/PictureLogicGame").then((mod) => mod.PictureLogicGame),
+      {
+        ssr: false,
+      },
+    ),
+    // タイムで点が決まるので一時停止できる（止めている間は盤と数字を隠す）。スペースは塗るのに使う
+    pausable: true,
+    pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer:
+        "クリック・ドラッグで塗る ・ 右クリックで× ・ 矢印キーで動いてスペースで塗る / X で× ・ P キーで一時停止",
+      touch: "マスをタップ・なぞって塗る ・ 下のボタンで「塗る」と「× 印を付ける」を切り替え",
+    },
+  },
 };
 
 export function findGame(slug: string): GameDefinition | undefined {

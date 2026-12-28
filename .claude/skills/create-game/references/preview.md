@@ -65,6 +65,8 @@ PORT=3000 sh scripts/start-standalone.sh   # バックグラウンドで
 
 手元では、ユーザーが dev サーバー（3000番）を動かしているので、`PORT=3100` で起動し、`BASE_URL=http://localhost:3100` を付けて撮る。終わったら止める。
 
+クラウドでは、撮るコマンドの先頭に `PW_CHROMIUM=/opt/pw-browsers/chromium` を付ける（入っているブラウザを使う）。
+
 Playwright のブラウザが入っていなければ、`npx playwright install chromium` で入れる。**クラウドでダウンロードできなかったら、撮らずにそのことを報告する**（CI で撮る仕組みを足すかをユーザーと相談する）。
 
 ### シナリオを書く
