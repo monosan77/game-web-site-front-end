@@ -535,6 +535,24 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "キーパッドで答えを打つ（桁がそろうと自動で判定）",
     },
   },
+  "odd-one-out": {
+    component: dynamic(
+      () => import("@/app/play/[slug]/_games/oddOneOut/OddOneOutGame").then((mod) => mod.OddOneOutGame),
+      {
+        ssr: false,
+      },
+    ),
+    // 制限時間で進むので一時停止できる（止めている間はマスの中を隠す）
+    pausable: true,
+    // スペースは、キーボードでマスを押すのに使う
+    pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "1つだけ違うマスをクリック ・ P キーで一時停止",
+      touch: "1つだけ違うマスをタップ",
+    },
+  },
   "oboete-touch": {
     component: dynamic(
       () => import("@/app/play/[slug]/_games/oboeteTouch/OboeteTouchGame").then((mod) => mod.OboeteTouchGame),
