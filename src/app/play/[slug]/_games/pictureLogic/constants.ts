@@ -9,12 +9,18 @@ export type SizeInfo = {
   targetSeconds: number;
   // 数字の欄の幅（マス何個ぶんか）。いちばん数字の多い列が入る大きさ
   hintSpan: number;
+  // 数字の文字の大きさ（1マスに対する割合）
+  hintFont: number;
+  // タッチ操作のときに出す「拡大」で、一度に見せるマス数。出さない大きさは省く
+  zoomSpan?: number;
 };
 
 export const SIZES: SizeInfo[] = [
-  { size: 5, name: "かんたん", rank: 1, targetSeconds: 180, hintSpan: 1.6 },
-  { size: 8, name: "ふつう", rank: 2, targetSeconds: 480, hintSpan: 2.2 },
-  { size: 10, name: "むずかしい", rank: 3, targetSeconds: 900, hintSpan: 2.6 },
+  { size: 5, name: "かんたん", rank: 1, targetSeconds: 180, hintSpan: 1.6, hintFont: 0.44 },
+  { size: 8, name: "ふつう", rank: 2, targetSeconds: 480, hintSpan: 2.2, hintFont: 0.44 },
+  { size: 10, name: "むずかしい", rank: 3, targetSeconds: 900, hintSpan: 2.6, hintFont: 0.44 },
+  // スマホでは1マスが約20pxと小さいので、数字を大きめにし、10×10 と同じくらいの大きさに拡大できるようにする
+  { size: 15, name: "とてもむずかしい", rank: 4, targetSeconds: 1800, hintSpan: 3.1, hintFont: 0.56, zoomSpan: 10 },
 ];
 
 // 大きさ1段ぶんの点。段ごとに点の範囲を分け、大きい絵を解いた人がかならず上の順位になる

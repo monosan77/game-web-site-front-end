@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, type PointerEvent, type ReactNode } from "react";
-import { Brush, X } from "lucide-react";
+import { useRef, type ComponentProps, type PointerEvent, type ReactNode } from "react";
+import { Brush, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Text } from "@/components/ui/Text";
 import { cn } from "@/lib/utils";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
+import type { GridCell } from "@/app/play/[slug]/_games/useGridPointer";
 import { useGridTrace } from "@/app/play/[slug]/_games/useGridTrace";
 import {
   BASE_POINTS,
@@ -23,7 +24,7 @@ import {
   type Mark,
   type Puzzle,
 } from "@/app/play/[slug]/_games/pictureLogic/logic";
-import { usePictureLogic } from "@/app/play/[slug]/_games/pictureLogic/usePictureLogic";
+import { usePictureLogic, type ZoomView } from "@/app/play/[slug]/_games/pictureLogic/usePictureLogic";
 
 const MARK_LABELS: Record<Mark, string> = { 0: "空き", 1: "塗った", 2: "×印", 3: "塗り間違い" };
 
@@ -96,7 +97,7 @@ function SizeSelect({ current, onStart }: { current: number; onStart: (size: num
 
 export function PictureLogicGame(props: GameProps) {
   const game = usePictureLogic(props);
-  const { phase, info, puzzle, marks, tool, setTool, mistakes, elapsed, result, canPlay } = game;
+  const { phase, info, puzzle, marks, tool, setTool, zoom, setZoom, mistakes, elapsed, result, canPlay } = game;
 
   if (phase === "select" || !puzzle) {
     return (
@@ -108,7 +109,13 @@ export function PictureLogicGame(props: GameProps) {
 
   return (
     // 盤とボタンが画面の高さに収まるよう幅を絞り、スマホは幅いっぱいに使う
-    <div className="mx-auto flex w-full max-w-[max(260px,calc(100dvh_-_19rem))] flex-col gap-2 select-none pointer-coarse:max-sm:max-w-none short:max-w-[max(240px,calc(100dvh_-_16rem))] short:gap-1.5">
+    <div
+      className={cn(
+        "mx-auto flex w-full max-w-[max(260px,calc(100dvh_-_19rem))] flex-col gap-2 select-none pointer-coarse:max-sm:max-w-none short:gap-1.5",
+        // マスの小さい盤は、スマホの横向きでは高さに合わせず、押せる大きさを残す（ボタンまでは画面を動かして使う）
+        info.zoomSpan ? "short:max-w-[360px]" : "short:max-w-[max(240px,calc(100dvh_-_16rem))]",
+      )}
+    >
       <div className="flex items-center justify-between gap-2 text-sm whitespace-nowrap max-sm:text-xs">
         <span className="font-bold">
           {info.size}×{info.size} <span className="text-muted-foreground short:hidden">{info.name}</span>
@@ -141,13 +148,30 @@ export function PictureLogicGame(props: GameProps) {
           </span>
         </div>
       ) : (
-        <div className="grid h-14 grid-cols-2 gap-2" role="group" aria-label="塗るか×印か">
-          <ToolButton active={tool === "fill"} disabled={!canPlay} label="塗る" onClick={() => setTool("fill")}>
-            <Brush className="size-5" />
-          </ToolButton>
-          <ToolButton active={tool === "cross"} disabled={!canPlay} label="印を付ける" onClick={() => setTool("cross")}>
-            <X className="size-5" />
-          </ToolButton>
+        <div className="flex h-14 gap-2">
+          <div className="grid flex-1 grid-cols-2 gap-2" role="group" aria-label="塗るか×印か">
+            <ToolButton
+              stacked={Boolean(info.zoomSpan)}
+              active={tool === "fill"}
+              disabled={!canPlay}
+              label="塗る"
+              onClick={() => setTool("fill")}
+            >
+              <Brush className="size-5" />
+            </ToolButton>
+            <ToolButton
+              stacked={Boolean(info.zoomSpan)}
+              active={tool === "cross"}
+              disabled={!canPlay}
+              label="印を付ける"
+              onClick={() => setTool("cross")}
+            >
+              <X className="size-5" />
+            </ToolButton>
+          </div>
+          {info.zoomSpan && (
+            <ZoomControls zoom={zoom} edge={info.size - info.zoomSpan} disabled={!canPlay} onChange={setZoom} />
+          )}
         </div>
       )}
     </div>
@@ -162,15 +186,22 @@ type BoardProps = {
 };
 
 function Board({ game, puzzle, marks, hidden }: BoardProps) {
-  const { info, phase, cursor, setCursor, mistakeCell } = game;
+  const { info, phase, cursor, setCursor, zoom, mistakeCell } = game;
   const { size } = puzzle;
+  // 見せるマス。拡大中は盤の一部だけになる（数字は、見えている行・列の全部のマスの分を出す）
+  const span = (zoom && info.zoomSpan) || size;
+  const top = zoom?.row ?? 0;
+  const left = zoom?.col ?? 0;
+  const rows = Array.from({ length: span }, (_, i) => top + i);
+  const cols = Array.from({ length: span }, (_, i) => left + i);
+  const toCell = (cell: GridCell) => ({ row: cell.row + top, col: cell.col + left });
   const cellsRef = useRef<HTMLDivElement>(null);
   const trace = useGridTrace({
-    rows: size,
-    cols: size,
+    rows: span,
+    cols: span,
     targetRef: cellsRef,
-    onStart: game.strokeStart,
-    onEnter: game.strokeEnter,
+    onStart: (cell, secondary) => game.strokeStart(toCell(cell), secondary),
+    onEnter: (cell) => game.strokeEnter(toCell(cell)),
     onEnd: game.strokeEnd,
     allowSecondary: true,
   });
@@ -181,16 +212,15 @@ function Board({ game, puzzle, marks, hidden }: BoardProps) {
 
   const cleared = phase === "cleared";
   // 1マスの大きさ（盤全体の幅に対する %）。数字の文字の大きさにも使う
-  const unit = 100 / (size + info.hintSpan);
+  const unit = 100 / (span + info.hintSpan);
   const band = unit * info.hintSpan;
-  const lines = Array.from({ length: size }, (_, i) => i);
   const hintClass = (done: boolean, active: boolean) =>
     cn(
       "flex items-center justify-end rounded-sm leading-none font-bold tabular-nums transition-colors",
       done ? "text-slate-300" : "text-slate-700",
       active && !done && "bg-sky-200",
     );
-  const fontSize = `${unit * 0.44}cqw`;
+  const fontSize = `${unit * info.hintFont}cqw`;
 
   return (
     <div
@@ -205,9 +235,9 @@ function Board({ game, puzzle, marks, hidden }: BoardProps) {
         {/* 上の数字（列）と左の数字（行） */}
         <div
           className="absolute top-0 right-0 grid"
-          style={{ left: `${band}%`, height: `${band}%`, gridTemplateColumns: `repeat(${size}, 1fr)`, fontSize }}
+          style={{ left: `${band}%`, height: `${band}%`, gridTemplateColumns: `repeat(${span}, 1fr)`, fontSize }}
         >
-          {lines.map((col) => (
+          {cols.map((col) => (
             <div
               key={col}
               aria-label={`${col + 1}列目 ${puzzle.colHints[col].join(" ")}`}
@@ -222,9 +252,9 @@ function Board({ game, puzzle, marks, hidden }: BoardProps) {
         </div>
         <div
           className="absolute bottom-0 left-0 grid"
-          style={{ top: `${band}%`, width: `${band}%`, gridTemplateRows: `repeat(${size}, 1fr)`, fontSize }}
+          style={{ top: `${band}%`, width: `${band}%`, gridTemplateRows: `repeat(${span}, 1fr)`, fontSize }}
         >
-          {lines.map((row) => (
+          {rows.map((row) => (
             <div
               key={row}
               aria-label={`${row + 1}行目 ${puzzle.rowHints[row].join(" ")}`}
@@ -249,8 +279,8 @@ function Board({ game, puzzle, marks, hidden }: BoardProps) {
         style={{
           top: cleared ? 0 : `${band}%`,
           left: cleared ? 0 : `${band}%`,
-          gridTemplateColumns: `repeat(${size}, 1fr)`,
-          gridTemplateRows: `repeat(${size}, 1fr)`,
+          gridTemplateColumns: `repeat(${span}, 1fr)`,
+          gridTemplateRows: `repeat(${span}, 1fr)`,
           backgroundColor: cleared ? PICTURE_BACKGROUND : undefined,
         }}
         onPointerDown={primaryOnly(trace.onPointerDown)}
@@ -260,65 +290,137 @@ function Board({ game, puzzle, marks, hidden }: BoardProps) {
         onPointerLeave={() => setCursor(null)}
         onContextMenu={(event) => event.preventDefault()}
       >
-        {puzzle.cells.map((color, cell) => {
-          const row = Math.floor(cell / size);
-          const col = cell % size;
-          const mark = hidden ? 0 : marks[cell];
-          const filled = mark === FILLED;
-          const current = !cleared && cursor?.row === row && cursor.col === col;
+        {rows.flatMap((row) =>
+          cols.map((col) => {
+            const cell = row * size + col;
+            const color = puzzle.cells[cell];
+            const mark = hidden ? 0 : marks[cell];
+            const filled = mark === FILLED;
+            const current = !cleared && cursor?.row === row && cursor.col === col;
+            return (
+              <div
+                key={cell}
+                role="img"
+                aria-label={`${row + 1}行${col + 1}列 ${MARK_LABELS[mark]}`}
+                data-mark={mark}
+                onPointerEnter={(event) => {
+                  if (event.pointerType === "mouse" && game.canPlay) setCursor({ row, col });
+                }}
+                className={cn(
+                  "relative flex items-center justify-center",
+                  !cleared && "border-t border-l border-slate-300",
+                  // 10×10 と 15×15 は、数えやすいように5マスごとの線を太くする
+                  !cleared && size >= 10 && row > top && row % 5 === 0 && "border-t-2 border-t-slate-500",
+                  !cleared && size >= 10 && col > left && col % 5 === 0 && "border-l-2 border-l-slate-500",
+                  !cleared && !filled && (cursor?.row === row || cursor?.col === col) && "bg-sky-50",
+                  mark === WRONG && !cleared && "bg-red-100",
+                )}
+              >
+                {filled && (
+                  <span
+                    className={cn(
+                      "absolute transition-all duration-500 motion-reduce:transition-none",
+                      cleared
+                        ? "-inset-[0.5px]"
+                        : "inset-[4%] animate-[tile-pop_160ms_ease-out] rounded-[12%] motion-reduce:animate-none",
+                    )}
+                    style={{
+                      backgroundColor: cleared ? PALETTE[color] : PALETTE.k,
+                      // 左上から順に色が付く
+                      transitionDelay: cleared ? `${(row + col) * (600 / size)}ms` : undefined,
+                    }}
+                  />
+                )}
+                {!cleared && (mark === CROSS || mark === WRONG) && (
+                  <X
+                    aria-hidden
+                    className={cn(
+                      "size-[62%]",
+                      mark === WRONG ? "animate-shake text-red-500 motion-reduce:animate-none" : "text-slate-300",
+                    )}
+                  />
+                )}
+                {!cleared && mark === WRONG && mistakeCell === cell && (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute bottom-full z-10 animate-score-gain text-sm font-extrabold whitespace-nowrap text-red-600"
+                  >
+                    +{MISTAKE_PENALTY_SECONDS}秒
+                  </span>
+                )}
+                {current && (
+                  <span className="pointer-events-none absolute inset-0 z-10 ring-2 ring-sky-500 ring-inset" />
+                )}
+              </div>
+            );
+          }),
+        )}
+      </div>
+    </div>
+  );
+}
+
+type PadButtonProps = Omit<ComponentProps<"button">, "type" | "onClick" | "onPointerUp"> & { onPress: () => void };
+
+// 盤のすぐ下に置くボタン。盤をなぞった直後にタップすると、ブラウザが click を出さないことがある（スクロールの勢いを
+// 止めるタップとみなされる）ので、指・ペンでは離したときに反応し、そのあとに来る click は無視する
+function PadButton({ onPress, className, ...props }: PadButtonProps) {
+  const releasedAtRef = useRef(-Infinity);
+  return (
+    <button
+      type="button"
+      onPointerUp={(event) => {
+        if (event.pointerType === "mouse" || !event.isPrimary) return;
+        releasedAtRef.current = event.timeStamp;
+        onPress();
+      }}
+      onClick={(event) => {
+        if (event.timeStamp - releasedAtRef.current > 500) onPress();
+      }}
+      className={cn("touch-manipulation", className)}
+      {...props}
+    />
+  );
+}
+
+type ZoomControlsProps = {
+  zoom: ZoomView | null;
+  // 右・下の端を見せるときの、左上のマス
+  edge: number;
+  disabled: boolean;
+  onChange: (zoom: ZoomView | null) => void;
+};
+
+// マスが小さい盤の「拡大」と、見る場所（左上・右上・左下・右下）の切り替え。マウスでは要らないので、タッチ操作だけに出す
+function ZoomControls({ zoom, edge, disabled, onChange }: ZoomControlsProps) {
+  const corners = [
+    { label: "左上", row: 0, col: 0 },
+    { label: "右上", row: 0, col: edge },
+    { label: "左下", row: edge, col: 0 },
+    { label: "右下", row: edge, col: edge },
+  ];
+  return (
+    <div className="hidden gap-2 pointer-coarse:flex">
+      <PadButton
+        disabled={disabled}
+        onPress={() => onChange(zoom ? null : { row: 0, col: 0 })}
+        className="flex w-14 flex-col items-center justify-center gap-0.5 rounded-2xl bg-muted text-xs font-bold disabled:opacity-40"
+      >
+        {zoom ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}
+        {zoom ? "全体" : "拡大"}
+      </PadButton>
+      <div className="grid w-16 grid-cols-2 gap-1" role="group" aria-label="拡大する場所">
+        {corners.map(({ label, row, col }) => {
+          const active = zoom?.row === row && zoom.col === col;
           return (
-            <div
-              key={cell}
-              role="img"
-              aria-label={`${row + 1}行${col + 1}列 ${MARK_LABELS[mark]}`}
-              data-mark={mark}
-              onPointerEnter={(event) => {
-                if (event.pointerType === "mouse" && game.canPlay) setCursor({ row, col });
-              }}
-              className={cn(
-                "relative flex items-center justify-center",
-                !cleared && "border-t border-l border-slate-300",
-                // 10×10 は、数えやすいように真ん中の線を太くする
-                !cleared && size === 10 && row === 5 && "border-t-2 border-t-slate-500",
-                !cleared && size === 10 && col === 5 && "border-l-2 border-l-slate-500",
-                !cleared && !filled && (cursor?.row === row || cursor?.col === col) && "bg-sky-50",
-                mark === WRONG && !cleared && "bg-red-100",
-              )}
-            >
-              {filled && (
-                <span
-                  className={cn(
-                    "absolute transition-all duration-500 motion-reduce:transition-none",
-                    cleared
-                      ? "-inset-[0.5px]"
-                      : "inset-[4%] animate-[tile-pop_160ms_ease-out] rounded-[12%] motion-reduce:animate-none",
-                  )}
-                  style={{
-                    backgroundColor: cleared ? PALETTE[color] : PALETTE.k,
-                    // 左上から順に色が付く
-                    transitionDelay: cleared ? `${(row + col) * (600 / size)}ms` : undefined,
-                  }}
-                />
-              )}
-              {!cleared && (mark === CROSS || mark === WRONG) && (
-                <X
-                  aria-hidden
-                  className={cn(
-                    "size-[62%]",
-                    mark === WRONG ? "animate-shake text-red-500 motion-reduce:animate-none" : "text-slate-300",
-                  )}
-                />
-              )}
-              {!cleared && mark === WRONG && mistakeCell === cell && (
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute bottom-full z-10 animate-score-gain text-sm font-extrabold whitespace-nowrap text-red-600"
-                >
-                  +{MISTAKE_PENALTY_SECONDS}秒
-                </span>
-              )}
-              {current && <span className="pointer-events-none absolute inset-0 z-10 ring-2 ring-sky-500 ring-inset" />}
-            </div>
+            <PadButton
+              key={label}
+              disabled={disabled}
+              aria-label={`${label}を拡大`}
+              aria-pressed={active}
+              onPress={() => onChange({ row, col })}
+              className={cn("rounded-md transition-colors disabled:opacity-40", active ? "bg-primary" : "bg-slate-300")}
+            />
           );
         })}
       </div>
@@ -326,24 +428,32 @@ function Board({ game, puzzle, marks, hidden }: BoardProps) {
   );
 }
 
-type ToolButtonProps = { active: boolean; disabled: boolean; label: string; onClick: () => void; children: ReactNode };
+type ToolButtonProps = {
+  stacked: boolean;
+  active: boolean;
+  disabled: boolean;
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+};
 
-function ToolButton({ active, disabled, label, onClick, children }: ToolButtonProps) {
+function ToolButton({ stacked, active, disabled, label, onClick, children }: ToolButtonProps) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
+    <PadButton
+      onPress={onClick}
       // マウスで押したあとにフォーカスが残ると、一時停止の P キーが効かなくなるため
       onMouseDown={(event) => event.preventDefault()}
       disabled={disabled}
       aria-pressed={active}
       className={cn(
         "flex items-center justify-center gap-2 rounded-2xl text-base font-bold transition-colors disabled:opacity-40",
+        // 「拡大」と並ぶときは幅が狭いので、文字をアイコンの下に置く
+        stacked && "pointer-coarse:flex-col pointer-coarse:gap-0.5 pointer-coarse:text-xs",
         active ? "bg-primary text-primary-foreground" : "bg-muted text-foreground hover:bg-muted/70",
       )}
     >
       {children}
       {label}
-    </button>
+    </PadButton>
   );
 }

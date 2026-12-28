@@ -40,6 +40,9 @@ type Stroke = {
   painted: number;
 };
 
+// 盤のうち、見せているところ。拡大していなければ null（row・col は左上のマス）
+export type ZoomView = { row: number; col: number };
+
 const TIMER_TICK_MS = 200;
 const KEY_STEPS: Record<string, [number, number]> = {
   ArrowUp: [-1, 0],
@@ -59,6 +62,7 @@ export function usePictureLogic({ onScoreChange, onGameOver, paused }: GameProps
   const [tool, setTool] = useState<Tool>("fill");
   // 今いるマス。行と列の数字を目立たせる
   const [cursor, setCursor] = useState<GridCell | null>(null);
+  const [zoom, setZoom] = useState<ZoomView | null>(null);
   const [mistakes, setMistakes] = useState(0);
   const mistakesRef = useRef(0);
   const [mistakeCell, setMistakeCell] = useState<number | null>(null);
@@ -140,6 +144,7 @@ export function usePictureLogic({ onScoreChange, onGameOver, paused }: GameProps
         const score = scoreFor(info, Math.floor(elapsedRef.current / 1000), mistakesRef.current);
         setResult(score);
         setCursor(null);
+        setZoom(null);
         setPhase("cleared");
         playClear();
         callbacksRef.current.onScoreChange(score.total);
@@ -217,11 +222,16 @@ export function usePictureLogic({ onScoreChange, onGameOver, paused }: GameProps
       const step = KEY_STEPS[event.key];
       if (step) {
         event.preventDefault();
-        setCursor((prev) =>
-          prev
-            ? { row: (prev.row + step[0] + size) % size, col: (prev.col + step[1] + size) % size }
-            : { row: 0, col: 0 },
-        );
+        const next = cursor
+          ? { row: (cursor.row + step[0] + size) % size, col: (cursor.col + step[1] + size) % size }
+          : { row: 0, col: 0 };
+        setCursor(next);
+        // 拡大中に見えていないマスへ動いたら、見えるところへずらす
+        const span = info.zoomSpan;
+        if (zoom && span) {
+          const shift = (from: number, at: number) => (at < from ? 0 : at >= from + span ? size - span : from);
+          setZoom({ row: shift(zoom.row, next.row), col: shift(zoom.col, next.col) });
+        }
         return;
       }
       const painting = event.key === " " || event.key === "Enter";
@@ -235,7 +245,7 @@ export function usePictureLogic({ onScoreChange, onGameOver, paused }: GameProps
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [canPlay, crossCell, cursor, paintCell, puzzle]);
+  }, [canPlay, crossCell, cursor, info, paintCell, puzzle, zoom]);
 
   return {
     phase,
@@ -246,6 +256,8 @@ export function usePictureLogic({ onScoreChange, onGameOver, paused }: GameProps
     setTool,
     cursor,
     setCursor,
+    zoom,
+    setZoom,
     mistakes,
     mistakeCell,
     elapsed,
