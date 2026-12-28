@@ -29,9 +29,9 @@ const source = readFileSync(
   new URL("../../../../src/app/play/[slug]/_games/pictureLogic/pictures.ts", import.meta.url),
   "utf8",
 );
-const pictures = [...source.matchAll(/p\(\s*"([^"]+)",\s*"([^"]+)"/g)].map(([, name, rows]) => ({
+const pictures = [...source.matchAll(/p\(\s*"([^"]+)",\s*["`]([^"`]+)["`]/g)].map(([, name, rows]) => ({
   name,
-  rows: rows.split(" "),
+  rows: rows.trim().split(/\s+/),
 }));
 const hintsOf = (line) => [...line.matchAll(/[a-z]+/g)].map((m) => m[0].length).join(" ") || "0";
 
