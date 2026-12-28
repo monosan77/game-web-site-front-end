@@ -59,6 +59,8 @@
 | `abyss_dive` | 深淵の墓標で、拠点から潜り始めたとき（そのたびに送る） | `start_floor`（始めた階・数値）、`run_number`（そのブラウザで何回目か・数値） | `app/abyss/_game/AbyssGame.tsx`（`engine.ts` の `onDive`） |
 | `abyss_run_end` | 深淵の墓標で、1回の探索が終わったとき。潜ったままページを閉じた回は送らない | `result`（`return` 生還 / `death` 力尽きた / `abandon` 途中でやめた）、`floor`（終わった階・数値） | `app/abyss/_game/AbyssGame.tsx`（`engine.ts` の `onRunEnd`） |
 | `guest_score_submit` | ログインせずに名前を入れてランキングに登録できたとき | `content_slug`、`score`（登録したスコア・数値） | `app/play/[slug]/_components/GamePlayView.tsx` の `handleGuestSubmit` |
+| `share_result` | リザルトで、結果を共有したとき。端末の共有の画面を閉じただけのときは送らない。X は投稿画面を開いたときに送る（投稿したかは分からない） | `content_slug`、`method`（`native` 端末の共有の画面 / `x` / `copy`） | `app/play/[slug]/_components/ShareResult.tsx` |
+| `select_next_game` | リザルトの「次に遊ぶゲーム」を押したとき | `content_slug`（遊び終わったゲーム）、`next_slug`（選んだゲーム） | `app/play/[slug]/_components/NextGames.tsx` |
 | `search` | **一覧の**検索欄で検索したとき（ヘッダーの検索欄では送らない。2.3 の `view_search_results` を参照）。Enter を押したとき、または入力が 400ms 止まって自動で検索したとき。検索語を消したときは送らない | `search_term`（検索語） | `app/(list)/_components/ContentSearchForm.tsx` の `search` |
 | `sign_up` | メールアドレスでの新規登録に成功したとき | `method`（`email`） | `components/auth/RegisterForm.tsx` |
 | `login` | メールアドレスでのログインに成功したとき | `method`（`email`） | `components/auth/LoginForm.tsx` |
@@ -75,6 +77,8 @@
 | `metric_rating` | `good` / `needs-improvement` / `poor`（Google の基準での評価） |
 
 `FCP`・`TTFB` はページを開いてすぐ、`LCP`・`CLS`・`INP` は操作したときやページを離れる（タブを隠す）ときに送られる。
+
+共有した URL には `utm_source=result_share`・`utm_medium=social` を付けている（`app/play/[slug]/_utils/shareResult.ts`）。共有から来た人は、GA4 の流入元のレポートで見られる。
 
 **注意（検索語）**: 入力が 400ms 止まると自動で検索するため、`search_term` には入力途中の言葉（「スネ」など）が少し混ざることがある。
 
@@ -109,7 +113,7 @@ GA4 の設定（`config`）と「拡張計測機能」で、次が自動で送�
 | 拡張計測機能の「サイト内検索」の検索パラメータ | `keyword` が含まれていること（初期設定の `q,s,search,query,keyword` に含まれる） | 検索語のパラメータ名が `keyword` のため（`constants/routes.ts` の `SEARCH_QUERY_NAME`） |
 | イベントデータの保持 | 14 か月 | 前の年と比べられるように |
 | Google シグナル | オフ | オンにすると集める情報が増え、プライバシーポリシーの追記が必要になる |
-| カスタム ディメンション（範囲: イベント） | `content_slug`・`content_type`・`metric_name`・`metric_rating`・`result`・`floor`・`run_number` | 登録しないと、項目がレポートに出ない。`floor`・`run_number` は数値だが、「どの階で何回終わったか」のように値ごとに分けて数えたいので、カスタム指標（合計する数値）ではなくこちらに登録する |
+| カスタム ディメンション（範囲: イベント） | `content_slug`・`content_type`・`metric_name`・`metric_rating`・`result`・`floor`・`run_number`・`method`・`next_slug` | 登録しないと、項目がレポートに出ない。`floor`・`run_number` は数値だが、「どの階で何回終わったか」のように値ごとに分けて数えたいので、カスタム指標（合計する数値）ではなくこちらに登録する |
 
 ## 3. 設計
 

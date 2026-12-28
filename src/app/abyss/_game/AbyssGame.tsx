@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { dotGothic } from "@/components/abyss/font";
 import { trackEvent } from "@/lib/analytics";
 import { createAbyssGrave, getAbyssGraves, getMyAbyssGraves, setAbyssName, takeAbyssGrave } from "@/services/abyss";
+import { recordPlay } from "@/services/contents";
 import { startAbyss } from "./engine";
 import { PauseMenu } from "./PauseMenu";
 import { type AbyssRecord, TitleScreen } from "./TitleScreen";
@@ -62,11 +63,12 @@ export function AbyssGame() {
     notifyPersistRef.current = cloud.notifyPersist;
   }, [cloud.notifyPersist]);
 
-  // ほかのゲームと同じ「ゲームを開いた」を送る（開発時の StrictMode で2回走っても1回だけ）
+  // ほかのゲームと同じように、プレイ回数を数え、「ゲームを開いた」を送る。数えられなくても遊べるので、失敗は無視する（開発時の StrictMode で2回走っても1回だけ）
   const trackedRef = useRef(false);
   useEffect(() => {
     if (trackedRef.current) return;
     trackedRef.current = true;
+    recordPlay("abyss").catch(() => {});
     trackEvent("play_content", { content_slug: "abyss", content_type: "GAME" });
   }, []);
 

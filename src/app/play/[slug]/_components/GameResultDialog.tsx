@@ -9,7 +9,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { cn } from "@/lib/utils";
+import { NextGames } from "@/app/play/[slug]/_components/NextGames";
+import { ShareResult } from "@/app/play/[slug]/_components/ShareResult";
 import { GUEST_NAME_MAX_LENGTH, readGuestName } from "@/app/play/[slug]/_hooks/useSubmitGuestScore";
+import type { NextGame } from "@/app/play/[slug]/_utils/nextGames";
 
 // スコア登録の状況。guest は未ログインでまだ登録していない（名前を入れて登録するか選ぶ）。error は前回の登録に失敗したときの案内。
 // unranked は0点でランキングに載らないとき
@@ -23,10 +26,13 @@ export type ScoreSubmission =
 type GameResultDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  slug: string;
+  title: string;
   score: number;
   isNewBest: boolean;
   isLoggedIn: boolean;
   submission: ScoreSubmission;
+  nextGames: NextGame[];
   rankingHref: string;
   onPlayAgain: () => void;
   onRetrySubmit: () => void;
@@ -149,10 +155,13 @@ function LoginInvitation({ onEmailLogin }: Pick<GameResultDialogProps, "onEmailL
 export function GameResultDialog({
   open,
   onOpenChange,
+  slug,
+  title,
   score,
   isNewBest,
   isLoggedIn,
   submission,
+  nextGames,
   rankingHref,
   onPlayAgain,
   onRetrySubmit,
@@ -169,9 +178,9 @@ export function GameResultDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent ref={popupRef} initialFocus={initialFocus} className="max-w-[420px] px-6 py-8 sm:px-8">
-        <div className="flex flex-col items-center gap-5 text-center">
-          <div className="flex flex-col items-center gap-2">
+      <DialogContent ref={popupRef} initialFocus={initialFocus} className="max-w-[420px] px-6 py-6 sm:px-8">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="flex flex-col items-center gap-1.5">
             <DialogTitle className="text-2xl font-bold text-foreground">ゲームオーバー</DialogTitle>
             <DialogDescription className="sr-only">今回のスコアは {score} 点です。</DialogDescription>
             <Text variant="label" tone="muted">
@@ -219,6 +228,10 @@ export function GameResultDialog({
               {showGuestForm ? "ランキング" : "ランキングを見る"}
             </Link>
           </div>
+
+          {score > 0 && <ShareResult slug={slug} title={title} score={score} />}
+
+          {nextGames.length > 0 && <NextGames slug={slug} games={nextGames} />}
 
           {!isLoggedIn && <LoginInvitation onEmailLogin={onEmailLogin} />}
         </div>

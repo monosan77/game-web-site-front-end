@@ -7,6 +7,7 @@ import { ROUTES } from "@/constants/routes";
 import { pageMetadata } from "@/lib/seo";
 import { GamePlayView } from "@/app/play/[slug]/_components/GamePlayView";
 import { ToolPlayView } from "@/app/play/[slug]/_components/ToolPlayView";
+import { toNextGameCandidates } from "@/app/play/[slug]/_utils/nextGames";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -53,5 +54,14 @@ export default async function PlayPage({ params }: PageProps) {
   if (content.type === "TOOL") {
     return <ToolPlayView slug={content.slug} title={content.title} />;
   }
-  return <GamePlayView slug={content.slug} title={content.title} />;
+  const nextGameCandidates = toNextGameCandidates(await getAllContents(), content.slug, content.category.slug);
+  return (
+    // リザルトから次のゲームへ移ったとき、前のゲームのスコアなどが残らないよう key で作り直す
+    <GamePlayView
+      key={content.slug}
+      slug={content.slug}
+      title={content.title}
+      nextGameCandidates={nextGameCandidates}
+    />
+  );
 }

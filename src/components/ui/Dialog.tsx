@@ -29,11 +29,12 @@ function DialogContent({
         data-slot="dialog-backdrop"
         className="fixed inset-0 z-50 bg-foreground/30 backdrop-blur-xl transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0"
       />
-      <DialogPrimitive.Viewport className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto px-4 py-8">
+      {/* 縦の中央寄せは中身の my-auto で行う。items-center だと、画面より高いときに上がはみ出して、スクロールしても見えない */}
+      <DialogPrimitive.Viewport className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-4 py-8 max-sm:py-4">
         <DialogPrimitive.Popup
           data-slot="dialog-content"
           className={cn(
-            "relative w-full rounded-3xl bg-background shadow-xl outline-none transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
+            "relative my-auto w-full rounded-3xl bg-background shadow-xl outline-none transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
             className,
           )}
           {...props}
