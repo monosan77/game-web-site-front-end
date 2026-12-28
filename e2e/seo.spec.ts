@@ -124,6 +124,10 @@ test("検索結果に出るタイトルに、探されている言葉が入っ�
     ["/tools", /^無料オンラインツール一覧.*\| ピコプラ$/],
     ["/contents/hasami-shogi", /^はさみ将棋｜無料でコンピューターと対戦/],
     ["/contents/snake", /^スネークゲーム（ヘビゲーム）/],
+    ["/contents/solitaire", /^ソリティア｜無料・ダウンロードなし/],
+    ["/contents/road-crossing", /^道路わたり｜道路を渡る/],
+    ["/contents/oboete-touch", /^おぼえてタッチ｜.*記憶力ゲーム/],
+    ["/contents/block-drop", /^ブロックドロップ｜.*落ち物パズル/],
     ["/abyss", /^深淵の墓標｜無料で遊べる.*ブラウザゲーム/],
   ] as const) {
     await page.goto(path);

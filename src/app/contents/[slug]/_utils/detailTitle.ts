@@ -12,6 +12,10 @@ const TITLE_SUFFIX: Record<ContentType, string> = {
 const TITLES: Readonly<Record<string, string>> = {
   "hasami-shogi": "はさみ将棋｜無料でコンピューターと対戦（強さ6段階）",
   snake: "スネークゲーム（ヘビゲーム）｜無料・登録なしで遊べる",
+  solitaire: "ソリティア｜無料・ダウンロードなし（1枚めくり・必ず解ける）",
+  "road-crossing": "道路わたり｜道路を渡る無料ブラウザゲーム",
+  "oboete-touch": "おぼえてタッチ｜光った場所を覚える無料の記憶力ゲーム",
+  "block-drop": "ブロックドロップ｜無料・登録なしの落ち物パズル",
   wareki: "和暦・西暦・年齢早見表｜生まれ年から年齢と干支が分かる",
 };
 
