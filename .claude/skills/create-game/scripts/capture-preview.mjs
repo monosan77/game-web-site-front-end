@@ -47,7 +47,8 @@ const scenario = await import(pathToFileURL(path.resolve(scenarioPath)).href);
 const sizes = SIZES.filter((s) => !s.gameOnly || scenario.landscape);
 await mkdir(outDir, { recursive: true });
 
-const browser = await chromium.launch();
+// クラウドでは、入っている Chromium の場所を PW_CHROMIUM で渡す（capture-short.mjs と同じ）
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM });
 // shots[name] = { caption, files: { sizeId: file } }
 const shots = new Map();
 const movies = [];
