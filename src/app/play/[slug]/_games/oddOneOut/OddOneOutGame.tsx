@@ -69,10 +69,10 @@ export function OddOneOutGame(props: GameProps) {
 
       <div
         data-phase={phase}
-        className="@container relative aspect-square w-full short:landscape:max-w-[calc(100dvh_-_9.5rem)] overflow-hidden rounded-3xl bg-[linear-gradient(160deg,#ffedd5,#fdba74)] p-2 ring-1 ring-orange-300"
+        className="@container relative aspect-square w-full short:landscape:max-w-[calc(100dvh_-_9.5rem)] overflow-hidden rounded-3xl bg-[linear-gradient(160deg,#ffedd5,#fdba74)] ring-1 ring-orange-300"
       >
         {phase === "countdown" ? (
-          <div className="flex size-full items-center justify-center">
+          <div className="absolute inset-0 flex items-center justify-center">
             <span
               key={Math.ceil(countLeft / 1000)}
               className="animate-result-pop text-7xl font-black text-orange-700 motion-reduce:animate-none"
@@ -148,7 +148,9 @@ function TileGrid({ question, missed = [], solved, reveal, hidden, onChoose }: T
       role="group"
       aria-label="1つだけ違うものを探すマス目"
       data-testid="odd-tiles"
-      className="grid size-full touch-manipulation [-webkit-touch-callout:none]"
+      // iPhone の Safari は、aspect-square の要素の中で height: 100% を余白ごと計算し、下がはみ出す。
+      // 上下左右の位置で大きさを決める
+      className="absolute inset-2 grid touch-manipulation [-webkit-touch-callout:none]"
       style={{
         gridTemplateColumns: `repeat(${size}, 1fr)`,
         gridTemplateRows: `repeat(${size}, 1fr)`,
