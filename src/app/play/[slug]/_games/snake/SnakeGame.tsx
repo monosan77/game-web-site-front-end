@@ -76,7 +76,7 @@ export function SnakeGame(props: GameProps) {
 
       <div
         className={cn(
-          "relative aspect-square w-full touch-none overflow-hidden rounded-2xl bg-linear-to-b from-slate-700 to-slate-900 p-1.5 shadow-lg ring-1 ring-black/20 select-none sm:p-2",
+          "relative aspect-square w-full touch-none overflow-hidden rounded-2xl bg-linear-to-b from-slate-700 to-slate-900 shadow-lg ring-1 ring-black/20 select-none",
           phase === "over" && "animate-shake motion-reduce:animate-none",
         )}
         {...swipeHandlers}
@@ -90,7 +90,11 @@ export function SnakeGame(props: GameProps) {
           swipeHandlers.onPointerUp();
         }}
       >
-        <canvas ref={canvasRef} role="img" aria-label="スネークの盤面" className="block size-full rounded-xl" />
+        {/* iPhone の Safari は、aspect-square の要素の中で height: 100% を余白ごと計算し、下がはみ出す。
+            余白は、上下左右の位置で大きさを決めた枠で付ける */}
+        <div className="absolute inset-1.5 sm:inset-2">
+          <canvas ref={canvasRef} role="img" aria-label="スネークの盤面" className="block size-full rounded-xl" />
+        </div>
 
         {/* ステージ到達の演出。ゲームは止めずに表示して消える */}
         {hud.stage > 1 && (

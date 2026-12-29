@@ -222,7 +222,7 @@ export function JewelMatchGame(props: GameProps) {
       <div
         className={cn(
           // 夜空のような濃い色の台。宝石の色と光を引き立てる
-          "relative aspect-square w-full touch-none rounded-2xl bg-gradient-to-b from-indigo-950 via-slate-900 to-indigo-950 p-(--gap) shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] transition-shadow select-none [--gap:0.2rem] sm:[--gap:0.3rem]",
+          "relative aspect-square w-full touch-none rounded-2xl bg-gradient-to-b from-indigo-950 via-slate-900 to-indigo-950 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] transition-shadow select-none [--gap:0.2rem] sm:[--gap:0.3rem]",
           // フィーバー中は盤面を金色に光らせる
           fever &&
             "from-amber-900 via-rose-950 to-amber-900 shadow-[0_0_28px_rgba(251,191,36,0.85),inset_0_0_0_2px_rgba(252,211,77,0.9)]",
@@ -242,9 +242,11 @@ export function JewelMatchGame(props: GameProps) {
           pointerHandlers.onPointerUp();
         }}
       >
+        {/* iPhone の Safari は、aspect-square の要素の中で height: 100% を余白ごと計算し、下がはみ出す。
+            上下左右の位置で大きさを決める */}
         <div
           ref={gridRef}
-          className="grid size-full gap-(--gap)"
+          className="absolute inset-(--gap) grid gap-(--gap)"
           style={{
             gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
             gridTemplateRows: `repeat(${BOARD_SIZE}, minmax(0, 1fr))`,
