@@ -62,7 +62,7 @@ export function Game2048(props: GameProps) {
         role="application"
         aria-label={`2048 の盤面（スコア ${state.score}）`}
         ref={boardRef}
-        className="relative aspect-square w-full cursor-grab touch-none overflow-hidden rounded-2xl bg-gradient-to-b from-slate-700 to-slate-800 p-(--gap) shadow-[inset_0_2px_8px_rgba(0,0,0,0.35)] select-none [--gap:0.5rem] active:cursor-grabbing sm:[--gap:0.75rem]"
+        className="relative aspect-square w-full cursor-grab touch-none overflow-hidden rounded-2xl bg-gradient-to-b from-slate-700 to-slate-800 shadow-[inset_0_2px_8px_rgba(0,0,0,0.35)] select-none [--gap:0.5rem] active:cursor-grabbing sm:[--gap:0.75rem]"
         {...swipeHandlers}
         // スマホでは指を離したときでないと音を鳴らせるようにならないので、押したときと離したときの両方で呼ぶ
         onPointerDown={(event) => {
@@ -74,7 +74,9 @@ export function Game2048(props: GameProps) {
           swipeHandlers.onPointerUp();
         }}
       >
-        <div className="grid size-full grid-cols-4 grid-rows-4 gap-(--gap)">
+        {/* iPhone の Safari は、aspect-square の要素の中で height: 100% を余白ごと計算し、下がはみ出す。
+            上下左右の位置で大きさを決める */}
+        <div className="absolute inset-(--gap) grid grid-cols-4 grid-rows-4 gap-(--gap)">
           {Array.from({ length: CELL_COUNT }, (_, index) => (
             <div key={index} className="rounded-lg bg-slate-600/60 shadow-[inset_0_2px_4px_rgba(0,0,0,0.25)]" />
           ))}
