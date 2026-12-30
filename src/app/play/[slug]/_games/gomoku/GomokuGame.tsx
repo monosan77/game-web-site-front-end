@@ -158,7 +158,7 @@ export function GomokuGame(props: GameProps) {
           </svg>
 
           <div
-            role="grid"
+            role="group"
             aria-label="五目並べの盤面"
             className="absolute inset-0 grid"
             style={{

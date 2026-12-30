@@ -12,11 +12,29 @@ const ORIGIN_VERIFY_HEADER_NAME = "X-Origin-Verify";
 const CLIENT_IP_HEADER_NAME = "X-Client-IP";
 const VIEWER_ADDRESS_HEADER_NAME = "CloudFront-Viewer-Address";
 
+const ME_PATH = "/api/v1/me";
+// back-end が発行するトークンの Cookie（back-end の AuthCookies と合わせる）
+const TOKEN_COOKIE_NAMES = ["accessToken", "refreshToken"];
+
 export function proxy(request: NextRequest) {
   if (request.nextUrl.pathname === ROUTES.contents()) {
     return redirectOldListUrl(request);
   }
+  if (isGuestMeRequest(request)) {
+    return new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  }
   return forwardToBackEnd(request);
+}
+
+// ログインしていない人の「ログインユーザーの取得」か。どのページでも最初に呼ぶため、back-end に送ると、
+// ログインしていない人の全員が毎回 401 を2つ（/me とトークンの再発行）受け取ることになる。
+// トークンの Cookie は HttpOnly でブラウザの JavaScript からは有無が分からないため、ここで見分けて 204（中身なし）を返す
+function isGuestMeRequest(request: NextRequest): boolean {
+  return (
+    request.method === "GET" &&
+    request.nextUrl.pathname === ME_PATH &&
+    !TOKEN_COOKIE_NAMES.some((name) => request.cookies.has(name))
+  );
 }
 
 // 以前の一覧の URL（/contents?type=GAME・/contents?type=TOOL）を、種類ごとのパス（/games・/tools）へ恒久的に転送する。

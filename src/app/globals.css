@@ -457,18 +457,19 @@
   --card-foreground: #0f172a;
   --popover: #ffffff;
   --popover-foreground: #0f172a;
-  --primary: #2563eb;
+  /* 文字と背景の明るさの差は 4.5:1 以上にする（薄い灰色・primary/10 の上に置いても足りる濃さ。docs/design-document.md 2章） */
+  --primary: #1d5bdf;
   --primary-foreground: #ffffff;
   --secondary: #f1f5f9;
   --secondary-foreground: #0f172a;
   --muted: #f1f5f9;
-  --muted-foreground: #64748b;
+  --muted-foreground: #55647a;
   --accent: #f1f5f9;
   --accent-foreground: #0f172a;
   --destructive: oklch(0.577 0.245 27.325);
   --border: #e2e8f0;
   --input: #e2e8f0;
-  --ring: #2563eb;
+  --ring: #1d5bdf;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);

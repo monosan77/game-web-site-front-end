@@ -38,6 +38,9 @@ export async function generateListMetadata(searchParams: SearchParams, type?: Co
   });
 }
 
+// 開いてすぐ見える1行目のカードの数（PC の幅で5列）
+const EAGER_IMAGE_COUNT = 5;
+
 // 件数の行と一覧で同じものを呼ぶ（同じ描画の中の同じ fetch は Next.js が1回にまとめる）
 function fetchList(params: ListParams) {
   return getContents({
@@ -64,10 +67,12 @@ async function ContentGrid({ params }: { params: ListParams }) {
 
   return (
     <>
+      {/* カードの題名（h3）の1つ上の見出し。画面には出さない */}
+      <h2 className="sr-only">{LIST_TEXT[params.type ?? "ALL"].noun}の一覧</h2>
       {contents.length > 0 ? (
         <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-5 lg:grid-cols-5">
-          {contents.map((content) => (
-            <ContentCard key={content.id} content={content} />
+          {contents.map((content, index) => (
+            <ContentCard key={content.id} content={content} eagerImage={index < EAGER_IMAGE_COUNT} />
           ))}
         </div>
       ) : (

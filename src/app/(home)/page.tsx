@@ -60,7 +60,7 @@ export default async function Home() {
       <HeroSection />
 
       <div className="flex w-full max-w-[1280px] flex-col gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-10">
-        <GameSection icon={SparklesPlus} title="おすすめゲーム" games={listedGames} />
+        <GameSection icon={SparklesPlus} title="おすすめゲーム" games={listedGames} eagerImages />
 
         {featuredGame && <FeaturedGameBanner game={featuredGame} />}
 

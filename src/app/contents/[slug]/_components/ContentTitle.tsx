@@ -6,7 +6,7 @@ export function ContentTitle({ content }: { content: ContentDetail }) {
   return (
     <div className="flex items-center justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-2">
-        <Text as="p" variant="label" tone="inherit" className="text-sky-500">
+        <Text as="p" variant="label" tone="inherit" className="text-sky-700">
           {content.category.name}
         </Text>
         <Text variant="title">{content.title}</Text>

@@ -70,7 +70,7 @@ function SiteHeroContent({ isCopy = false }: { isCopy?: boolean }) {
               type="search"
               name={SEARCH_QUERY_NAME}
               placeholder="ゲームやツールを検索..."
-              className="h-[50px] w-full rounded-2xl border border-white/10 bg-white/10 pl-11 pr-4 text-sm text-white placeholder:text-[#62748e] focus-visible:border-white/40 focus-visible:outline-none"
+              className="h-[50px] w-full rounded-2xl border border-white/10 bg-white/10 pl-11 pr-4 text-sm text-white placeholder:text-[#a3b1c6] focus-visible:border-white/40 focus-visible:outline-none"
             />
           </div>
           <Button type="submit" className="h-[50px]">

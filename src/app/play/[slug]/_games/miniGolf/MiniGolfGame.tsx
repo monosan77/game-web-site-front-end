@@ -47,7 +47,7 @@ const AREA_BUTTON_CLASS: Record<AreaId, string> = {
 
 function StarRow({ count, className }: { count: number; className?: string }) {
   return (
-    <span aria-label={`★${count}`} className={cn("inline-flex gap-0.5", className)}>
+    <span role="img" aria-label={`★${count}`} className={cn("inline-flex gap-0.5", className)}>
       {[1, 2, 3].map((i) => (
         <Star
           key={i}
@@ -103,7 +103,7 @@ function Menu({
 }) {
   return (
     <div className="flex w-full flex-col gap-3">
-      <Text variant="subheading" className="text-center">
+      <Text variant="subheading" as="h2" className="text-center">
         モードを選ぶ
       </Text>
       <ModeButton

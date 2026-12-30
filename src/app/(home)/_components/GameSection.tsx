@@ -10,9 +10,11 @@ type GameSectionProps = {
   title: string;
   games: ContentSummary[];
   moreHref?: string;
+  // 開いてすぐ見える場所のセクションで true にする
+  eagerImages?: boolean;
 };
 
-export function GameSection({ icon: Icon, title, games, moreHref }: GameSectionProps) {
+export function GameSection({ icon: Icon, title, games, moreHref, eagerImages }: GameSectionProps) {
   return (
     <section className="flex w-full flex-col gap-6">
       <div className="flex items-center justify-between">
@@ -31,7 +33,7 @@ export function GameSection({ icon: Icon, title, games, moreHref }: GameSectionP
       {games.length > 0 ? (
         <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
           {games.map((game) => (
-            <ContentCard key={game.id} content={game} />
+            <ContentCard key={game.id} content={game} eagerImage={eagerImages} />
           ))}
         </div>
       ) : (

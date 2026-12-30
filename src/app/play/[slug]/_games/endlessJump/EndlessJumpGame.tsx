@@ -22,11 +22,11 @@ export function EndlessJumpGame(props: GameProps) {
           <span className="text-foreground">{areaName(hud.area)}</span>
         </span>
         <span className="flex items-center gap-3">
-          <span className="flex items-center gap-1 text-foreground" aria-label="走った距離">
+          <span className="flex items-center gap-1 text-foreground" role="group" aria-label="走った距離">
             <Flag size={15} />
             {hud.distance} m
           </span>
-          <span className="flex items-center gap-1 text-amber-600" aria-label="コイン">
+          <span className="flex items-center gap-1 text-amber-600" role="group" aria-label="コイン">
             <Coins size={15} />
             {hud.coins}
           </span>

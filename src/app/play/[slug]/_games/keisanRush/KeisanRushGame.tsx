@@ -65,7 +65,7 @@ export function KeisanRushGame(props: GameProps) {
         >
           {seconds}
         </span>
-        <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200" aria-label="残り時間">
+        <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200" role="img" aria-label="残り時間">
           <span
             className={cn("block h-full rounded-full", hurry ? "bg-rose-500" : "bg-sky-500")}
             style={{ width: `${(timeLeft / (TIME_LIMIT * 1000)) * 100}%` }}

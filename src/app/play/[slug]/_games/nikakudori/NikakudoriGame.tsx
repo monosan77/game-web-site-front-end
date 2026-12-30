@@ -249,7 +249,9 @@ export function NikakudoriGame(props: GameProps) {
             {phase === "ready" && (
               <div className="absolute inset-0 z-30 flex items-center justify-center p-4">
                 <div className="flex max-w-sm flex-col items-center gap-3 rounded-3xl bg-background px-6 py-5 text-center shadow-xl">
-                  <Text variant="subheading">同じ絵柄の2枚をつないで消そう</Text>
+                  <Text variant="subheading" as="h2">
+                    同じ絵柄の2枚をつないで消そう
+                  </Text>
                   <Text variant="label" tone="muted" className="font-normal">
                     曲がりが2回までの線でつながれば消せます。全部消すまでのタイムで競います（ミスは +
                     {MISTAKE_PENALTY_SECONDS}秒）

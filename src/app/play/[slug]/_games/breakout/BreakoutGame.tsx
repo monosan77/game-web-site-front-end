@@ -30,7 +30,7 @@ function BreakoutStatus({ hud }: { hud: BreakoutHud }) {
             コンボ ×{multiplier}
           </span>
         )}
-        <span className="flex items-center gap-0.5" aria-label={`ライフ ${hud.lives}`}>
+        <span className="flex items-center gap-0.5" role="img" aria-label={`ライフ ${hud.lives}`}>
           {Array.from({ length: Math.max(MAX_LIVES_SHOWN, hud.lives) }, (_, i) => (
             <Heart
               key={i}

@@ -230,7 +230,13 @@ export function WarekiTool() {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-bold text-foreground">早見表（行を押すとその年を表示）</h2>
-        <div ref={tableRef} className="relative max-h-[360px] overflow-y-auto rounded-2xl border border-border bg-card">
+        <div
+          ref={tableRef}
+          role="region"
+          aria-label="早見表"
+          tabIndex={0}
+          className="relative max-h-[360px] overflow-y-auto rounded-2xl border border-border bg-card"
+        >
           <table className="w-full text-sm tabular-nums">
             <thead className="sticky top-0 bg-muted text-xs text-muted-foreground">
               <tr>

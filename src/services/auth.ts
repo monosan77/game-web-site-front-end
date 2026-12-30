@@ -3,8 +3,9 @@ import type { AuthResponse, LoginRequest, Me, RegisterRequest } from "@/types/au
 
 // トークンは back-end が HttpOnly Cookie で発行するため、Client Component（TanStack Query）から呼び出す
 
-export function getMe(): Promise<Me> {
-  return apiFetch<Me>("/me");
+// ログインしていない場合は null（トークンの Cookie がなければ proxy.ts が 204 を返す）
+export async function getMe(): Promise<Me | null> {
+  return (await apiFetch<Me | undefined>("/me")) ?? null;
 }
 
 export function login(request: LoginRequest): Promise<AuthResponse> {

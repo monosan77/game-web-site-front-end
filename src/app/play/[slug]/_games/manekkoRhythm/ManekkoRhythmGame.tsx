@@ -246,7 +246,7 @@ export function ManekkoRhythmGame(props: GameProps) {
           </span>
         )}
         <span className="flex-1" />
-        <span className="flex items-center gap-0.5" aria-label={`ライフ のこり ${lives}`}>
+        <span className="flex items-center gap-0.5" role="img" aria-label={`ライフ のこり ${lives}`}>
           {Array.from({ length: LIVES }, (_, i) => (
             <Heart
               key={i}

@@ -12,7 +12,7 @@ export function FeaturedGameBanner({ game }: { game: ContentSummary }) {
     <div
       className="flex w-full flex-col items-start gap-6 overflow-hidden rounded-3xl p-6 sm:flex-row sm:items-center sm:gap-8 sm:p-14"
       style={{
-        backgroundImage: "linear-gradient(165deg, rgb(99, 102, 241) 0%, rgb(139, 92, 246) 100%)",
+        backgroundImage: "linear-gradient(165deg, rgb(84, 87, 224) 0%, rgb(124, 58, 237) 100%)",
       }}
     >
       <div className="relative size-32 shrink-0 overflow-hidden rounded-2xl shadow-[0_25px_25px_rgba(0,0,0,0.15)] sm:size-40">
@@ -20,7 +20,7 @@ export function FeaturedGameBanner({ game }: { game: ContentSummary }) {
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col items-start gap-3">
-        <Text variant="label" tone="inherit" className="rounded-full bg-white/20 px-2.5 py-1 text-white">
+        <Text variant="label" tone="inherit" className="rounded-full bg-black/20 px-2.5 py-1 text-white">
           {game.category.name}
         </Text>
         <Text as="h3" variant="title" tone="inherit" className="tracking-[-0.9px] text-white sm:text-4xl">
@@ -28,13 +28,13 @@ export function FeaturedGameBanner({ game }: { game: ContentSummary }) {
         </Text>
         {/* 説明文は詳細画面で全文読めるため、バナーでは3行で切って高さをそろえる（説明文は最初の1文に要点を書いている） */}
         {game.description && (
-          <Text tone="inherit" className="line-clamp-3 max-w-md text-base leading-relaxed text-white/75">
+          <Text tone="inherit" className="line-clamp-3 max-w-md text-base leading-relaxed text-white/90">
             {game.description}
           </Text>
         )}
         <Link
           href={ROUTES.play(game.slug)}
-          className={cn(buttonVariants(), "mt-2 h-11 bg-white font-bold text-[#6366f1] shadow-sm hover:bg-white/90")}
+          className={cn(buttonVariants(), "mt-2 h-11 bg-white font-bold text-[#5558e8] shadow-sm hover:bg-white/90")}
         >
           今すぐプレイ
           <ArrowRight size={18} strokeWidth={4 / 3} absoluteStrokeWidth className="size-[18px]" />

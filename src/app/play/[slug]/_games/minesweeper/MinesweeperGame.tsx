@@ -139,11 +139,11 @@ export function MinesweeperGame(props: GameProps) {
       <div className="flex w-full items-center justify-between gap-2 text-sm font-bold tabular-nums">
         <div className="flex items-center gap-3">
           <span className="text-primary">STAGE {stage}</span>
-          <span className="flex items-center gap-1 text-foreground" aria-label="残りの地雷">
+          <span className="flex items-center gap-1 text-foreground" role="group" aria-label="残りの地雷">
             <Bomb size={15} />
             {minesLeft}
           </span>
-          <span className="flex items-center gap-1 text-muted-foreground" aria-label="経過時間">
+          <span className="flex items-center gap-1 text-muted-foreground" role="group" aria-label="経過時間">
             <Timer size={15} />
             {Math.floor(elapsed / 1000)}
           </span>

@@ -78,7 +78,7 @@ export function KotobaSagashiGame(props: GameProps) {
         >
           {seconds}
         </span>
-        <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200" aria-label="持ち時間">
+        <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200" role="img" aria-label="持ち時間">
           <span
             className={cn(
               "block h-full rounded-full transition-[width] duration-300",

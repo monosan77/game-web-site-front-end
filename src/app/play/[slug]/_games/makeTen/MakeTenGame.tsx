@@ -247,7 +247,9 @@ export function MakeTenGame(props: GameProps) {
               {phase === "ready" && (
                 <div className="absolute inset-0 z-30 flex items-center justify-center p-4">
                   <div className="flex max-w-sm flex-col items-center gap-3 rounded-3xl bg-background px-6 py-5 text-center shadow-xl">
-                    <Text variant="subheading">合計10になるように囲んで消そう</Text>
+                    <Text variant="subheading" as="h2">
+                      合計10になるように囲んで消そう
+                    </Text>
                     <Text variant="label" tone="muted" className="font-normal">
                       なぞって四角く囲み、中の数字の合計がちょうど {TARGET} なら消えます。{TIME_LIMIT / 60}
                       分でいくつ消せるか（1個 {POINTS_PER_CELL} 点）

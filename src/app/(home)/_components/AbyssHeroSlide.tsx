@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/utils";
 import { AbyssFieldArt, AbyssScene, AbyssSectionArt } from "@/components/abyss/AbyssArt";
-import { dotGothic } from "@/components/abyss/font";
+import { dotGothicTitle } from "@/components/abyss/titleFont";
 
 // 文言の階の数は、公開する深さ（今は50階）に合わせる。深い層（51〜100階）を足したら 100階 に直す（src/app/abyss/_constants/entry.ts も）。
 // 絵と文言の組。読み込むたびに1つを選び、ヒーローの data-art に入れる（HeroSection の HERO_ART_SCRIPT）。
@@ -52,7 +52,9 @@ export function AbyssHeroSlide({ isCopy = false }: { isCopy?: boolean }) {
         <span className="rounded-full border border-[#ffd9a8]/35 px-3 py-1 text-[13px] font-bold text-[#ffd9a8]">
           ピコプラ・オリジナル　PC 推奨
         </span>
-        <Title className={cn(dotGothic.className, "mt-4 text-[64px] leading-[1.05] text-[#f5efe4]")}>深淵の墓標</Title>
+        <Title className={cn(dotGothicTitle.className, "mt-4 text-[64px] leading-[1.05] text-[#f5efe4]")}>
+          深淵の墓標
+        </Title>
         {VARIANTS.map(({ art, copy, visible }) => (
           <p key={art} className={cn("mt-4 max-w-[420px] text-[17px] leading-[1.7] text-[#b8c0d0]", visible)}>
             {copy}
