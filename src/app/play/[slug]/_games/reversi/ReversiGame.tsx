@@ -67,7 +67,7 @@ export function ReversiGame(props: GameProps) {
         onPointerUp={() => primeAudio()}
       >
         <div
-          role="grid"
+          role="group"
           aria-label={`リバーシの盤面（あなた ${counts.black}、CPU ${counts.white}）`}
           className="grid aspect-square w-full gap-[2px] overflow-hidden rounded-xl bg-emerald-800 p-[2px]"
           style={{

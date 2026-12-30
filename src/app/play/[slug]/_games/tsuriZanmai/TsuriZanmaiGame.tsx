@@ -89,7 +89,7 @@ export function TsuriZanmaiGame(props: GameProps) {
         >
           {seconds}
         </span>
-        <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200" aria-label="残り時間">
+        <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200" role="img" aria-label="残り時間">
           <span
             className={cn("block h-full rounded-full", hurry ? "bg-rose-500" : "bg-cyan-500")}
             style={{ width: `${(view.timeLeft / TIME_LIMIT) * 100}%` }}
@@ -203,7 +203,7 @@ export function TsuriZanmaiGame(props: GameProps) {
           >
             {message}
           </span>
-          <div className="relative h-3.5 overflow-hidden rounded-full bg-slate-200" aria-label="糸の張り">
+          <div className="relative h-3.5 overflow-hidden rounded-full bg-slate-200" role="img" aria-label="糸の張り">
             {/* 危ないところ */}
             <span className="absolute inset-y-0 left-[75%] w-[15%] bg-amber-200" />
             <span className="absolute inset-y-0 left-[90%] w-[10%] bg-rose-200" />

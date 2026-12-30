@@ -47,7 +47,7 @@ export function SiteFooter() {
           </div>
           {FOOTER_COLUMNS.map((column) => (
             <div key={column.heading}>
-              <Text as="h4" className="font-bold">
+              <Text as="h2" className="font-bold">
                 {column.heading}
               </Text>
               <ul className="flex flex-col gap-2.5 pt-4">

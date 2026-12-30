@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { login, registerAndLogin } from "./helpers/auth";
 
-// プロフィールの画面の、ログアウトと退会
+// プロフィールの画面の、ログアウトと退会。
+// ログインしていない（トークンの Cookie が消えた）ときの /me は 204 になる（src/proxy.ts）
 
 async function openProfileAsNewUser(page: Page, prefix: string) {
   const user = await registerAndLogin(page.request, prefix);
@@ -17,7 +18,7 @@ test("ログアウトすると、ホームに移ってログインしていな�
 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("banner").getByRole("button", { name: "ログイン" })).toBeVisible();
-  expect((await page.request.get("/api/v1/me")).status()).toBe(401);
+  expect((await page.request.get("/api/v1/me")).status()).toBe(204);
 });
 
 test("退会すると、ホームに移ってログインしていない状態になり、同じアカウントではログインできなくなる", async ({
@@ -39,6 +40,6 @@ test("退会すると、ホームに移ってログインしていない状態�
 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("banner").getByRole("button", { name: "ログイン" })).toBeVisible();
-  expect((await page.request.get("/api/v1/me")).status()).toBe(401);
+  expect((await page.request.get("/api/v1/me")).status()).toBe(204);
   expect((await login(page.request, email)).status()).toBe(401);
 });

@@ -61,7 +61,9 @@ function SizeSelect({ current, onStart }: { current: number; onStart: (size: num
   return (
     <div className="flex w-full flex-col gap-3">
       <div className="text-center">
-        <Text variant="subheading">大きさを選んでスタート</Text>
+        <Text variant="subheading" as="h2">
+          大きさを選んでスタート
+        </Text>
         <Text variant="label" tone="muted" className="font-normal">
           数字をヒントにマスを塗ると、絵が出てきます
         </Text>

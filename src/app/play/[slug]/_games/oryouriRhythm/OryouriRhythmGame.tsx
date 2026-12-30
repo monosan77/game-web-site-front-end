@@ -175,7 +175,11 @@ export function OryouriRhythmGame(props: GameProps) {
           <span className="truncate">{v.recipe.name}</span>
           <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">{v.bpm} BPM</span>
         </span>
-        <span className="flex shrink-0 items-center gap-0.5" aria-label={`あと ${LIVES - failures} 回失敗できる`}>
+        <span
+          className="flex shrink-0 items-center gap-0.5"
+          role="img"
+          aria-label={`あと ${LIVES - failures} 回失敗できる`}
+        >
           {Array.from({ length: LIVES }, (_, i) => (
             <Heart
               key={i}

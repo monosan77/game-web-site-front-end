@@ -34,6 +34,7 @@ export function AirHockeyGame(props: GameProps) {
         </div>
         <span
           className="flex shrink-0 items-center gap-1.5 tabular-nums"
+          role="img"
           aria-label={`あなた ${hud.playerGoals} 点、CPU ${hud.cpuGoals} 点`}
         >
           <span className="text-xs text-muted-foreground">あなた</span>

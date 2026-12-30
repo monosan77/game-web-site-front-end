@@ -163,6 +163,7 @@ export function SolitaireGame(props: GameProps) {
           <span className="text-primary">第 {stage} 配り</span>
           <span
             className={cn("flex items-center gap-1", warning ? "text-rose-600" : "text-foreground")}
+            role="group"
             aria-label="残り時間"
           >
             <Timer size={15} />
@@ -258,6 +259,7 @@ export function SolitaireGame(props: GameProps) {
                 return (
                   <div
                     key={card}
+                    role="img"
                     aria-label={place.faceUp ? cardName(card) : "裏向きのカード"}
                     className={cn(
                       "absolute top-0 left-0 transition-transform ease-out motion-reduce:transition-none",

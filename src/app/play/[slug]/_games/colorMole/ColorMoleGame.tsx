@@ -147,7 +147,7 @@ export function ColorMoleGame(props: GameProps) {
     // PC・タブレットでは画面の高さに収まるよう幅を絞り、スマホは幅いっぱいに使う
     <div className="mx-auto flex w-full max-w-[max(280px,calc(100dvh_-_22rem))] flex-col gap-2 pointer-coarse:max-sm:max-w-none">
       <div className="flex items-center justify-between text-sm font-bold">
-        <div className="flex items-center gap-1" aria-label={`のこりミス ${lives}`}>
+        <div className="flex items-center gap-1" role="img" aria-label={`のこりミス ${lives}`}>
           {Array.from({ length: MISS_LIMIT }, (_, i) => (
             <Heart key={i} size={20} className={i < lives ? "text-rose-500" : "text-slate-300"} fill="currentColor" />
           ))}

@@ -31,7 +31,8 @@ async function collectEvents(page: Page): Promise<SentEvent[]> {
   const events: SentEvent[] = [];
   await page.route(/\/g\/collect/, (route) => {
     const url = new URL(route.request().url());
-    const lines = [url.search.slice(1), ...(route.request().postData() ?? "").split("\n")];
+    // まとめて送るときは、イベントを \r\n で区切る
+    const lines = [url.search.slice(1), ...(route.request().postData() ?? "").split(/\r?\n/)];
     for (const line of lines) {
       const params = new URLSearchParams(line);
       if (params.get("en")) {

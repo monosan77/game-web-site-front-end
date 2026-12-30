@@ -22,22 +22,24 @@ function ShooterStatus({ hud }: { hud: ShooterHud }) {
       <span className="flex shrink-0 items-center gap-3">
         <span
           key={hud.weapon}
-          className="animate-tile-pop rounded-full px-2.5 py-0.5 text-xs font-extrabold text-white motion-reduce:animate-none"
+          className="animate-tile-pop rounded-full px-2.5 py-0.5 text-xs font-extrabold text-slate-900 motion-reduce:animate-none"
           style={{ backgroundColor: weapon.color }}
+          role="img"
           aria-label={`武器 ${weapon.label}`}
         >
           {weapon.symbol} {weapon.label}
         </span>
         {hud.barrier && (
           <span
-            className="rounded-full px-2 py-0.5 text-xs font-extrabold text-white"
+            className="rounded-full px-2 py-0.5 text-xs font-extrabold text-slate-900"
             style={{ backgroundColor: ITEM_TYPES.barrier.color }}
+            role="img"
             aria-label="バリアあり"
           >
             {ITEM_TYPES.barrier.symbol}
           </span>
         )}
-        <span className="flex items-center gap-0.5" aria-label={`ライフ ${hud.lives}`}>
+        <span className="flex items-center gap-0.5" role="img" aria-label={`ライフ ${hud.lives}`}>
           {Array.from({ length: LIVES }, (_, i) => (
             <Heart
               key={i}

@@ -16,7 +16,8 @@ const ACTION_LABEL: Record<ContentType, string> = {
 };
 
 // ゲーム/ツール共通のカード（縦長）。HOME・一覧・詳細の関連ゲームで使う
-export function ContentCard({ content }: { content: ContentSummary }) {
+// eagerImage: 開いてすぐ見える場所のカードで true にする（ContentThumbnail の eager）
+export function ContentCard({ content, eagerImage = false }: { content: ContentSummary; eagerImage?: boolean }) {
   const accentColor = getCategoryColor(content.category.slug);
   const actionLabel = ACTION_LABEL[content.type];
 
@@ -26,14 +27,19 @@ export function ContentCard({ content }: { content: ContentSummary }) {
         <Text
           variant="micro"
           tone="inherit"
-          className="pointer-events-none absolute left-2.5 top-2.5 z-10 rounded-full bg-sky-500 px-2 py-0.5 text-white"
+          className="pointer-events-none absolute left-2.5 top-2.5 z-10 rounded-full bg-sky-700 px-2 py-0.5 text-white"
         >
           NEW
         </Text>
       )}
 
       <div className="relative h-36 w-full shrink-0">
-        <ContentThumbnail src={content.thumbnailUrl} alt={content.title} sizes="(min-width: 1024px) 293px, 50vw" />
+        <ContentThumbnail
+          src={content.thumbnailUrl}
+          alt={content.title}
+          sizes="(min-width: 1024px) 293px, 50vw"
+          eager={eagerImage}
+        />
         {/* z-30 でカード全体のリンク（z-20）より前面に出す */}
         <FavoriteIconButton
           contentId={content.id}

@@ -48,13 +48,31 @@ function readCookie(name: string): string | undefined {
   return entry ? decodeURIComponent(entry.slice(prefix.length)) : undefined;
 }
 
+// 中身を使わない応答も最後まで読む。読まないと、ブラウザの中で通信が終わらないまま残る
+async function discardBody(res: Response): Promise<void> {
+  await res.arrayBuffer().catch(() => undefined);
+}
+
+// XSRF-TOKEN Cookie をまだ持っていないときに、発行してもらうために呼ぶ GET（ログインしていなくても使えるもの）。
+// /me は、ログインしていない人には back-end まで届かない（proxy.ts）ため使えない
+const CSRF_ISSUE_PATH = "/categories";
+
+// 同時に複数のリクエストが必要としても、取得は1回にまとめる（別々に取ると、Cookie とヘッダーの値がずれる）
+let csrfIssuePromise: Promise<void> | null = null;
+
 // XSRF-TOKEN Cookie は back-end へのリクエストごとに発行される。まだ一度も通信していない場合は GET で取得する
 async function getCsrfToken(): Promise<string | undefined> {
   const token = readCookie(CSRF_COOKIE_NAME);
   if (token) {
     return token;
   }
-  await fetch(`${resolveBaseUrl()}/me`).catch(() => undefined);
+  csrfIssuePromise ??= fetch(`${resolveBaseUrl()}${CSRF_ISSUE_PATH}`)
+    .then(discardBody)
+    .catch(() => undefined)
+    .finally(() => {
+      csrfIssuePromise = null;
+    });
+  await csrfIssuePromise;
   return readCookie(CSRF_COOKIE_NAME);
 }
 
@@ -69,6 +87,7 @@ function refreshAccessToken(): Promise<boolean> {
       headers.set(CSRF_HEADER_NAME, csrfToken);
     }
     const res = await fetch(`${resolveBaseUrl()}/auth/refresh`, { method: "POST", headers });
+    await discardBody(res);
     return res.ok;
   })()
     .catch(() => false)

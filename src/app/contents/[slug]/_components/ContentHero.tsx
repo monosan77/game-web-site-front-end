@@ -19,7 +19,7 @@ export function ContentHero({ content }: { content: ContentDetail }) {
         <Text
           variant="label"
           tone="inherit"
-          className="absolute left-5 top-5 rounded-full bg-sky-500 px-3 py-1 text-white drop-shadow-lg"
+          className="absolute left-5 top-5 rounded-full bg-sky-700 px-3 py-1 text-white drop-shadow-lg"
         >
           NEW
         </Text>

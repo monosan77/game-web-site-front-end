@@ -128,7 +128,7 @@ export function SodatsuBandGame(props: GameProps) {
         <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-sm font-extrabold text-primary">
           {v.section}
         </span>
-        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200" aria-label="曲の進み具合">
+        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200" role="img" aria-label="曲の進み具合">
           <span className="block h-full rounded-full bg-primary" style={{ width: `${v.progress * 100}%` }} />
         </span>
         <span className="shrink-0 text-sm font-bold text-muted-foreground tabular-nums">

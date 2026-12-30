@@ -42,24 +42,18 @@ async function fetchContents(request: APIRequestContext, type: ContentType): Pro
   return contents.filter((content) => !(content.slug in DEDICATED_PAGES));
 }
 
-// 未ログインのときに返るのが正しいエラー（ログイン状態の確認）
-function isExpectedErrorResponse(url: string, status: number) {
-  const { pathname } = new URL(url);
-  return status === 401 && (pathname === "/api/v1/me" || pathname === "/api/v1/auth/refresh");
-}
-
 // ページで起きたエラー（JavaScript の例外・console.error・失敗したリクエスト）を集める
 function collectErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(`例外: ${error.message}`));
   page.on("console", (message) => {
-    // リクエストの失敗は下の response で、正しいエラーかどうかを見分けて集める
+    // リクエストの失敗は下の response で集める
     if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) {
       errors.push(`console.error: ${message.text()}`);
     }
   });
   page.on("response", (response) => {
-    if (response.status() >= 400 && !isExpectedErrorResponse(response.url(), response.status())) {
+    if (response.status() >= 400) {
       errors.push(`${response.status()} ${response.request().method()} ${response.url()}`);
     }
   });

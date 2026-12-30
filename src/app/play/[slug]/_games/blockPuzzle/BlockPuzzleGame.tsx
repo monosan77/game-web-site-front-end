@@ -335,6 +335,7 @@ export function BlockPuzzleGame(props: GameProps) {
           return (
             <div
               key={piece.id}
+              role="img"
               aria-label={placeable ? "ピース（ドラッグして盤面に置く）" : "置ける場所のないピース"}
               className={cn(
                 "@container flex aspect-[5/4] touch-none items-center justify-center rounded-2xl bg-gradient-to-b from-slate-700 to-slate-800 shadow-[inset_0_2px_6px_rgba(0,0,0,0.3)]",

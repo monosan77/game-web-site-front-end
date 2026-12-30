@@ -28,7 +28,7 @@ function formatTime(seconds: number) {
 
 function Stars({ level, className }: { level: Level; className?: string }) {
   return (
-    <span aria-label={`★${level}`} className={cn("inline-flex gap-0.5", className)}>
+    <span role="img" aria-label={`★${level}`} className={cn("inline-flex gap-0.5", className)}>
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
@@ -44,7 +44,9 @@ function LevelSelect({ current, onStart }: { current: Level; onStart: (level: Le
   return (
     <div className="flex w-full flex-col gap-3">
       <div className="text-center">
-        <Text variant="subheading">難しさを選んでスタート</Text>
+        <Text variant="subheading" as="h2">
+          難しさを選んでスタート
+        </Text>
         <Text variant="label" tone="muted" className="font-normal">
           選ぶとすぐにタイムが進みます。★が多いほど、点が大きくなります
         </Text>

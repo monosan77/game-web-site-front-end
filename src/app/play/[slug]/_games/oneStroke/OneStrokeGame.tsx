@@ -65,6 +65,7 @@ export function OneStrokeGame(props: GameProps) {
         </div>
         <span
           className={cn("flex items-center gap-1", warning ? "text-rose-600" : "text-foreground")}
+          role="group"
           aria-label="残り時間"
         >
           <Timer size={15} />

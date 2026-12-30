@@ -39,7 +39,7 @@
   --card-foreground: #0f172a;
 
   /* Primary — ブルー */
-  --primary:      #2563eb;
+  --primary:      #1d5bdf;
   --primary-foreground: #ffffff;
 
   /* Secondary */
@@ -48,7 +48,7 @@
 
   /* Muted */
   --muted:        #f1f5f9;
-  --muted-foreground: #64748b;  /* サブテキスト・ラベル */
+  --muted-foreground: #55647a;  /* サブテキスト・ラベル */
 
   /* Accent — ライトブルー */
   --accent:       #eff6ff;   /* ハイライト背景（自分の行・タブアクティブ）*/
@@ -83,6 +83,14 @@
   /* ...他省略 */
 }
 ```
+
+### 文字の色の濃さ
+
+文字と背景の明るさの差（コントラスト比）は **4.5:1 以上**にする（Lighthouse の「ユーザー補助」の基準。`e2e/accessibility.spec.ts` で確かめる）。
+
+- `muted-foreground` は、いちばん濃い置き場所（`bg-slate-200` のタブ）でも足りる濃さにしてある。文字に `text-slate-400` など、これより薄い灰色を使わない
+- カテゴリの色（`CATEGORY_COLORS`）は、白い背景の小さな文字と、白い文字を載せるボタンの両方で足りる色にする
+- 白い文字を載せる `sky` は 700 以上にする（NEW の印）
 
 ### カラー使用ルール
 

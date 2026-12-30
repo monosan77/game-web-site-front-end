@@ -15,7 +15,7 @@ export function PinballGame(props: GameProps) {
     // フリッパーが画面の外に出ると遊べないので、スマホでも高さに合わせて絞る
     <div className="mx-auto flex w-full max-w-[max(240px,calc((100dvh_-_16rem)*0.667))] flex-col gap-2 max-sm:max-w-[max(240px,calc((100dvh_-_14rem)*0.667))] short:max-w-[max(240px,calc((100dvh_-_10.5rem)*0.667))] short:max-sm:max-w-[max(240px,calc((100dvh_-_10.5rem)*0.667))]">
       <div className="flex items-center justify-between gap-2 text-sm font-bold">
-        <span className="flex items-center gap-1.5" aria-label={`残りの玉 ${hud.balls}`}>
+        <span className="flex items-center gap-1.5" role="img" aria-label={`残りの玉 ${hud.balls}`}>
           <span className="text-xs text-muted-foreground">玉</span>
           {Array.from({ length: BALLS }, (_, i) => (
             <span

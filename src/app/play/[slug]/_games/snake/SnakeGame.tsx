@@ -115,7 +115,9 @@ export function SnakeGame(props: GameProps) {
         {phase === "ready" && canChangeDifficulty && !props.paused && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
             <div className="pointer-events-auto flex flex-col items-center gap-4 rounded-3xl bg-background/90 px-6 py-5 text-center shadow-xl backdrop-blur-sm">
-              <Text variant="subheading">難易度を選んでスタート</Text>
+              <Text variant="subheading" as="h2">
+                難易度を選んでスタート
+              </Text>
               <DifficultySelect value={difficulty} onChange={changeDifficulty} />
               <Text variant="label" tone="muted">
                 <span className="hidden pointer-fine:inline">矢印キーでスタート</span>

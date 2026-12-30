@@ -53,7 +53,7 @@ export function OboeteTouchGame(props: GameProps) {
         >
           {message}
         </span>
-        <span className="flex shrink-0 items-center gap-0.5" aria-label={`のこり ${state.lives}`}>
+        <span className="flex shrink-0 items-center gap-0.5" role="img" aria-label={`のこり ${state.lives}`}>
           {Array.from({ length: LIVES }, (_, i) => (
             <Heart key={i} size={16} className={i < state.lives ? "fill-rose-500 text-rose-500" : "text-slate-300"} />
           ))}
