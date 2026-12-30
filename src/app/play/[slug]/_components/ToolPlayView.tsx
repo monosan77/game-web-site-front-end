@@ -18,7 +18,7 @@ export function ToolPlayView({ slug, title }: ToolPlayViewProps) {
   const ToolComponent = tool?.component;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
+    <div className="flex min-h-dvh flex-col bg-background" data-play-view>
       <PlayHeader slug={slug} title={title} sound={tool?.sound} />
       {ToolComponent ? (
         // data-testid は E2E テストでツール本体の場所を見つけるための目印

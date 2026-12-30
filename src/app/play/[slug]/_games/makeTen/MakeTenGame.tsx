@@ -129,7 +129,8 @@ export function MakeTenGame(props: GameProps) {
         </span>
       </div>
 
-      <div ref={ref} className="relative w-full select-none">
+      {/* data-measuring: 盤面の大きさを測り終えるまで（GamePlayView が下の説明文を隠しておく） */}
+      <div ref={ref} className="relative w-full select-none" data-measuring={layout ? undefined : ""}>
         {layout && (
           <div
             className="relative mx-auto rounded-2xl bg-amber-50 shadow-inner ring-1 ring-amber-200"

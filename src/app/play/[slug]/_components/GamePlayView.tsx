@@ -167,7 +167,7 @@ export function GamePlayView({ slug, title, nextGameCandidates }: GamePlayViewPr
   const GameComponent = game?.component;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
+    <div className="flex min-h-dvh flex-col bg-background" data-play-view>
       <PlayHeader
         slug={slug}
         title={title}
@@ -185,7 +185,7 @@ export function GamePlayView({ slug, title, nextGameCandidates }: GamePlayViewPr
         >
           {ranked && <ScoreBoard score={score} best={best ?? 0} gain={gain} />}
           {/* E2E テストでゲーム本体の場所を見つけるための目印 */}
-          <div className="relative w-full" data-testid="game-body">
+          <div className="peer relative w-full" data-testid="game-body">
             <GameComponent
               key={round}
               onScoreChange={handleScoreChange}
@@ -195,7 +195,13 @@ export function GamePlayView({ slug, title, nextGameCandidates }: GamePlayViewPr
             />
             {pause.paused && <PauseOverlay onResume={pause.toggle} keyLabel={pauseKeys.label} />}
           </div>
-          <Text variant="label" tone="muted" className="font-normal">
+          {/* 本体はあとから読み込まれる。先に出すと、本体が出たときに下へ押されて画面がずれるため、本体が出るまで隠す
+              （読み込み中の本体の場所には、React が置く template だけがある。盤面の大きさを測るゲームは data-measuring で知らせる） */}
+          <Text
+            variant="label"
+            tone="muted"
+            className="font-normal peer-[:not(:has(>:not(template)))]:hidden peer-has-data-measuring:hidden"
+          >
             <span className="hidden pointer-fine:inline">{game.controls.pointer}</span>
             <span className="pointer-fine:hidden">{game.controls.touch}</span>
           </Text>

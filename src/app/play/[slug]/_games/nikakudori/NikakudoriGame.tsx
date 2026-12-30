@@ -155,7 +155,8 @@ export function NikakudoriGame(props: GameProps) {
         </button>
       </div>
 
-      <div ref={ref} className="relative w-full select-none">
+      {/* data-measuring: 盤面の大きさを測り終えるまで（GamePlayView が下の説明文を隠しておく） */}
+      <div ref={ref} className="relative w-full select-none" data-measuring={layout ? undefined : ""}>
         {layout && (
           <div
             role="group"
