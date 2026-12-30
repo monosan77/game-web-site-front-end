@@ -29,6 +29,7 @@ npx playwright test e2e/play.spec.ts   # ファイルを指定して実行
 | `e2e/rate-limit.spec.ts` | 利用者が送った `X-Client-IP` が back-end に届かないこと、CloudFront の `CloudFront-Viewer-Address` の IP アドレスでログインの回数が数えられること（`src/proxy.ts`） |
 | `e2e/all-contents.spec.ts` | **すべての**ゲーム・ツール（公開しているものと、本体のある下書き）について、プレイ画面が開けること・本体（registry）があること・操作してもエラー（例外・console.error・失敗したリクエスト）が出ないこと |
 | `e2e/accessibility.spec.ts` | 種類の違う画面ごとに、PC・スマホの幅で、ユーザー補助の問題（文字の色の薄さ・見出しの順番・名前のない部品など）がないこと（axe。Lighthouse の「ユーザー補助」と同じ検査）。ログインしていない人がホームを開いても失敗する通信がないこと |
+| `e2e/layout-shift.spec.ts` | プレイ画面を開いて本体があとから出たときに、先に出ていたものがずれないこと（CLS）。スクロールバーを出した状態で確かめる |
 
 スネークで点数を決めて終わらせるときは `e2e/helpers/snake.ts` を使う（プレイ画面の Math.random を固定して餌の場所を決め、1つ食べてから壁にぶつける／何も食べずにぶつける）。
 

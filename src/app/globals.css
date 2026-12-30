@@ -530,4 +530,9 @@
   html {
     @apply font-sans;
   }
+  /* プレイ画面は、本体が出たあとに画面より長くなってスクロールバーが出ることがある。
+     出たときに全体が横へずれないよう、スクロールバーの場所を先に空けておく */
+  html:has([data-play-view]) {
+    scrollbar-gutter: stable;
+  }
 }
