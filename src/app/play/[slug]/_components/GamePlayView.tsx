@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ROUTES } from "@/constants/routes";
+import { useBestScore } from "@/hooks/useBestScore";
 import { useLoginModal } from "@/hooks/useLoginModal";
 import { useMe } from "@/hooks/useMe";
 import { Text } from "@/components/ui/Text";
@@ -13,11 +14,11 @@ import { PlayHeader } from "@/app/play/[slug]/_components/PlayHeader";
 import { ScoreBoard } from "@/app/play/[slug]/_components/ScoreBoard";
 import { findGame } from "@/app/play/[slug]/_games/registry";
 import type { GameDefinition } from "@/app/play/[slug]/_games/types";
-import { useBestScore } from "@/app/play/[slug]/_hooks/useBestScore";
 import { DEFAULT_PAUSE_KEYS, usePause } from "@/app/play/[slug]/_hooks/usePause";
 import { useRecordPlay } from "@/app/play/[slug]/_hooks/useRecordPlay";
 import { useSubmitGuestScore } from "@/app/play/[slug]/_hooks/useSubmitGuestScore";
 import { useSubmitScore } from "@/app/play/[slug]/_hooks/useSubmitScore";
+import { compareWithBest, type BestComparison } from "@/app/play/[slug]/_utils/compareWithBest";
 import { pickNextGames, type NextGame } from "@/app/play/[slug]/_utils/nextGames";
 import { ApiError } from "@/lib/api-client";
 import { trackEvent } from "@/lib/analytics";
@@ -58,7 +59,8 @@ function toRankedSubmission(rank: number | null): ScoreSubmission {
 
 type GameResult = {
   score: number;
-  isNewBest: boolean;
+  // 自己ベストとの比較（比べられないときは null）
+  comparison: BestComparison | null;
   nextGames: NextGame[];
 };
 
@@ -102,7 +104,7 @@ export function GamePlayView({ slug, title, nextGameCandidates }: GamePlayViewPr
     (finalScore: number) => {
       setResult({
         score: finalScore,
-        isNewBest: finalScore > 0 && finalScore > best,
+        comparison: compareWithBest(finalScore, best),
         nextGames: pickNextGames(nextGameCandidates),
       });
       setResultOpen(true);
@@ -181,7 +183,7 @@ export function GamePlayView({ slug, title, nextGameCandidates }: GamePlayViewPr
             BOARD_SIZES[game.size],
           )}
         >
-          {ranked && <ScoreBoard score={score} best={best} gain={gain} />}
+          {ranked && <ScoreBoard score={score} best={best ?? 0} gain={gain} />}
           {/* E2E テストでゲーム本体の場所を見つけるための目印 */}
           <div className="relative w-full" data-testid="game-body">
             <GameComponent
@@ -210,7 +212,7 @@ export function GamePlayView({ slug, title, nextGameCandidates }: GamePlayViewPr
           slug={slug}
           title={title}
           score={result.score}
-          isNewBest={result.isNewBest}
+          comparison={result.comparison}
           isLoggedIn={isLoggedIn}
           submission={submission}
           nextGames={result.nextGames}
