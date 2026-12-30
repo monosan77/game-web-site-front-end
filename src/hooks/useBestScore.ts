@@ -3,8 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useMe } from "@/hooks/useMe";
 import { getContent } from "@/services/contents";
 
-export function myBestScoreQueryKey(slug: string) {
-  return ["myBestScore", slug] as const;
+// ログイン中の自分の記録（ベストスコアと、その順位）。まだ記録がなければどちらも null
+export type MyRecord = { bestScore: number | null; rank: number | null };
+
+export function myRecordQueryKey(slug: string) {
+  return ["myRecord", slug] as const;
 }
 
 // 未ログイン時のベストスコアはこのブラウザにだけ保存する
@@ -38,14 +41,17 @@ function subscribeLocalBest(onChange: () => void) {
   };
 }
 
-// ベストスコア。ログイン時はサーバーの記録（コンテンツ詳細の myBestScore）、未ログイン時はこのブラウザの記録
+// ベストスコア。ログイン時はサーバーの記録（コンテンツ詳細の myBestScore・myRank）、未ログイン時はこのブラウザの記録
 export function useBestScore(slug: string) {
-  const { data: me } = useMe();
+  const { data: me, isPending: isMePending } = useMe();
   const isLoggedIn = Boolean(me);
 
-  const { data: serverBest } = useQuery({
-    queryKey: myBestScoreQueryKey(slug),
-    queryFn: async () => (await getContent(slug)).myBestScore,
+  const { data: myRecord } = useQuery({
+    queryKey: myRecordQueryKey(slug),
+    queryFn: async (): Promise<MyRecord> => {
+      const { myBestScore, myRank } = await getContent(slug);
+      return { bestScore: myBestScore, rank: myRank };
+    },
     enabled: isLoggedIn,
   });
 
@@ -65,8 +71,14 @@ export function useBestScore(slug: string) {
     [slug],
   );
 
+  // 記録がなければ 0。ログインしているか・サーバーの記録がまだ分からないうちは null（「記録がない」と取り違えないため）
+  const serverBest = myRecord ? (myRecord.bestScore ?? 0) : null;
+  const best = isMePending ? null : isLoggedIn ? serverBest : localBest;
+
   return {
-    best: isLoggedIn ? (serverBest ?? 0) : localBest,
+    best,
+    // 順位はログイン中だけ分かる
+    rank: isLoggedIn ? (myRecord?.rank ?? null) : null,
     recordGuestScore,
   };
 }

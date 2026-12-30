@@ -121,3 +121,32 @@ test("ログインしていないとき、0点ならランキングに登録す�
   await expect(result.getByRole("textbox", { name: "ランキングに登録しますか？" })).toHaveCount(0);
   await expect(result.getByRole("link", { name: "X でシェア" })).toHaveCount(0);
 });
+
+test("リザルトに自己ベストとの差が出て、詳細画面にも自己ベストが出る（ログインなし）", async ({ page }) => {
+  // まだ遊んでいないゲームの詳細画面には出さない
+  await page.goto("/contents/snake");
+  await expect(page.getByRole("link", { name: "プレイ開始" })).toBeVisible();
+  await expect(page.getByTestId("personal-best")).toHaveCount(0);
+
+  await playSnakeToScore(page);
+  const result = page.getByRole("dialog", { name: "ゲームオーバー" });
+  await expect(result.getByText("はじめての記録！")).toBeVisible({ timeout: 15_000 });
+  const score = await page.evaluate(() => Number(localStorage.getItem("playhub:best-score:snake")));
+  expect(score).toBeGreaterThan(0);
+
+  // このブラウザの記録を書き換えて、更新したときと、届かなかったときを確かめる
+  const replayWithBest = async (best: number) => {
+    await page.evaluate((value) => localStorage.setItem("playhub:best-score:snake", String(value)), best);
+    await playSnakeToScore(page);
+  };
+  await replayWithBest(score - 1);
+  await expect(result.getByText("ベストスコア更新！")).toBeVisible({ timeout: 15_000 });
+  await expect(result.getByText(/前のベスト [\d,]+ 点から \+1 点/)).toBeVisible();
+
+  await replayWithBest(score + 1200);
+  await expect(result.getByText(/自己ベスト [\d,]+ 点まで、あと 1,200 点/)).toBeVisible({ timeout: 15_000 });
+
+  await page.goto("/contents/snake");
+  const best = page.getByTestId("personal-best").filter({ visible: true });
+  await expect(best).toContainText(`${(score + 1200).toLocaleString()} 点`);
+});

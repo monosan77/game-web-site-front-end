@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { registerAndLogin } from "./helpers/auth";
-import { playSnakeToScore, playSnakeToZero } from "./helpers/snake";
+import { playSnakeToScore, playSnakeToZero, restartSnake } from "./helpers/snake";
 
 // ログインしたときだけ使える機能（スコアの登録・お気に入り・プロフィールの編集）
 
@@ -13,12 +13,23 @@ test("ゲームオーバーになるとスコアが登録され、順位が出�
   const result = page.getByRole("dialog", { name: "ゲームオーバー" });
   await expect(result).toBeVisible({ timeout: 15_000 });
   await expect(result.getByText(/現在\s*[\d,]+\s*位/)).toBeVisible();
+  await expect(result.getByText("はじめての記録！")).toBeVisible();
+
+  // もう一度遊ぶと、今登録した記録と比べる
+  await result.getByRole("button", { name: "もう一度遊ぶ" }).click();
+  await restartSnake(page);
+  await expect(result.getByText("自己ベストと同じ点！")).toBeVisible({ timeout: 15_000 });
 
   // マイランキングに、遊んだゲームと順位が出る
   await page.goto("/profile");
   await page.getByRole("tab", { name: "マイランキング" }).click();
   await expect(page.getByRole("tabpanel").getByText("スネーク")).toBeVisible();
   await expect(page.getByRole("tabpanel").getByText(/[\d,]+位/)).toBeVisible();
+
+  // 詳細画面のプレイ開始の近くに、自己ベストと順位が出る
+  await page.goto("/contents/snake");
+  const best = page.getByTestId("personal-best").filter({ visible: true });
+  await expect(best).toHaveText(/自己ベスト[\d,]+ 点[\d,]+ 位/);
 });
 
 test("0点のときはランキングに登録しない", async ({ page }) => {

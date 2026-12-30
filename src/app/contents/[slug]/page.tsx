@@ -101,7 +101,7 @@ export default async function ContentDetailPage({ params }: PageProps) {
             <ContentTitle content={content} />
             {/* サイドバーが下に回る lg 未満では、プレイボタンが埋もれないようタイトルの直後に出す */}
             <div className="lg:hidden">
-              <PlayActionsCard contentId={content.id} type={content.type} playHref={playHref} />
+              <PlayActionsCard contentId={content.id} slug={content.slug} type={content.type} playHref={playHref} />
             </div>
             <DescriptionCard content={content} />
             {content.slug === "wareki" && <WarekiChartCard />}
@@ -113,7 +113,7 @@ export default async function ContentDetailPage({ params }: PageProps) {
 
           <aside className="flex flex-col gap-6">
             <div className="hidden lg:block">
-              <PlayActionsCard contentId={content.id} type={content.type} playHref={playHref} />
+              <PlayActionsCard contentId={content.id} slug={content.slug} type={content.type} playHref={playHref} />
             </div>
             {isGame && <RankingTop3Card slug={content.slug} />}
             {content.tags.length > 0 && <TagsCard tags={content.tags} />}

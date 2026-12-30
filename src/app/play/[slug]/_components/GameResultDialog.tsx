@@ -2,16 +2,18 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Loader2, RotateCcw, Sparkles, Trophy } from "lucide-react";
+import { Loader2, RotateCcw, Trophy } from "lucide-react";
 import { GoogleLoginButton } from "@/components/auth/GoogleLoginButton";
 import { Button, buttonVariants } from "@/components/ui/Button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { cn } from "@/lib/utils";
+import { BestResult } from "@/app/play/[slug]/_components/BestResult";
 import { NextGames } from "@/app/play/[slug]/_components/NextGames";
 import { ShareResult } from "@/app/play/[slug]/_components/ShareResult";
 import { GUEST_NAME_MAX_LENGTH, readGuestName } from "@/app/play/[slug]/_hooks/useSubmitGuestScore";
+import type { BestComparison } from "@/app/play/[slug]/_utils/compareWithBest";
 import type { NextGame } from "@/app/play/[slug]/_utils/nextGames";
 
 // スコア登録の状況。guest は未ログインでまだ登録していない（名前を入れて登録するか選ぶ）。error は前回の登録に失敗したときの案内。
@@ -29,7 +31,7 @@ type GameResultDialogProps = {
   slug: string;
   title: string;
   score: number;
-  isNewBest: boolean;
+  comparison: BestComparison | null;
   isLoggedIn: boolean;
   submission: ScoreSubmission;
   nextGames: NextGame[];
@@ -158,7 +160,7 @@ export function GameResultDialog({
   slug,
   title,
   score,
-  isNewBest,
+  comparison,
   isLoggedIn,
   submission,
   nextGames,
@@ -187,12 +189,7 @@ export function GameResultDialog({
               今回のスコア
             </Text>
             <span className="text-5xl font-extrabold tabular-nums text-foreground">{score.toLocaleString()}</span>
-            {isNewBest && (
-              <span className="flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">
-                <Sparkles size={14} />
-                ベストスコア更新！
-              </span>
-            )}
+            {comparison && <BestResult comparison={comparison} />}
           </div>
 
           {submission.status === "guest" ? (
