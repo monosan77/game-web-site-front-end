@@ -128,6 +128,10 @@ test("検索結果に出るタイトルに、探されている言葉が入っ�
     ["/contents/road-crossing", /^道路わたり｜道路を渡る/],
     ["/contents/oboete-touch", /^おぼえてタッチ｜.*記憶力ゲーム/],
     ["/contents/block-drop", /^ブロックドロップ｜.*落ち物パズル/],
+    ["/contents/2048", /^2048｜無料・ダウンロードなし/],
+    ["/contents/minesweeper", /^マインスイーパー｜無料/],
+    ["/contents/block-puzzle", /^ブロックパズル｜無料・ダウンロードなし/],
+    ["/contents/one-stroke", /^一筆書きパズル（ひとふで書き）/],
     ["/abyss", /^深淵の墓標｜無料で遊べる.*ブラウザゲーム/],
   ] as const) {
     await page.goto(path);
