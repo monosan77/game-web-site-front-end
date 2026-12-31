@@ -3,7 +3,7 @@
 export const slug = "speed";
 export const title = "スピード";
 export const catchCopy = "先に出し切れ！早い者勝ち";
-export const hook = "7の次、<br>どれを出す？";
+export const hook = "相手より先に<br>出し切れ！";
 export const takes = 3;
 export const playSeconds = 22;
 export const bgm = { style: "chase" };
@@ -35,7 +35,7 @@ export const read = (page) =>
 export const press = (page, slot) => page.locator(SLOTS).nth(slot).dispatchEvent("pointerdown", { isPrimary: true, button: 0 });
 
 // done(盤面) が true になるまで、gap ミリ秒おきに出せる札を出し続ける。勝ったら次の相手へ進む
-export async function playUntil(page, done, { gap = 260, until = Date.now() + 60000, onPlay = () => {} } = {}) {
+export async function playUntil(page, done, { gap = 260, until = Date.now() + 150000, onPlay = () => {} } = {}) {
   while (Date.now() < until) {
     const now = await read(page);
     if (!now || done(now)) return now;
@@ -62,7 +62,7 @@ export async function prepare(page) {
     await playUntil(page, (now) => now.phase === "won", { gap: 235 });
     await page.getByRole("button", { name: /^次は/ }).click();
   }
-  await playUntil(page, (now) => now.phase === "playing" && now.player <= 19, { gap: 235 });
+  await playUntil(page, (now) => now.phase === "playing" && now.player <= 17, { gap: 235 });
 }
 
 export async function play(page, { until, mark }) {

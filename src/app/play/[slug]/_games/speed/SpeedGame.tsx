@@ -244,7 +244,7 @@ export function SpeedGame(props: GameProps) {
             </span>
             {!view.opening && (
               <span className="mt-[2cqw] rounded-full bg-slate-950/70 px-[3cqw] py-[1cqw] text-[4cqw] font-bold text-white">
-                どちらも出せないので、めくります
+                どちらも出せません
               </span>
             )}
           </div>
