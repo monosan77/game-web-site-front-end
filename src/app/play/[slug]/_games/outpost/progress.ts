@@ -1,9 +1,9 @@
-import { STAR_LOSS, type DifficultyKey } from "@/app/play/[slug]/_games/toride/constants";
-import { STAGES } from "@/app/play/[slug]/_games/toride/stages";
-import { spentStars, type UpgradeLevels } from "@/app/play/[slug]/_games/toride/upgrades";
+import { STAR_LOSS, type DifficultyKey } from "@/app/play/[slug]/_games/outpost/constants";
+import { STAGES } from "@/app/play/[slug]/_games/outpost/stages";
+import { spentStars, type UpgradeLevels } from "@/app/play/[slug]/_games/outpost/upgrades";
 
-export const PROGRESS_KEY = "toride-defense:progress";
-export const BATTLE_KEY = "toride-defense:battle";
+export const PROGRESS_KEY = "outpost-defense:progress";
+export const BATTLE_KEY = "outpost-defense:battle";
 
 // ステージの進み具合。stars は、ステージと難易度ごとの、これまででいちばん多い★
 export type Progress = {
@@ -36,4 +36,4 @@ export function recordStars(progress: Progress, stageId: string, difficulty: Dif
   return { ...progress, stars: { ...progress.stars, [stageId]: { ...progress.stars[stageId], [difficulty]: stars } } };
 }
 
-export const STAR_RULE = `失ったライフが${STAR_LOSS[0]}以下で★3、${STAR_LOSS[1]}以下で★2`;
+export const STAR_RULE = `失った耐久が${STAR_LOSS[0]}以下で★3、${STAR_LOSS[1]}以下で★2`;

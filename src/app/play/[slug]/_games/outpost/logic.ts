@@ -9,9 +9,9 @@ import {
   WAVE_INTERVAL,
   WAVE_INTERVAL_CLEARED,
   type DifficultyKey,
-} from "@/app/play/[slug]/_games/toride/constants";
-import { ENEMIES, type EnemyKind } from "@/app/play/[slug]/_games/toride/enemies";
-import type { Cell, Stage } from "@/app/play/[slug]/_games/toride/stages";
+} from "@/app/play/[slug]/_games/outpost/constants";
+import { ENEMIES, type EnemyKind } from "@/app/play/[slug]/_games/outpost/enemies";
+import type { Cell, Stage } from "@/app/play/[slug]/_games/outpost/stages";
 import {
   evolveCost,
   MAX_LEVEL,
@@ -21,8 +21,8 @@ import {
   type Branch,
   type TowerKind,
   type TowerStats,
-} from "@/app/play/[slug]/_games/toride/towers";
-import { toBonus, type Bonus, type UpgradeLevels } from "@/app/play/[slug]/_games/toride/upgrades";
+} from "@/app/play/[slug]/_games/outpost/towers";
+import { toBonus, type Bonus, type UpgradeLevels } from "@/app/play/[slug]/_games/outpost/upgrades";
 
 export type Point = { x: number; y: number };
 // 曲がり角と、そこまでの道のり。total は全体の長さ
@@ -51,7 +51,7 @@ export type Enemy = Point & {
   gone: boolean;
 };
 
-// 狙う相手。first は城にいちばん近い敵、strong は体力のいちばん多い敵
+// 狙う相手。first は基地にいちばん近い敵、strong は体力のいちばん多い敵
 export type Aim = "first" | "strong";
 
 export type Tower = Point & {
@@ -59,7 +59,7 @@ export type Tower = Point & {
   kind: TowerKind;
   level: number;
   branch: Branch | null;
-  // かけたお金の合計（売るときに使う）
+  // かけた資材の合計（売るときに使う）
   spent: number;
   aim: Aim;
   wait: number;
@@ -185,7 +185,7 @@ export function createBattle(
     difficulty,
     bonus,
     routes: stage.paths.map(makeRoute),
-    // 空の敵は、入口から城までまっすぐ飛ぶ
+    // 空の敵は、入口から基地までまっすぐ飛ぶ
     airRoutes: stage.paths.map((points) => makeRoute([points[0], points[points.length - 1]])),
     blocked,
     time: 0,
@@ -273,7 +273,7 @@ export function build(battle: Battle, kind: TowerKind, x: number, y: number): To
   return tower;
 }
 
-// 次の段階にかかるお金。3段階目の次は進化（branch を選ぶ）。もう強くできないときは null
+// 次の段階にかかる資材。3段階目の次は進化（branch を選ぶ）。もう強くできないときは null
 export function nextCost(tower: Tower): number | null {
   if (tower.branch) return null;
   return tower.level < MAX_LEVEL ? upgradeCost(tower.kind, tower.level) : evolveCost(tower.kind);
@@ -301,7 +301,7 @@ export function sell(battle: Battle, tower: Tower) {
 export const canCallWave = (battle: Battle) =>
   !battle.result && battle.spawns.length === 0 && battle.wave < battle.stage.waves.length;
 
-// 今呼ぶと、早く呼んだお礼にもらえるお金
+// 今呼ぶと、早く呼んだお礼にもらえる資材
 export const earlyGold = (battle: Battle) => Math.floor((battle.nextIn ?? 0) * EARLY_GOLD_PER_SECOND);
 
 export function callWave(battle: Battle) {
@@ -376,7 +376,7 @@ function hurt(battle: Battle, enemy: Enemy, damage: number, kind: TowerKind, sta
   battle.gold += gold;
   battle.events.push({ type: "die", at: { x: enemy.x, y: enemy.y }, kind: enemy.kind, gold });
   for (let i = 0; i < (type.split ?? 0); i++) {
-    spawn(battle, "miniSlime", 0, Math.max(0, enemy.distance - 0.35 + i * 0.35), enemy.route);
+    spawn(battle, "crawler", 0, Math.max(0, enemy.distance - 0.35 + i * 0.35), enemy.route);
   }
 }
 
@@ -432,9 +432,11 @@ function findTarget(battle: Battle, tower: Tower, range: number): Enemy | null {
     if (ENEMIES[enemy.kind].flying && !TOWERS[tower.kind].air) continue;
     if (distanceTo(tower, enemy) > range) continue;
     const left = enemy.route.total - enemy.distance;
-    // 氷は、まだ遅くなっていない敵を先に狙う
+    // 冷却塔は、まだ遅くなっていない敵を先に狙う
     const value =
-      (tower.aim === "strong" ? enemy.hp * 100 : 0) - left - (tower.kind === "ice" && enemy.slowLeft > 0.4 ? 1000 : 0);
+      (tower.aim === "strong" ? enemy.hp * 100 : 0) -
+      left -
+      (tower.kind === "cooler" && enemy.slowLeft > 0.4 ? 1000 : 0);
     if (value > bestValue) {
       best = enemy;
       bestValue = value;
@@ -443,7 +445,7 @@ function findTarget(battle: Battle, tower: Tower, range: number): Enemy | null {
   return best;
 }
 
-const SHOT_SPEED: Record<TowerKind, number> = { archer: 10, cannon: 5.5, ice: 7, magic: 0 };
+const SHOT_SPEED: Record<TowerKind, number> = { gun: 10, howitzer: 5.5, cooler: 7, coil: 0 };
 
 function fireTowers(battle: Battle, dt: number) {
   for (const tower of battle.towers) {
@@ -469,10 +471,10 @@ function fireTowers(battle: Battle, dt: number) {
       for (const enemy of [...battle.enemies]) {
         if (distanceTo(tower, enemy) <= stats.range) hurt(battle, enemy, stats.damage, tower.kind, stats);
       }
-    } else if (tower.kind === "magic") {
+    } else if (tower.kind === "coil") {
       const rate = 1 + Math.min(stats.rampMax ?? 0, (stats.ramp ?? 0) * tower.streak);
-      hurt(battle, target, stats.damage * rate, "magic", stats);
-      battle.events.push({ type: "hit", at: to, kind: "magic" });
+      hurt(battle, target, stats.damage * rate, "coil", stats);
+      battle.events.push({ type: "hit", at: to, kind: "coil" });
     } else {
       battle.shots.push({
         ...from,
@@ -480,7 +482,7 @@ function fireTowers(battle: Battle, dt: number) {
         target,
         goal: to,
         from,
-        speed: SHOT_SPEED[tower.kind] * (tower.branch === "b" && tower.kind === "archer" ? 2 : 1),
+        speed: SHOT_SPEED[tower.kind] * (tower.branch === "b" && tower.kind === "gun" ? 2 : 1),
         damage: stats.damage,
         stats,
       });
@@ -505,7 +507,7 @@ function moveShots(battle: Battle, dt: number) {
         if (distanceTo(shot.goal, enemy) <= splash) hurt(battle, enemy, shot.damage, shot.kind, shot.stats);
       }
       battle.events.push(
-        shot.kind === "ice"
+        shot.kind === "cooler"
           ? { type: "frost", at: shot.goal, radius: splash }
           : { type: "blast", at: shot.goal, radius: splash, stun: Boolean(shot.stats.stun) },
       );

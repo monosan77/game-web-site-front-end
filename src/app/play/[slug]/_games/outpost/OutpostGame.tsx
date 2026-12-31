@@ -4,9 +4,9 @@ import { useCallback, useLayoutEffect, useState } from "react";
 import { primeAudio } from "@/app/play/[slug]/_sound/audio";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
 import { useStoredState } from "@/app/play/[slug]/_hooks/useStoredState";
-import { BattleScreen, nextStageOf } from "@/app/play/[slug]/_games/toride/BattleScreen";
-import type { DifficultyKey } from "@/app/play/[slug]/_games/toride/constants";
-import type { Snapshot } from "@/app/play/[slug]/_games/toride/logic";
+import { BattleScreen, nextStageOf } from "@/app/play/[slug]/_games/outpost/BattleScreen";
+import type { DifficultyKey } from "@/app/play/[slug]/_games/outpost/constants";
+import type { Snapshot } from "@/app/play/[slug]/_games/outpost/logic";
 import {
   BATTLE_KEY,
   EMPTY_PROGRESS,
@@ -15,15 +15,15 @@ import {
   PROGRESS_KEY,
   recordStars,
   type Progress,
-} from "@/app/play/[slug]/_games/toride/progress";
-import { StageMap } from "@/app/play/[slug]/_games/toride/StageMap";
-import { STAGES, type Stage } from "@/app/play/[slug]/_games/toride/stages";
-import { UpgradeShop } from "@/app/play/[slug]/_games/toride/UpgradeShop";
+} from "@/app/play/[slug]/_games/outpost/progress";
+import { StageMap } from "@/app/play/[slug]/_games/outpost/StageMap";
+import { STAGES, type Stage } from "@/app/play/[slug]/_games/outpost/stages";
+import { UpgradeShop } from "@/app/play/[slug]/_games/outpost/UpgradeShop";
 
 // 始めた対戦。id を変えると、同じステージでも最初から作り直す
 type Fight = { id: number; stage: Stage; difficulty: DifficultyKey; snapshot: Snapshot | null };
 
-export function TorideGame({ paused, onRankedChange }: GameProps) {
+export function OutpostGame({ paused, onRankedChange }: GameProps) {
   const [progress, setProgress] = useStoredState<Progress>(PROGRESS_KEY, EMPTY_PROGRESS);
   const [saved, setSaved] = useStoredState<Snapshot | null>(BATTLE_KEY, null);
   const [screen, setScreen] = useState<"map" | "shop" | "battle">("map");

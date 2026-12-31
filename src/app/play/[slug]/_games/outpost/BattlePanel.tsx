@@ -1,21 +1,21 @@
-import { ArrowUp, Coins, Crosshair, Swords, Undo2 } from "lucide-react";
+import { ArrowUp, Boxes, Crosshair, Siren, Undo2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { ENEMIES, type EnemyKind } from "@/app/play/[slug]/_games/toride/enemies";
-import { Sprite } from "@/app/play/[slug]/_games/toride/Sprite";
-import type { Stage } from "@/app/play/[slug]/_games/toride/stages";
-import { MAX_LEVEL, towerName, TOWERS, type TowerKind } from "@/app/play/[slug]/_games/toride/towers";
-import type { useBattle } from "@/app/play/[slug]/_games/toride/useBattle";
+import { ENEMIES, type EnemyKind } from "@/app/play/[slug]/_games/outpost/enemies";
+import { Sprite } from "@/app/play/[slug]/_games/outpost/Sprite";
+import type { Stage } from "@/app/play/[slug]/_games/outpost/stages";
+import { ACCENT, CHOSEN, MUTED, PLAIN, PLATE, PRIMARY } from "@/app/play/[slug]/_games/outpost/theme";
+import { MAX_LEVEL, towerName, TOWERS, type TowerKind } from "@/app/play/[slug]/_games/outpost/towers";
+import type { useBattle } from "@/app/play/[slug]/_games/outpost/useBattle";
 
 type Controls = ReturnType<typeof useBattle>;
 
-const ACTION =
-  "flex cursor-pointer touch-manipulation items-center justify-center rounded-xl font-extrabold transition-transform outline-offset-2 focus-visible:outline-3 focus-visible:outline-sky-500 active:scale-[0.97] disabled:cursor-default disabled:active:scale-100";
+const ACTION = "flex items-center justify-center";
 
 function Price({ value, enough }: { value: number; enough: boolean }) {
   return (
-    <span className={cn("flex items-center gap-0.5 tabular-nums", !enough && "text-rose-600")}>
-      <Coins className="size-3.5" />
+    <span className={cn("flex items-center gap-0.5 tabular-nums", !enough && "text-[#ff8a6a]")}>
+      <Boxes className="size-3.5" />
       {value}
     </span>
   );
@@ -38,13 +38,10 @@ function NextWave({ stage, view, nextWave }: { stage: Stage } & Pick<Controls, "
   return (
     <div className="flex h-full gap-2 landscape:flex-col">
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 landscape:justify-start">
-        <span className="text-xs font-bold text-slate-500">{last ? "最後の波" : `次の波（${view.wave + 1}）`}</span>
+        <span className={cn(MUTED, "text-xs font-bold")}>{last ? "最後の波" : `次の波（${view.wave + 1}）`}</span>
         <span className="flex flex-wrap gap-x-1 sm:gap-x-2">
           {enemies.map(([kind, count]) => (
-            <span
-              key={kind}
-              className="flex items-center text-xs font-extrabold text-slate-800 tabular-nums sm:text-sm"
-            >
+            <span key={kind} className="flex items-center text-xs font-extrabold tabular-nums sm:text-sm">
               <Sprite enemy={kind} className="size-6 sm:size-7" />×{count}
             </span>
           ))}
@@ -52,53 +49,50 @@ function NextWave({ stage, view, nextWave }: { stage: Stage } & Pick<Controls, "
         {/* 横長の広い画面では、出る敵の特徴を全部見せる */}
         <ul className="hidden flex-col gap-2 pt-1 landscape:flex landscape:short:hidden">
           {enemies.map(([kind]) => (
-            <li key={kind} className="flex items-center gap-2 text-xs leading-snug text-slate-600">
+            <li key={kind} className="flex items-center gap-2 text-xs leading-snug text-[#b3aa99]">
               <Sprite enemy={kind} className="size-9 shrink-0" />
               <span>
-                <strong className="block text-sm text-slate-900">{ENEMIES[kind].name}</strong>
+                <strong className="block text-sm text-[#f3ede0]">{ENEMIES[kind].name}</strong>
                 {ENEMIES[kind].text}
               </span>
             </li>
           ))}
         </ul>
-        <span className="line-clamp-2 text-xs leading-tight text-slate-600 landscape:not-short:hidden">
-          <strong className="text-slate-900">{ENEMIES[featured].name}</strong>: {ENEMIES[featured].text}
+        <span className={cn(MUTED, "line-clamp-2 text-xs leading-tight landscape:not-short:hidden")}>
+          <strong className="text-[#f3ede0]">{ENEMIES[featured].name}</strong>: {ENEMIES[featured].text}
         </span>
       </div>
       <button
         type="button"
-        data-testid="toride-next"
+        data-testid="outpost-next"
         disabled={!view.canCall}
         onClick={nextWave}
-        className={cn(
-          ACTION,
-          "w-[6.75rem] shrink-0 flex-col gap-0.5 bg-rose-600 text-sm text-white shadow disabled:bg-slate-200 disabled:text-slate-500 landscape:h-14 landscape:w-full",
-        )}
+        className={cn(PRIMARY, ACTION, "w-[6.75rem] shrink-0 flex-col gap-0.5 text-sm landscape:h-14 landscape:w-full")}
       >
         {last ? (
-          "守りきれ！"
+          "守りきれ"
         ) : view.canCall ? (
           <>
             <span className="flex items-center gap-1">
-              <Swords className="size-4" />
-              {view.wave === 0 ? "開戦！" : "波を呼ぶ"}
+              <Siren className="size-4" />
+              {view.wave === 0 ? "迎撃開始" : "次を呼ぶ"}
             </span>
             {view.nextIn !== null && (
               <span className="flex items-center gap-1 text-xs font-bold tabular-nums">
                 あと{view.nextIn}秒{view.early > 0 && ` ・ +${view.early}`}
-                {view.early > 0 && <Coins className="size-3" />}
+                {view.early > 0 && <Boxes className="size-3" />}
               </span>
             )}
           </>
         ) : (
-          "進軍中"
+          "交戦中"
         )}
       </button>
     </div>
   );
 }
 
-// 空いているマスを選んだとき: 置く砦を選ぶ
+// 空いているマスを選んだとき: 置く砲台を選ぶ
 function BuildMenu({
   stage,
   view,
@@ -115,20 +109,20 @@ function BuildMenu({
             <button
               key={kind}
               type="button"
-              data-testid="toride-build"
+              data-testid="outpost-build"
               aria-label={`${name} ${cost}`}
               aria-pressed={choice === kind}
               onClick={() => choose(kind)}
               className={cn(
+                choice === kind ? CHOSEN : PLAIN,
                 ACTION,
-                "h-14 gap-0.5 border-2 bg-white text-xs text-slate-800",
-                choice === kind ? "border-blue-600 bg-blue-50" : "border-slate-200",
+                "h-14 gap-0.5 text-xs",
                 gold < cost && "opacity-60",
               )}
             >
               <Sprite tower={kind} className="-mx-0.5 size-9 shrink-0 sm:size-10" />
               <span className="flex flex-col items-start leading-tight">
-                {name.replace("の砦", "")}
+                {name}
                 <Price value={cost} enough={gold >= cost} />
               </span>
             </button>
@@ -137,25 +131,20 @@ function BuildMenu({
       </div>
       {choice ? (
         <div className="flex min-h-0 flex-1 items-center gap-2 landscape:flex-none landscape:flex-col landscape:items-stretch">
-          <span className="line-clamp-2 min-w-0 flex-1 text-xs leading-tight text-slate-700">
-            {TOWERS[choice].text}
-          </span>
+          <span className="line-clamp-2 min-w-0 flex-1 text-xs leading-tight">{TOWERS[choice].text}</span>
           <button
             type="button"
-            data-testid="toride-place"
+            data-testid="outpost-place"
             disabled={gold < TOWERS[choice].cost}
             onClick={() => buildChosen(choice)}
-            className={cn(
-              ACTION,
-              "h-9 w-24 shrink-0 bg-blue-600 text-sm text-white disabled:bg-slate-200 disabled:text-slate-500 landscape:w-full",
-            )}
+            className={cn(PRIMARY, ACTION, "h-9 w-24 shrink-0 text-sm landscape:w-full")}
           >
-            {gold < TOWERS[choice].cost ? "お金不足" : "ここに置く"}
+            {gold < TOWERS[choice].cost ? "資材不足" : "ここに置く"}
           </button>
         </div>
       ) : (
-        <span className="flex flex-1 items-center text-xs text-slate-600 landscape:flex-none">
-          砦を選ぶと、届く範囲が見えます
+        <span className={cn(MUTED, "flex flex-1 items-center text-xs landscape:flex-none")}>
+          砲台を選ぶと、届く範囲が見えます
         </span>
       )}
     </div>
@@ -178,12 +167,13 @@ function UpgradeButton({
   return (
     <button
       type="button"
-      data-testid="toride-upgrade"
+      data-testid="outpost-upgrade"
       disabled={gold < cost}
       onClick={onClick}
       className={cn(
+        PLAIN,
         ACTION,
-        "min-w-0 flex-1 flex-col gap-0.5 border-2 border-amber-400 bg-amber-50 px-1.5 py-1 text-slate-900 disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-500",
+        "min-w-0 flex-1 flex-col gap-0.5 px-1.5 py-1 not-disabled:ring-2 not-disabled:ring-[#e0671c]",
       )}
     >
       <span className="flex w-full items-center justify-center gap-1.5 text-xs whitespace-nowrap">
@@ -195,7 +185,7 @@ function UpgradeButton({
   );
 }
 
-// 建てた砦を選んだとき: 強くする・進化させる・狙いを変える・売る
+// 建てた砲台を選んだとき: 強くする・進化させる・狙いを変える・売る
 function TowerMenu({
   view,
   strengthen,
@@ -212,38 +202,37 @@ function TowerMenu({
     <div className="flex h-full flex-col gap-1 landscape:gap-2">
       <div className="flex items-center gap-1.5 landscape:flex-wrap">
         <Sprite tower={kind} level={level} branch={branch} className="-my-1 size-8 shrink-0" />
-        <span className="min-w-0 flex-1 truncate text-sm font-extrabold text-slate-900 landscape:basis-[70%]">
+        <span className="min-w-0 flex-1 truncate text-sm font-extrabold text-[#f3ede0] landscape:basis-[70%]">
           {towerName(kind, branch)}
-          {!branch && <span className="ml-1 text-xs text-slate-500">Lv.{level}</span>}
+          {!branch && <span className="ml-1 text-xs text-[#b3aa99]">Lv.{level}</span>}
         </span>
         <button
           type="button"
           onClick={switchAim}
           aria-label={`狙う敵: ${aim === "first" ? "先頭" : "強敵"}。押すと変わる`}
-          className={cn(
-            ACTION,
-            "h-7 gap-1 border border-slate-300 landscape:h-9 landscape:flex-1 bg-white px-2 text-xs text-slate-800",
-          )}
+          className={cn(PLAIN, ACTION, "h-7 gap-1 px-2 text-xs landscape:h-9 landscape:flex-1")}
         >
           <Crosshair className="size-3.5" />
           {aim === "first" ? "先頭" : "強敵"}
         </button>
         <button
           type="button"
-          data-testid="toride-sell"
+          data-testid="outpost-sell"
           onClick={sellTower}
           aria-label={`売る ${price}`}
-          className={cn(
-            ACTION,
-            "h-7 gap-1 border border-slate-300 landscape:h-9 landscape:flex-1 bg-white px-2 text-xs text-slate-800",
-          )}
+          className={cn(PLAIN, ACTION, "h-7 gap-1 px-2 text-xs landscape:h-9 landscape:flex-1")}
         >
           <Undo2 className="size-3.5" />売 +{price}
         </button>
       </div>
       <div className="flex min-h-0 flex-1 gap-1.5 landscape:flex-none landscape:flex-col">
         {cost === null ? (
-          <span className="flex flex-1 items-center justify-center rounded-xl bg-amber-50 px-2 text-xs font-bold text-amber-900 landscape:py-3">
+          <span
+            className={cn(
+              ACCENT,
+              "flex flex-1 items-center justify-center bg-[#1b1a18] px-2 text-xs font-bold landscape:py-3",
+            )}
+          >
             {branch && type.evolutions[branch].text}
           </span>
         ) : next ? (
@@ -263,7 +252,7 @@ function TowerMenu({
           (["a", "b"] as const).map((key) => (
             <UpgradeButton
               key={key}
-              title={type.evolutions[key].name.replace("の砦", "")}
+              title={type.evolutions[key].name}
               text={type.evolutions[key].text}
               cost={cost}
               gold={gold}
@@ -279,7 +268,12 @@ function TowerMenu({
 export function BattlePanel({ stage, controls }: { stage: Stage; controls: Controls }) {
   const { view } = controls;
   return (
-    <div className="h-[104px] rounded-2xl bg-white p-1.5 ring-1 ring-slate-200 landscape:h-auto landscape:min-h-0 landscape:flex-1 landscape:overflow-y-auto landscape:p-2">
+    <div
+      className={cn(
+        PLATE,
+        "h-[104px] p-1.5 landscape:h-auto landscape:min-h-0 landscape:flex-1 landscape:overflow-y-auto landscape:p-2",
+      )}
+    >
       {view.tower ? (
         <TowerMenu {...controls} />
       ) : view.selected ? (

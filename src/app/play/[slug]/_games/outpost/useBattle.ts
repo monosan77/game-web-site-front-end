@@ -1,17 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import {
-  addPopup,
-  addRing,
-  burst,
-  createCanvasEffects,
-  shake,
-  updateCanvasEffects,
-} from "@/app/play/[slug]/_games/canvasEffects";
 import { primeAudio } from "@/app/play/[slug]/_sound/audio";
-import { COLS, ROWS, SPEEDS, STEP, type DifficultyKey } from "@/app/play/[slug]/_games/toride/constants";
-import { drawScene, renderField, type Beam } from "@/app/play/[slug]/_games/toride/drawBattle";
-import { fieldSize, toField, UNIT } from "@/app/play/[slug]/_games/toride/drawField";
-import { ENEMIES } from "@/app/play/[slug]/_games/toride/enemies";
+import { COLS, ROWS, SPEEDS, STEP, type DifficultyKey } from "@/app/play/[slug]/_games/outpost/constants";
+import { ENEMIES } from "@/app/play/[slug]/_games/outpost/enemies";
 import {
   build,
   callWave,
@@ -29,8 +19,10 @@ import {
   type Aim,
   type Battle,
   type BattleEvent,
+  type Point,
   type Snapshot,
-} from "@/app/play/[slug]/_games/toride/logic";
+} from "@/app/play/[slug]/_games/outpost/logic";
+import { createBattleScene, type BattleScene } from "@/app/play/[slug]/_games/outpost/scene/battleScene";
 import {
   playBlast,
   playBuild,
@@ -43,17 +35,17 @@ import {
   playUpgrade,
   playWave,
   playWon,
-} from "@/app/play/[slug]/_games/toride/sounds";
-import type { Stage } from "@/app/play/[slug]/_games/toride/stages";
-import type { Branch, TowerKind } from "@/app/play/[slug]/_games/toride/towers";
-import type { UpgradeLevels } from "@/app/play/[slug]/_games/toride/upgrades";
+} from "@/app/play/[slug]/_games/outpost/sounds";
+import type { Stage } from "@/app/play/[slug]/_games/outpost/stages";
+import type { Branch, TowerKind } from "@/app/play/[slug]/_games/outpost/towers";
+import type { UpgradeLevels } from "@/app/play/[slug]/_games/outpost/upgrades";
 
 export type TowerView = {
   kind: TowerKind;
   level: number;
   branch: Branch | null;
   aim: Aim;
-  // 次に強くするお金（もう強くできないときは null）
+  // 次に強くする資材（もう強くできないときは null）
   cost: number | null;
   price: number;
 };
@@ -74,7 +66,7 @@ export type BattleView = {
   selected: { x: number; y: number } | null;
   choice: TowerKind | null;
   tower: TowerView | null;
-  // 置いた砦の数
+  // 置いた砲台の数
   towers: number;
 };
 
@@ -130,9 +122,7 @@ function toView(battle: Battle, { selected, choice, hold, speed }: Extras): Batt
   };
 }
 
-const BEAM_COLORS: Record<Branch | "none", string> = { none: "#a855f7", a: "#f59e0b", b: "#22c55e" };
-
-export function useBattle(canvasRef: RefObject<HTMLCanvasElement | null>, options: Options) {
+export function useBattle(boardRef: RefObject<HTMLElement | null>, options: Options) {
   const { stage, difficulty, upgrades, snapshot, paused, swap, onSave, onWon } = options;
   const [initial] = useState(() => {
     const battle = createBattle(stage, difficulty, upgrades, snapshot);
@@ -143,6 +133,9 @@ export function useBattle(canvasRef: RefObject<HTMLCanvasElement | null>, option
   const extrasRef = useRef(initial.extras);
   const [view, setView] = useState(initial.view);
   const viewKeyRef = useRef("");
+  const sceneRef = useRef<BattleScene | null>(null);
+  // 3D を描けないブラウザ
+  const [unsupported, setUnsupported] = useState(false);
   const propsRef = useRef({ paused, onSave, onWon });
   useEffect(() => {
     propsRef.current = { paused, onSave, onWon };
@@ -157,99 +150,41 @@ export function useBattle(canvasRef: RefObject<HTMLCanvasElement | null>, option
   }, []);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    const effects = createCanvasEffects();
-    let beams: Beam[] = [];
-    let field: HTMLCanvasElement | null = null;
-    let scale = 1;
-    let hurt = 9;
-    let time = 0;
+    const board = boardRef.current;
+    if (!board) return;
     let rest = 0;
     let last = performance.now();
     let frame = 0;
+    let lost = false;
 
-    const resize = () => {
-      const { width, height } = fieldSize(swap);
-      const ratio = Math.min(window.devicePixelRatio || 1, 3);
-      const next = (canvas.clientWidth / width) * ratio;
-      if (next <= 0 || (field && next === scale)) return;
-      scale = next;
-      canvas.width = Math.round(width * scale);
-      canvas.height = Math.round(height * scale);
-      field = renderField(stage, swap, scale);
+    const open = () => {
+      lost = false;
+      sceneRef.current = createBattleScene(board, {
+        stage,
+        swap,
+        // マスの画面の上の場所。3D では計算でしか分からないので、自動テストのために書いておく
+        onLayout: (positions: Point[][]) => {
+          board.dataset.cells = positions
+            .map((row) => row.map(({ x, y }) => `${Math.round(x)},${Math.round(y)}`).join(" "))
+            .join(";");
+        },
+        onLost: () => {
+          lost = true;
+        },
+      });
+      if (!sceneRef.current) setUnsupported(true);
     };
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
-    resize();
+    open();
 
-    const show = (event: BattleEvent) => {
-      if (event.type === "fire") {
-        playFire(event.kind);
-        if (event.kind === "magic") {
-          const from = toField(event.from, swap);
-          const to = toField(event.to, swap);
-          beams.push({
-            from: { x: from.x, y: from.y - 26 },
-            to,
-            color: BEAM_COLORS[event.branch ?? "none"],
-            width: event.branch ? 6 : 4.5,
-            age: 0,
-            life: 0.2,
-          });
-        }
-      } else if (event.type === "blast") {
-        playBlast();
-        const { x, y } = toField(event.at, swap);
-        addRing(effects, x, y, { color: event.stun ? "#93c5fd" : "#fdba74", radius: event.radius * UNIT, width: 5 });
-        burst(effects, x, y, { color: "#f97316", count: 10, speed: 130, size: 5, life: 0.4 });
-        burst(effects, x, y, { color: "#fde047", count: 6, speed: 90, size: 4, life: 0.35 });
-      } else if (event.type === "frost" || event.type === "aura") {
-        const { x, y } = toField(event.at, swap);
-        const aura = event.type === "aura";
-        addRing(effects, x, y, { color: "#bae6fd", radius: event.radius * UNIT, width: aura ? 2.5 : 4 });
-        if (!aura) burst(effects, x, y, { color: "#e0f2fe", count: 6, speed: 70, size: 3.5, life: 0.4 });
-      } else if (event.type === "hit") {
-        const { x, y } = toField(event.at, swap);
-        const magic = event.kind === "magic";
-        burst(effects, x, y, {
-          color: magic ? "#e9d5ff" : "#ffffff",
-          count: magic ? 6 : 3,
-          speed: 80,
-          size: 3,
-          life: 0.25,
-        });
-      } else if (event.type === "die") {
-        const { x, y } = toField(event.at, swap);
-        const { boss } = ENEMIES[event.kind];
-        playDie(Boolean(boss));
-        burst(effects, x, y, {
-          color: "#ffffff",
-          count: boss ? 50 : 8,
-          speed: boss ? 260 : 100,
-          size: 5,
-          life: boss ? 1 : 0.4,
-        });
-        burst(effects, x, y, { color: "#fde047", count: boss ? 40 : 4, speed: boss ? 200 : 70, size: 4, life: 0.5 });
-        addPopup(effects, x, y - 14, `+${event.gold}`, { color: "#fde047", size: boss ? 26 : 13 });
-        if (boss) shake(effects, 8, 0.5);
-      } else if (event.type === "heal") {
-        const { x, y } = toField(event.at, swap);
-        addRing(effects, x, y, { color: "#f9a8d4", radius: event.radius * UNIT, width: 3, life: 0.6 });
-      } else if (event.type === "summon") {
-        const { x, y } = toField(event.at, swap);
-        addRing(effects, x, y, { color: "#c084fc", radius: 44, width: 5, life: 0.5 });
-      } else if (event.type === "leak") {
-        const { x, y } = toField(event.at, swap);
-        playLeak();
-        hurt = 0;
-        shake(effects, 5, 0.25);
-        addPopup(effects, x, y - 26, `-${event.damage}`, { color: "#fda4af", size: 20 });
-      } else if (event.type === "wave") {
+    const sound = (event: BattleEvent) => {
+      if (event.type === "fire") playFire(event.kind);
+      else if (event.type === "blast") playBlast();
+      else if (event.type === "die") playDie(Boolean(ENEMIES[event.kind].boss));
+      else if (event.type === "leak") playLeak();
+      else if (event.type === "wave") {
         playWave(stage.waves[event.index - 1].some(({ kind }) => ENEMIES[kind].boss));
         propsRef.current.onSave(battleRef.current.saved);
-      } else {
+      } else if (event.type === "won" || event.type === "lost") {
         propsRef.current.onSave(null);
         extrasRef.current = { ...extrasRef.current, selected: null, choice: null };
         if (event.type === "won") {
@@ -265,34 +200,35 @@ export function useBattle(canvasRef: RefObject<HTMLCanvasElement | null>, option
       last = now;
       const battle = battleRef.current;
       const { hold, speed } = extrasRef.current;
-      if (!propsRef.current.paused) {
-        const moving = hold ? 0 : delta * speed;
-        rest += moving;
-        while (rest >= STEP) {
-          rest -= STEP;
-          step(battle, STEP);
-        }
-        time += moving;
-        hurt += delta;
-        beams = beams.filter((beam) => (beam.age += moving) < beam.life);
-        updateCanvasEffects(effects, hold ? 0 : delta * Math.min(speed, 2));
-        const events = battle.events;
-        battle.events = [];
-        events.forEach(show);
-        sync();
+      if (lost) {
+        // 描く場所を失ったら（ほかのアプリに切り替えたときなど）、作り直して続ける
+        sceneRef.current?.dispose();
+        open();
       }
-      if (field) {
-        ctx.setTransform(scale, 0, 0, scale, 0, 0);
-        const { selected, choice } = extrasRef.current;
-        drawScene(ctx, field, { battle, swap, selected, choice, effects, beams, hurt, time });
+      const paused = propsRef.current.paused;
+      const moved = paused || hold ? 0 : delta * speed;
+      rest += moved;
+      while (rest >= STEP) {
+        rest -= STEP;
+        step(battle, STEP);
       }
+      const events = battle.events;
+      battle.events = [];
+      for (const event of events) {
+        sound(event);
+        sceneRef.current?.show(event);
+      }
+      sync();
+      const { selected, choice } = extrasRef.current;
+      sceneRef.current?.render({ battle, selected, choice, delta, moved });
     };
     frame = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(frame);
-      observer.disconnect();
+      sceneRef.current?.dispose();
+      sceneRef.current = null;
     };
-  }, [canvasRef, stage, swap, sync]);
+  }, [boardRef, stage, swap, sync]);
 
   const change = useCallback(
     (next: Partial<Extras>) => {
@@ -317,6 +253,16 @@ export function useBattle(canvasRef: RefObject<HTMLCanvasElement | null>, option
     [change],
   );
 
+  // 盤を押した場所（盤の左上からの px）のマスを選ぶ
+  const press = useCallback(
+    (left: number, top: number) => {
+      const cell = sceneRef.current?.pick(left, top, battleRef.current);
+      if (cell) select(cell.x, cell.y);
+      else change({ selected: null, choice: null });
+    },
+    [select, change],
+  );
+
   const buildChosen = useCallback(
     (kind: TowerKind) => {
       const { selected } = extrasRef.current;
@@ -329,7 +275,7 @@ export function useBattle(canvasRef: RefObject<HTMLCanvasElement | null>, option
     [change],
   );
 
-  // 1回目で射程を見せ、同じ砦をもう一度押したら置く
+  // 1回目で射程を見せ、同じ砲台をもう一度押したら置く
   const choose = useCallback(
     (kind: TowerKind) => {
       primeAudio();
@@ -390,7 +336,7 @@ export function useBattle(canvasRef: RefObject<HTMLCanvasElement | null>, option
         event.preventDefault();
         const [dx, dy] = swap ? [move[1], move[0]] : move;
         const from = selected ?? { x: Math.floor(COLS / 2), y: Math.floor(ROWS / 2) };
-        // 道や木は飛ばして、次に使えるマスへ動く
+        // 道や岩は飛ばして、次に使えるマスへ動く
         for (let x = from.x + dx, y = from.y + dy; x >= 0 && y >= 0 && x < COLS && y < ROWS; x += dx, y += dy) {
           if (towerAt(battleRef.current, x, y) || canBuildAt(battleRef.current, x, y)) {
             change({ selected: { x, y } });
@@ -416,7 +362,8 @@ export function useBattle(canvasRef: RefObject<HTMLCanvasElement | null>, option
 
   return {
     view,
-    select,
+    unsupported,
+    press,
     choose,
     buildChosen,
     strengthen,
