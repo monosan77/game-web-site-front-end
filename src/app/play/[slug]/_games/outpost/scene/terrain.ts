@@ -75,8 +75,10 @@ export function createTerrain(stage: Stage, look: Look, swap: boolean, detail: n
     ctx.fillStyle = look.ground;
     ctx.fillRect(0, 0, width, height);
     speckle(look.patches, 1500, 0.13, 10, 90);
-    // 風紋
-    ctx.globalAlpha = 0.16;
+    // 風紋。鋼の床では板の継ぎ目、精錬所では赤く光るひび
+    if (look.biome === "citadel") paintPanels(ctx, width, height);
+    if (look.biome === "works") paintCracks(ctx, width, height);
+    ctx.globalAlpha = look.biome === "citadel" ? 0 : look.biome === "works" ? 0.07 : 0.16;
     ctx.lineWidth = 2;
     for (let i = 0; i < 210; i++) {
       ctx.strokeStyle = look.ripples[i % 2];
@@ -137,8 +139,8 @@ export function createTerrain(stage: Stage, look: Look, swap: boolean, detail: n
 
     // 砲台を置ける区画の、四隅の印
     const road = roadCells(stage);
-    ctx.globalAlpha = 0.42;
-    ctx.strokeStyle = "#ffe2bd";
+    ctx.globalAlpha = look.biome === "snow" ? 0.6 : 0.42;
+    ctx.strokeStyle = look.biome === "snow" ? "#3f5b72" : "#ffe2bd";
     ctx.lineWidth = 1.6;
     for (let y = 0; y < ROWS; y++) {
       for (let x = 0; x < COLS; x++) {
@@ -166,6 +168,66 @@ export function createTerrain(stage: Stage, look: Look, swap: boolean, detail: n
     ctx.beginPath();
     ctx.arc(px(base.x), pz(base.z), unit * 1.15, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  function paintPanels(ctx: CanvasRenderingContext2D, width: number, height: number) {
+    for (let y = 0; y < height; y += unit) {
+      for (let x = 0; x < width; x += unit) {
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = look.patches[Math.floor(random() * look.patches.length)];
+        ctx.fillRect(x + 1.5, y + 1.5, unit - 3, unit - 3);
+        ctx.fillStyle = look.ripples[1];
+        for (const [bx, by] of [
+          [7, 7],
+          [unit - 7, 7],
+          [7, unit - 7],
+          [unit - 7, unit - 7],
+        ]) {
+          ctx.globalAlpha = 0.5;
+          ctx.fillRect(x + bx - 1.5, y + by - 1.5, 3, 3);
+        }
+      }
+    }
+    ctx.globalAlpha = 0.6;
+    ctx.strokeStyle = look.ripples[1];
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += unit) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+    }
+    for (let y = 0; y <= height; y += unit) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+    }
+    ctx.stroke();
+  }
+
+  function paintCracks(ctx: CanvasRenderingContext2D, width: number, height: number) {
+    ctx.lineJoin = "round";
+    for (let i = 0; i < 46; i++) {
+      const points = [{ x: random() * width, y: random() * height }];
+      let turn = random() * 6.3;
+      for (let k = 0; k < 9; k++) {
+        const last = points[points.length - 1];
+        turn += (random() - 0.5) * 1.6;
+        const length = unit * (0.15 + random() * 0.4);
+        points.push({ x: last.x + Math.cos(turn) * length, y: last.y + Math.sin(turn) * length });
+      }
+      for (const [color, lineWidth, alpha] of [
+        ["#1d1210", 9, 0.5],
+        ["#d8430f", 4, 0.75],
+        ["#ffb04a", 1.6, 0.9],
+      ] as const) {
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.beginPath();
+        points.forEach(({ x, y }) => ctx.lineTo(x, y));
+        ctx.stroke();
+      }
+    }
     ctx.globalAlpha = 1;
   }
 

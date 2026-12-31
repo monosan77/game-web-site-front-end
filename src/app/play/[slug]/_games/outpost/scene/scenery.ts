@@ -1,5 +1,16 @@
 import * as THREE from "three";
 import { COLS, ROWS } from "@/app/play/[slug]/_games/outpost/constants";
+import {
+  makeBlock,
+  makeChimney,
+  makeCurb,
+  makeIce,
+  makeIceHole,
+  makeLavaPool,
+  makeSlag,
+  makeSpire,
+  makeVent,
+} from "@/app/play/[slug]/_games/outpost/scene/biomeModels";
 import { Instances } from "@/app/play/[slug]/_games/outpost/scene/instances";
 import type { Look } from "@/app/play/[slug]/_games/outpost/scene/moods";
 import {
@@ -16,6 +27,14 @@ import type { Terrain } from "@/app/play/[slug]/_games/outpost/scene/terrain";
 import type { Stage } from "@/app/play/[slug]/_games/outpost/stages";
 
 const MAX_LAMPS = 9;
+
+// 土地ごとの、岩山・穴・遠くの塔の形
+const FEATURES = {
+  sand: { rock: makeRock, pit: makePit, tower: makeDerrick },
+  snow: { rock: makeIce, pit: makeIceHole, tower: makeDerrick },
+  works: { rock: makeSlag, pit: makeLavaPool, tower: makeChimney },
+  citadel: { rock: makeBlock, pit: makeVent, tower: makeSpire },
+} as const;
 
 // 投光器は、道の曲がり角の外側（4つのマスの角が合うところ）に立て、砲台を置くじゃまをしない
 function lampSpots(stage: Stage, terrain: Terrain, swap: boolean): Ground[] {
@@ -49,12 +68,13 @@ export function placeScenery(
   const random = makeRandom(23);
   const half = halfSize(swap);
   const solid = { shadow: true };
-  const rocks = new Instances(makeRock(look.rock), paint, 150, solid);
+  const features = FEATURES[look.biome];
+  const rocks = new Instances(features.rock(look.rock), paint, 150, solid);
   const crates = new Instances(makeCrates(), paint, 30, solid);
-  const pits = new Instances(makePit(), paint, 20, solid);
+  const pits = new Instances(features.pit(), paint, 20, solid);
   const lamps = new Instances(makeLamp(), paint, MAX_LAMPS, solid);
   const pebbles = new Instances(makePebble(look.rock[1]), paint, 900);
-  const derricks = new Instances(makeDerrick(), paint, 3, solid);
+  const derricks = new Instances(features.tower(), paint, 3, solid);
   pebbles.mesh.receiveShadow = true;
   scene.add(...[rocks, crates, pits, lamps, pebbles, derricks].map(({ mesh }) => mesh));
 
@@ -103,6 +123,29 @@ export function placeScenery(
     const z = -half.z - 4 + random() * (half.z * 2 + 6);
     if (terrain.roadDistance(x, z) < 0.46) continue;
     pebbles.add({ x, z, y: terrain.heightAt(x, z), ry: random() * 3, scale: 0.35 + random() ** 3 * 1.3 });
+  }
+
+  // 敵の中枢では、道の両わきに灯が並ぶ
+  if (look.biome === "citadel") {
+    const curbs = new Instances(makeCurb(), paint, 320);
+    scene.add(curbs.mesh);
+    for (const points of stage.paths) {
+      for (let i = 1; i < points.length; i++) {
+        const [a, b] = [
+          toGround({ x: points[i - 1][0], y: points[i - 1][1] }, swap),
+          toGround({ x: points[i][0], y: points[i][1] }, swap),
+        ];
+        const length = Math.hypot(b.x - a.x, b.z - a.z);
+        const [dx, dz] = [(b.x - a.x) / length, (b.z - a.z) / length];
+        for (let d = 0; d <= length; d += 0.5) {
+          for (const side of [-0.47, 0.47]) {
+            const [x, z] = [a.x + dx * d - dz * side, a.z + dz * d + dx * side];
+            // 角や、道の合わさるところでは、道の上に出さない
+            if (terrain.roadDistance(x, z) > 0.45) curbs.add({ x, z, y: 0.01, ry: Math.atan2(dx, dz) });
+          }
+        }
+      }
+    }
   }
 
   const spots = lampSpots(stage, terrain, swap);

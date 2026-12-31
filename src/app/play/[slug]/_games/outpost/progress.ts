@@ -2,8 +2,12 @@ import { STAR_LOSS, type DifficultyKey } from "@/app/play/[slug]/_games/outpost/
 import { STAGES } from "@/app/play/[slug]/_games/outpost/stages";
 import { spentStars, type UpgradeLevels } from "@/app/play/[slug]/_games/outpost/upgrades";
 
-export const PROGRESS_KEY = "outpost-defense:progress";
-export const BATTLE_KEY = "outpost-defense:battle";
+// 作っているあいだの確認用。URL に ?stages=all を付けて開くと、全部のステージが開いた別の保存データで遊べる
+const PREVIEW = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("stages") === "all";
+const PREFIX = PREVIEW ? "outpost-defense:preview" : "outpost-defense";
+
+export const PROGRESS_KEY = `${PREFIX}:progress`;
+export const BATTLE_KEY = `${PREFIX}:battle`;
 
 // ステージの進み具合。stars は、ステージと難易度ごとの、これまででいちばん多い★
 export type Progress = {
@@ -11,7 +15,10 @@ export type Progress = {
   upgrades: UpgradeLevels;
 };
 
-export const EMPTY_PROGRESS: Progress = { stars: {}, upgrades: {} };
+export const EMPTY_PROGRESS: Progress = {
+  stars: PREVIEW ? Object.fromEntries(STAGES.map(({ id }) => [id, { normal: 2 }])) : {},
+  upgrades: {},
+};
 
 export const starsAt = (progress: Progress, stageId: string, difficulty: DifficultyKey) =>
   progress.stars[stageId]?.[difficulty] ?? 0;
