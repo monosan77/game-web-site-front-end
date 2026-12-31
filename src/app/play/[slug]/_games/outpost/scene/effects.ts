@@ -16,13 +16,15 @@ type Particle = {
 };
 type Wave = { x: number; y: number; z: number; radius: number; color: string; age: number; life: number };
 type Flash = { x: number; y: number; z: number; size: number; color: string; age: number; life: number };
-export type BeamStyle = "arc" | "ray" | "molten";
+export type BeamStyle = "arc" | "ray" | "molten" | "rail" | "strike";
 type Beam = { from: THREE.Vector3; to: THREE.Vector3; style: BeamStyle; seed: number; age: number; life: number };
 
 const BEAMS: Record<BeamStyle, { color: string; width: number }> = {
   arc: { color: "#ffb84a", width: 0.05 },
   ray: { color: "#ffe08a", width: 0.09 },
   molten: { color: "#ff5a1e", width: 0.1 },
+  rail: { color: "#8fb8ff", width: 0.1 },
+  strike: { color: "#ffb45e", width: 0.55 },
 };
 const MAX_PARTICLES = 420;
 const jitter = (n: number) => {
@@ -56,9 +58,16 @@ export function createEffects(scene: THREE.Scene, glow: THREE.Texture) {
     60,
     tinted,
   );
+  // 盤をまたぐ大きな輪は、太くなりすぎないように細い形で出す
+  const wideRings = new Instances(
+    new THREE.RingGeometry(0.975, 1, 96).rotateX(-Math.PI / 2),
+    additive({ side: THREE.DoubleSide }),
+    20,
+    tinted,
+  );
   const halos = new Instances(new THREE.PlaneGeometry(1, 1), additive({ map: glow }), 420, tinted);
   const bolts = new Instances(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), additive(), 420, tinted);
-  scene.add(sparks.mesh, rings.mesh, halos.mesh, bolts.mesh);
+  scene.add(sparks.mesh, rings.mesh, wideRings.mesh, halos.mesh, bolts.mesh);
 
   let particles: Particle[] = [];
   let waves: Wave[] = [];
@@ -135,13 +144,14 @@ export function createEffects(scene: THREE.Scene, glow: THREE.Texture) {
 
     // にじむ光は、呼ぶ側が halos に足したあとに描く
     draw(camera: THREE.Camera) {
-      for (const layer of [sparks, rings, bolts]) layer.clear();
+      for (const layer of [sparks, rings, wideRings, bolts]) layer.clear();
       for (const p of particles) {
         sparks.add({ x: p.x, y: p.y, z: p.z, scale: p.size * (1 - (p.age / p.life) ** 2) }, p.color);
       }
       for (const w of waves) {
         const t = w.age / w.life;
-        rings.add({ x: w.x, y: w.y, z: w.z, scale: w.radius * (0.25 + 0.75 * (1 - (1 - t) ** 2)) }, w.color, 1 - t);
+        const layer = w.radius > 4.5 ? wideRings : rings;
+        layer.add({ x: w.x, y: w.y, z: w.z, scale: w.radius * (0.25 + 0.75 * (1 - (1 - t) ** 2)) }, w.color, 1 - t);
       }
       for (const f of flashes) {
         const t = f.age / f.life;
@@ -150,7 +160,7 @@ export function createEffects(scene: THREE.Scene, glow: THREE.Texture) {
       for (const { from, to, style, seed, age, life } of beams) {
         const fade = 1 - age / life;
         const { color, width } = BEAMS[style];
-        const steps = style === "ray" ? 1 : 6;
+        const steps = style === "arc" || style === "molten" ? 6 : 1;
         const shape = seed + Math.floor(age * 40) * 7;
         const reach = from.distanceTo(to) * (style === "arc" ? 0.09 : 0.03);
         a.copy(from);

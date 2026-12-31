@@ -2,7 +2,7 @@ import { Lock, Play, Star, TrendingUp, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Stars } from "@/app/play/[slug]/_games/outpost/BattleScreen";
 import { DIFFICULTIES, type DifficultyKey } from "@/app/play/[slug]/_games/outpost/constants";
-import type { EnemyKind } from "@/app/play/[slug]/_games/outpost/enemies";
+import { ENEMIES, type EnemyKind } from "@/app/play/[slug]/_games/outpost/enemies";
 import type { Snapshot } from "@/app/play/[slug]/_games/outpost/logic";
 import {
   freeStars,
@@ -13,9 +13,11 @@ import {
   totalStars,
   type Progress,
 } from "@/app/play/[slug]/_games/outpost/progress";
+import { SKILLS } from "@/app/play/[slug]/_games/outpost/skills";
 import { Sprite } from "@/app/play/[slug]/_games/outpost/Sprite";
 import { StagePlan } from "@/app/play/[slug]/_games/outpost/StagePlan";
-import { STAGES, type Stage } from "@/app/play/[slug]/_games/outpost/stages";
+import { CHAPTERS, STAGES, type Stage } from "@/app/play/[slug]/_games/outpost/stages";
+import { TOWERS } from "@/app/play/[slug]/_games/outpost/towers";
 import { ACCENT, CHOSEN, MUTED, PLAIN, PLATE, PRIMARY } from "@/app/play/[slug]/_games/outpost/theme";
 
 type StageMapProps = {
@@ -35,6 +37,16 @@ export function StageMap(props: StageMapProps) {
   const { progress, stage, difficulty, snapshot, onStage, onDifficulty, onStart, onResume, onShop } = props;
   const free = freeStars(progress);
   const enemies = [...new Set<EnemyKind>(stage.waves.flatMap((groups) => groups.map(({ kind }) => kind)))];
+  const at = STAGES.indexOf(stage);
+  const chapter = CHAPTERS.findIndex(({ stages }) => stages.includes(stage));
+  const { name: chapterName, stages } = CHAPTERS[chapter];
+  // このステージから使えるようになる、砲台と必殺技
+  const before = STAGES.slice(0, at);
+  const newTowers = at === 0 ? [] : stage.towers.filter((kind) => !before.some(({ towers }) => towers.includes(kind)));
+  const newSkills = stage.skills.filter((key) => !before.some(({ skills }) => skills.includes(key)));
+  // 章を選んだら、まだクリアしていない最初のステージを選ぶ
+  const chooseChapter = (list: readonly Stage[]) =>
+    onStage(list.find((item) => isOpen(progress, STAGES.indexOf(item)) && !isCleared(progress, item.id)) ?? list[0]);
   const saved = snapshot && STAGES.find(({ id }) => id === snapshot.stageId);
   return (
     <div
@@ -44,8 +56,8 @@ export function StageMap(props: StageMapProps) {
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
           <span className="flex-1 text-lg leading-tight font-extrabold text-[#f3ede0]">
-            <span className={cn(ACCENT, "block text-xs")}>第1章</span>
-            赤砂の荒野
+            <span className={cn(ACCENT, "block text-xs")}>第{chapter + 1}章</span>
+            {chapterName}
           </span>
           <span
             className="flex items-center gap-1 text-base font-extrabold tabular-nums"
@@ -70,6 +82,30 @@ export function StageMap(props: StageMapProps) {
           </button>
         </div>
 
+        {/* 章 */}
+        <div className="grid grid-cols-4 gap-1.5">
+          {CHAPTERS.map(({ name, stages: list }, i) => {
+            const open = isOpen(progress, STAGES.indexOf(list[0]));
+            return (
+              <button
+                key={name}
+                type="button"
+                data-testid="outpost-chapter"
+                disabled={!open}
+                aria-pressed={i === chapter}
+                aria-label={`第${i + 1}章 ${name}${open ? "" : "（前の章をクリアすると開く）"}`}
+                onClick={() => i !== chapter && chooseChapter(list)}
+                className={cn(
+                  i === chapter ? CHOSEN : PLAIN,
+                  "flex h-11 items-center justify-center gap-1 text-sm whitespace-nowrap",
+                )}
+              >
+                {!open && <Lock className="size-3.5" />}第{i + 1}章
+              </button>
+            );
+          })}
+        </div>
+
         {saved && (
           <button
             type="button"
@@ -85,8 +121,8 @@ export function StageMap(props: StageMapProps) {
         {/* ステージの並び */}
         <div className="relative grid grid-cols-5 gap-1.5 py-1">
           <span className="absolute inset-x-10 top-7 border-t-2 border-dashed border-[#6b4a30]" aria-hidden />
-          {STAGES.map((item, index) => {
-            const open = isOpen(progress, index);
+          {stages.map((item) => {
+            const open = isOpen(progress, STAGES.indexOf(item));
             const best = Math.max(...DIFFICULTIES.map(({ key }) => starsAt(progress, item.id, key)));
             return (
               <button
@@ -122,15 +158,33 @@ export function StageMap(props: StageMapProps) {
 
       <div className={cn(PLATE, "flex flex-col gap-3 p-3 sm:flex-row landscape:flex-row")}>
         <div className="mx-auto w-full max-w-[270px] shrink-0 short:hidden">
-          <StagePlan stage={stage} seed={STAGES.indexOf(stage)} />
+          <StagePlan stage={stage} seed={at} />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <span className="text-base font-extrabold text-[#f3ede0]">{stage.name}</span>
           <span className={cn(MUTED, "text-sm leading-snug")}>{stage.hint}</span>
+          {newTowers.length + newSkills.length > 0 && (
+            <span className="flex flex-wrap items-center gap-x-2 bg-[#4a2d18] px-2 py-1 text-sm font-extrabold text-[#ffe9d6]">
+              新登場
+              {newTowers.map((kind) => (
+                <span key={kind} className="flex items-center gap-0.5">
+                  <Sprite tower={kind} className="size-8" />
+                  {TOWERS[kind].name}
+                </span>
+              ))}
+              {newSkills.map((key) => (
+                <span key={key}>必殺技「{SKILLS[key].name}」</span>
+              ))}
+            </span>
+          )}
           <span className={cn(MUTED, "flex flex-wrap items-center text-xs font-bold sm:gap-0.5")}>
-            出る敵
+            全{stage.waves.length}波 ・ 出る敵
             {enemies.map((kind) => (
-              <Sprite key={kind} enemy={kind} className="size-8 sm:size-9" />
+              <Sprite
+                key={kind}
+                enemy={kind}
+                className={cn("size-8 sm:size-9", ENEMIES[kind].boss && "bg-[#5a2418] ring-1 ring-[#ff7a4e]")}
+              />
             ))}
           </span>
           <div className="grid grid-cols-3 gap-1.5">

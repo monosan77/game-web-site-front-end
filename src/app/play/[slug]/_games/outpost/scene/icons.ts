@@ -12,13 +12,13 @@ export const towerIcon = (kind: TowerKind, level: number, branch: Branch | null)
   branch ? `${kind}/${branch}` : `${kind}/${level}`;
 
 const SIZE = 144;
-let icons: ReadonlyMap<string, string> | null = null;
-let waiting = false;
+const icons = new Map<string, string>();
+let started = false;
 const listeners = new Set<() => void>();
 
-function shoot(): ReadonlyMap<string, string> {
-  const shots = new Map<string, string>();
-  if (!canUse3D()) return shots;
+// 1種類ずつ間を空けて撮り、画面の動きを止めない
+function shoot() {
+  if (!canUse3D()) return;
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   renderer.setSize(SIZE, SIZE);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -48,38 +48,46 @@ function shoot(): ReadonlyMap<string, string> {
     camera.position.set(0, 0.55, 1).multiplyScalar((radius * 0.84) / Math.sin(Math.PI / 18));
     camera.lookAt(0, 0, 0);
     renderer.render(scene, camera);
-    shots.set(key, renderer.domElement.toDataURL());
+    icons.set(key, renderer.domElement.toDataURL());
     scene.remove(holder);
     geometry.dispose();
   };
-  for (const kind of TOWER_KINDS) {
-    for (let level = 1; level <= MAX_LEVEL; level++) {
-      shot(towerIcon(kind, level, null), assemble(makePad(level), makeTower(kind, level, null)), 0.7);
+  const jobs = [
+    ...TOWER_KINDS.map((kind) => () => {
+      for (let level = 1; level <= MAX_LEVEL; level++) {
+        shot(towerIcon(kind, level, null), assemble(makePad(level), makeTower(kind, level, null)), 0.7);
+      }
+      for (const branch of ["a", "b"] as const) {
+        shot(towerIcon(kind, MAX_LEVEL, branch), assemble(makePad(4), makeTower(kind, MAX_LEVEL, branch)), 0.7);
+      }
+    }),
+    ...(Object.keys(ENEMIES) as EnemyKind[]).map((kind) => () => shot(enemyIcon(kind), makeEnemy(kind), 0.6)),
+  ];
+  const next = () => {
+    const job = jobs.shift();
+    if (job) {
+      job();
+      listeners.forEach((notify) => notify());
+      setTimeout(next, 24);
+      return;
     }
-    for (const branch of ["a", "b"] as const) {
-      shot(towerIcon(kind, MAX_LEVEL, branch), assemble(makePad(4), makeTower(kind, MAX_LEVEL, branch)), 0.7);
-    }
-  }
-  for (const kind of Object.keys(ENEMIES) as EnemyKind[]) shot(enemyIcon(kind), makeEnemy(kind), 0.6);
-  paint.dispose();
-  reflection.dispose();
-  renderer.dispose();
-  renderer.forceContextLoss();
-  return shots;
+    paint.dispose();
+    reflection.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+  };
+  next();
 }
 
 export function subscribeIcons(listener: () => void) {
   listeners.add(listener);
-  if (!icons && !waiting) {
-    waiting = true;
+  if (!started) {
+    started = true;
     // 画面を先に出してから撮る
-    setTimeout(() => {
-      icons = shoot();
-      listeners.forEach((notify) => notify());
-    }, 30);
+    setTimeout(shoot, 30);
   }
   return () => {
     listeners.delete(listener);
   };
 }
-export const readIcon = (key: string) => icons?.get(key) ?? null;
+export const readIcon = (key: string) => icons.get(key) ?? null;

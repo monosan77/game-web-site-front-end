@@ -5,7 +5,7 @@ import { ENEMIES, type EnemyKind } from "@/app/play/[slug]/_games/outpost/enemie
 import { Sprite } from "@/app/play/[slug]/_games/outpost/Sprite";
 import type { Stage } from "@/app/play/[slug]/_games/outpost/stages";
 import { ACCENT, CHOSEN, MUTED, PLAIN, PLATE, PRIMARY } from "@/app/play/[slug]/_games/outpost/theme";
-import { MAX_LEVEL, towerName, TOWERS, type TowerKind } from "@/app/play/[slug]/_games/outpost/towers";
+import { MAX_LEVEL, towerName, TOWERS, type TowerKind, type TowerStats } from "@/app/play/[slug]/_games/outpost/towers";
 import type { useBattle } from "@/app/play/[slug]/_games/outpost/useBattle";
 
 type Controls = ReturnType<typeof useBattle>;
@@ -34,14 +34,17 @@ type NextWaveProps = { stage: Stage; className?: string } & Pick<Controls, "view
 export function NextWave({ stage, view, nextWave, className }: NextWaveProps) {
   const last = view.wave >= stage.waves.length;
   const enemies = countEnemies(stage, last ? view.wave - 1 : view.wave);
-  // はじめて出る種類を優先して、特徴を1つ知らせる
+  // 中ボス・ボス、はじめて出る種類の順に優先して、特徴を1つ知らせる
   const seen = new Set(stage.waves.slice(0, view.wave).flatMap((groups) => groups.map(({ kind }) => kind)));
-  const [featured] = enemies.find(([kind]) => !seen.has(kind)) ?? enemies[enemies.length - 1];
+  const [featured] =
+    enemies.find(([kind]) => ENEMIES[kind].boss) ??
+    enemies.find(([kind]) => !seen.has(kind)) ??
+    enemies[enemies.length - 1];
   return (
     <div className={cn("flex gap-1.5 landscape:min-h-0 landscape:flex-1 landscape:flex-col", className)}>
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 bg-[#1b1a18]/85 px-2 py-1 landscape:justify-start landscape:gap-1 landscape:overflow-y-auto landscape:bg-transparent landscape:p-0">
         <span className="flex flex-wrap items-center gap-x-1.5">
-          <span className={cn(MUTED, "text-xs font-bold landscape:w-full")}>
+          <span className={cn(MUTED, "text-xs font-bold landscape:not-short:w-full")}>
             {last ? "最後の波" : `次の波（${view.wave + 1}）`}
           </span>
           {enemies.map(([kind, count]) => (
@@ -138,12 +141,14 @@ const DRAG_START = 8;
 
 type CardProps = {
   kind: TowerKind;
+  // 砲台が多いときの、低いカード
+  compact: boolean;
   boardRef: RefObject<HTMLElement | null>;
   floatRef: RefObject<HTMLElement | null>;
 } & Pick<Controls, "view" | "choose" | "carry" | "drop">;
 
 // 砲台のカード。マップへドラッグして置く。押すだけなら、置ける区画が光る
-function TowerCard({ kind, boardRef, floatRef, view, choose, carry, drop }: CardProps) {
+function TowerCard({ kind, compact, boardRef, floatRef, view, choose, carry, drop }: CardProps) {
   const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   // 運んだあとに届く click で、選びなおさないようにする
   const carried = useRef(false);
@@ -191,15 +196,39 @@ function TowerCard({ kind, boardRef, floatRef, view, choose, carry, drop }: Card
       className={cn(
         choice === kind ? CHOSEN : PLAIN,
         ACTION,
-        "h-full min-w-0 touch-none flex-col text-xs leading-tight [-webkit-touch-callout:none] landscape:h-24 landscape:short:h-[68px]",
+        "h-full min-w-0 touch-none flex-col leading-tight [-webkit-touch-callout:none]",
+        compact
+          ? "gap-0.5 text-[11px] landscape:h-[4.5rem] landscape:text-xs landscape:short:h-11 landscape:short:text-[11px]"
+          : "text-xs landscape:h-24 landscape:short:h-[68px]",
       )}
     >
-      <Sprite
-        tower={kind}
-        className={cn("size-11 shrink-0 landscape:size-12 landscape:short:size-9", !enough && "opacity-45 grayscale")}
-      />
-      <span className={cn(!enough && "text-[#a59c8b]")}>{name}</span>
-      <Price value={cost} enough={enough} />
+      {compact ? (
+        <>
+          <span className={cn("whitespace-nowrap", !enough && "text-[#a59c8b]")}>{name}</span>
+          <span className="flex items-center gap-1 text-xs">
+            <Sprite
+              tower={kind}
+              className={cn(
+                "size-8 shrink-0 landscape:size-10 landscape:short:size-7",
+                !enough && "opacity-45 grayscale",
+              )}
+            />
+            <Price value={cost} enough={enough} />
+          </span>
+        </>
+      ) : (
+        <>
+          <Sprite
+            tower={kind}
+            className={cn(
+              "size-11 shrink-0 landscape:size-12 landscape:short:size-9",
+              !enough && "opacity-45 grayscale",
+            )}
+          />
+          <span className={cn(!enough && "text-[#a59c8b]")}>{name}</span>
+          <Price value={cost} enough={enough} />
+        </>
+      )}
     </button>
   );
 }
@@ -236,6 +265,14 @@ function UpgradeButton({
       <span className="line-clamp-2 text-[11px] leading-[1.2] font-medium">{text}</span>
     </button>
   );
+}
+
+// 強くすると、何がどう変わるか
+function growthText(now: TowerStats, next: TowerStats) {
+  const percent = (value = 0) => `${Math.round(value * 100)}%`;
+  if (next.boost) return `まわりの攻撃力 +${percent(now.boost)}→+${percent(next.boost)}`;
+  const power = next.burn ? `炎 ${now.burn}→${next.burn}/秒` : `攻撃 ${now.damage}→${next.damage}`;
+  return `${power} ・ 射程 ${now.range}→${next.range}`;
 }
 
 // 建てた砲台を選んだとき: 強くする・進化させる・狙いを変える・売る
@@ -305,7 +342,7 @@ function TowerMenu({
                 Lv.{level + 1}に強化
               </>
             }
-            text={`攻撃 ${now.damage}→${next.damage} ・ 射程 ${now.range}→${next.range}`}
+            text={growthText(now, next)}
             cost={cost}
             gold={gold}
             onClick={() => strengthen(null)}
@@ -331,14 +368,24 @@ type BattlePanelProps = Pick<CardProps, "boardRef" | "floatRef"> & { stage: Stag
 
 // 砲台のカード。建てた砲台を選んでいるあいだは、その砲台の強化に替わる
 export function BattlePanel({ stage, controls, boardRef, floatRef }: BattlePanelProps) {
+  const count = stage.towers.length;
+  const compact = count > 4;
   return (
-    <div className={cn(PLATE, "h-[100px] p-1.5 landscape:h-auto landscape:shrink-0")}>
+    <div className={cn(PLATE, compact ? "h-[126px]" : "h-[100px]", "p-1.5 landscape:h-auto landscape:shrink-0")}>
       {controls.view.tower ? (
         <TowerMenu {...controls} />
       ) : (
-        <div className="grid h-full auto-cols-fr grid-flow-col gap-1.5 landscape:h-auto landscape:grid-flow-row landscape:grid-cols-2">
+        <div
+          className={cn(
+            "grid h-full gap-1.5 landscape:h-auto landscape:grid-cols-2",
+            !compact ? "grid-cols-4" : count > 6 ? "grid-cols-4 grid-rows-2" : "grid-cols-3 grid-rows-2",
+            count === 2 && "grid-cols-2",
+            count === 3 && "grid-cols-3",
+            "landscape:grid-rows-none",
+          )}
+        >
           {stage.towers.map((kind) => (
-            <TowerCard key={kind} kind={kind} boardRef={boardRef} floatRef={floatRef} {...controls} />
+            <TowerCard key={kind} kind={kind} compact={compact} boardRef={boardRef} floatRef={floatRef} {...controls} />
           ))}
         </div>
       )}

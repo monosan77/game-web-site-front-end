@@ -3,6 +3,7 @@
 import { glide, strike, sweep, tone, type Note } from "@/app/play/[slug]/_sound/instruments";
 import { openChannel, type Channel } from "@/app/play/[slug]/_sound/mixer";
 import { notes, refuse } from "@/app/play/[slug]/_sound/phrases";
+import type { SkillKey } from "@/app/play/[slug]/_games/outpost/skills";
 import type { TowerKind } from "@/app/play/[slug]/_games/outpost/towers";
 
 // 警報。ひずんだサイレンが、うなりながら上がる
@@ -39,7 +40,10 @@ function openEvery(key: string, seconds: number, reverb = 0.12) {
 }
 
 export function playFire(kind: TowerKind) {
-  const channel = openEvery(kind, { gun: 0.08, howitzer: 0.12, cooler: 0.18, coil: 0.13 }[kind]);
+  const channel = openEvery(
+    kind,
+    { gun: 0.08, howitzer: 0.12, cooler: 0.18, coil: 0.13, launcher: 0.14, flamer: 0.16, lance: 0.14, relay: 1 }[kind],
+  );
   if (!channel) return;
   if (kind === "gun") {
     // 乾いた発射音と、薬莢の小さな響き
@@ -56,6 +60,18 @@ export function playFire(kind: TowerKind) {
     // 圧縮した冷気が抜ける
     sweep(channel, { filter: "highpass", from: 5200, to: 2100, duration: 0.24, volume: 0.028 });
     glide(channel, { from: 620, to: 260, duration: 0.09, volume: 0.02 });
+  } else if (kind === "launcher") {
+    // 筒から飛び出し、尾を引いて遠ざかる
+    glide(channel, { from: 190, to: 70, duration: 0.08, volume: 0.13 });
+    sweep(channel, { filter: "bandpass", from: 700, to: 2600, duration: 0.34, volume: 0.075, q: 1.2 });
+  } else if (kind === "flamer") {
+    // 炎の吹き出す低いうなり
+    sweep(channel, { filter: "lowpass", from: 520, to: 900, duration: 0.26, volume: 0.06 });
+  } else if (kind === "lance") {
+    // レールを走る高い音から、鋼を打つ一撃
+    glide(channel, { from: 1500, to: 210, duration: 0.12, volume: 0.07 });
+    sweep(channel, { filter: "highpass", from: 3800, to: 900, duration: 0.16, volume: 0.05 });
+    clank(channel, { frequency: 260, delay: 0.02, volume: 0.05 });
   } else {
     // 放電
     tone(channel, {
@@ -92,6 +108,55 @@ export function playDie(big: boolean) {
   }
   clank(channel, { frequency: 330, volume: 0.045 });
   sweep(channel, { filter: "bandpass", from: 1500, to: 300, duration: 0.1, volume: 0.07, q: 1 });
+}
+
+// バリアが割れる
+export function playShatter() {
+  const channel = openEvery("shatter", 0.12, 0.3);
+  if (!channel) return;
+  [1900, 2700, 3900].forEach((frequency, i) =>
+    strike(channel, { frequency, delay: i * 0.03, volume: 0.022 }, [
+      [1, 1, 0.16],
+      [1.52, 0.6, 0.1],
+    ]),
+  );
+}
+
+// 砲台が妨害される。電波の乱れる音
+export function playJam() {
+  const channel = openEvery("jam", 0.6, 0.2);
+  if (!channel) return;
+  [0, 0.09, 0.18].forEach((delay, i) =>
+    tone(channel, {
+      frequency: 740 - i * 190,
+      to: 180,
+      delay,
+      volume: 0.035,
+      type: "square",
+      duration: 0.06,
+      release: 0.03,
+      cutoff: 5,
+    }),
+  );
+}
+
+export function playSkill(key: SkillKey) {
+  const channel = openChannel({ space: "outdoor", reverb: 0.45 });
+  if (!channel) return;
+  if (key === "strike") {
+    // 空から落ちてくる一撃
+    glide(channel, { from: 1700, to: 120, duration: 0.18, volume: 0.09 });
+    glide(channel, { from: 85, to: 22, duration: 1.1, delay: 0.06, volume: 0.36 });
+    sweep(channel, { filter: "lowpass", from: 3800, to: 80, duration: 1.2, delay: 0.06, volume: 0.3 });
+  } else if (key === "pulse") {
+    siren(channel, { frequency: 220, volume: 0.06 }, 0.24, 880);
+    sweep(channel, { filter: "bandpass", from: 6200, to: 240, duration: 0.9, delay: 0.2, volume: 0.13, q: 2 });
+  } else {
+    // 動力がいっぱいまで上がる
+    siren(channel, { frequency: 98, volume: 0.08 }, 0.7, 392);
+    lowBrass(channel, { frequency: 147, delay: 0.55, volume: 0.1 }, 0.6);
+    clank(channel, { frequency: 300, delay: 0.55, volume: 0.1 });
+  }
 }
 
 // 据え付ける。油圧で降りて、2か所を締める

@@ -1,5 +1,6 @@
 import type { BufferGeometry } from "three";
 import type { EnemyKind } from "@/app/play/[slug]/_games/outpost/enemies";
+import { LATER_ENEMIES } from "@/app/play/[slug]/_games/outpost/scene/laterEnemies";
 import {
   assemble,
   ball,
@@ -10,29 +11,17 @@ import {
   part,
   ring,
   rod,
+  track,
+  wheel,
 } from "@/app/play/[slug]/_games/outpost/scene/kit";
 
 const { black, hull, metal, orange, red } = COLORS;
 const ACROSS = Math.PI / 2;
 const RUST = "#8a3420";
 
-const track = (x: number, length: number, height: number) => [
-  part(box(0.11, height * 0.8, length), black, { p: [x, height * 0.5, 0] }),
-  Array.from({ length: 7 }, (_, i) =>
-    part(box(0.12, 0.02, 0.035), metal, { p: [x, height * 0.93, -length / 2 + ((i + 0.5) * length) / 7], ao: 0 }),
-  ),
-  both((k) =>
-    part(cylinder(height * 0.4, height * 0.4, 0.11), black, {
-      p: [x, height * 0.5, (k * length) / 2],
-      r: [0, 0, ACROSS],
-    }),
-  ),
-];
-const wheel = (x: number, z: number, radius: number) =>
-  part(cylinder(radius, radius, 0.09), black, { p: [x, radius, z], r: [0, 0, ACROSS] });
-
 // どれも前（進む向き）は +z
 const MAKERS: Record<EnemyKind, () => BufferGeometry> = {
+  ...LATER_ENEMIES,
   rover: () =>
     assemble(
       part(box(0.3, 0.12, 0.46), hull, { p: [0, 0.2, 0] }),
@@ -149,5 +138,20 @@ export const BODY: Record<EnemyKind, { scale: number; top: number; eye: number }
   mechanic: { scale: 1.15, top: 0.95, eye: 0.6 },
   carrier: { scale: 1.05, top: 0.9, eye: 0.9 },
   crawler: { scale: 1.05, top: 0.45, eye: 0.4 },
+  skimmer: { scale: 1.12, top: 0.6, eye: 0.6 },
+  warden: { scale: 1.15, top: 0.95, eye: 0.6 },
+  bomber: { scale: 1.15, top: 1.35, eye: 0.7 },
+  mole: { scale: 1.15, top: 0.65, eye: 0.6 },
+  jammer: { scale: 1.12, top: 0.95, eye: 0.6 },
+  phantom: { scale: 1.1, top: 0.65, eye: 0.35 },
+  juggernaut: { scale: 1.05, top: 1.0, eye: 0.9 },
+  ram: { scale: 1.2, top: 1.05, eye: 1.2 },
+  gunship: { scale: 1.2, top: 1.45, eye: 1.2 },
+  breaker: { scale: 1.15, top: 1.25, eye: 1.2 },
+  excavator: { scale: 1.2, top: 1.05, eye: 1.2 },
+  commander: { scale: 1.2, top: 1.3, eye: 1.2 },
   fortress: { scale: 1.4, top: 1.5, eye: 1.9 },
+  airship: { scale: 1.45, top: 1.8, eye: 1.9 },
+  crucible: { scale: 1.35, top: 1.8, eye: 1.7 },
+  overlord: { scale: 1.45, top: 1.8, eye: 2.4 },
 };

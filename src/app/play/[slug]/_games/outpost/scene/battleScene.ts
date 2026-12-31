@@ -61,6 +61,8 @@ export type BattleScene = {
   pick: (left: number, top: number, battle: Battle) => Point | null;
   // その場所の地面のマス（砲台の高さを考えない。運んでいる砲台を置く先に使う）
   cellAt: (left: number, top: number) => Point | null;
+  // その場所の地面の、マスで数えた位置（端数つき。必殺技を落とす場所に使う）
+  groundAt: (left: number, top: number) => Point | null;
   // マスの画面の上の場所（px）と、1マスの大きさ
   where: (cell: Point) => Point & { unit: number };
   // 見る場所の移動と拡大
@@ -84,10 +86,18 @@ type Options = {
 // カメラの傾き（真上からの角度）
 const TILT = 0.6;
 const TOWER_SCALE = 1.1;
-const ENEMY_KINDS = Object.keys(ENEMIES) as EnemyKind[];
 const GOOD = "#8fd46a";
 const WARN = "#ffc14d";
 const BAD = "#ff5a3c";
+// 歩く敵の、足の速さ
+const LEGS: Partial<Record<EnemyKind, number>> = {
+  strider: 11,
+  crawler: 11,
+  phantom: 12,
+  fortress: 3.2,
+  crucible: 2.8,
+  overlord: 2.6,
+};
 const towerKey = (kind: TowerKind, level: number, branch: Branch | null) => `${kind}/${level}/${branch ?? ""}`;
 
 function selectionFrame() {
@@ -205,10 +215,39 @@ export function createBattleScene(
   );
   scene.add(...[cells, marks, shells, tracers, frosts].map(({ mesh }) => mesh), frame, rangeFill, rangeEdge);
 
-  const enemies = Object.fromEntries(
-    ENEMY_KINDS.map((kind) => [kind, new Instances(makeEnemy(kind), paint, 140, { shadow: true, tinted: true })]),
-  ) as Record<EnemyKind, Instances>;
-  scene.add(...Object.values(enemies).map(({ mesh }) => mesh));
+  // バリア。敵を包む光の球
+  const shields = new Instances(
+    new THREE.IcosahedronGeometry(1, 2),
+    new THREE.MeshBasicMaterial({
+      color: "#58b8ff",
+      transparent: true,
+      opacity: 0.3,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    }),
+    80,
+    { tinted: true, order: 4 },
+  );
+  const missiles = new Instances(
+    new THREE.ConeGeometry(0.055, 0.3, 8).rotateX(Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: "#e9dfd0", roughness: 0.5, emissive: "#ff5a2a", emissiveIntensity: 0.35 }),
+    120,
+    { shadow: true },
+  );
+  scene.add(shields.mesh, missiles.mesh);
+  // 敵の形も、はじめて出るときに作る
+  const enemies = new Map<EnemyKind, Instances>();
+  const enemyBody = (kind: EnemyKind) => {
+    let body = enemies.get(kind);
+    if (!body) {
+      body = new Instances(makeEnemy(kind), paint, 140, { shadow: true, tinted: true });
+      enemies.set(kind, body);
+      scene.add(body.mesh);
+    }
+    return body;
+  };
   const pads = [1, 2, 3, 4].map((rank) => new Instances(makePad(rank), paint, COLS * ROWS, { shadow: true }));
   scene.add(...pads.map(({ mesh }) => mesh));
   // 砲台の形は、はじめて使うときに作る
@@ -381,11 +420,11 @@ export function createBattleScene(
   const enemyAt = (enemy: Enemy) => {
     const at = toGround(enemy, swap);
     // 重ならないよう、少しだけ左右にずらして歩かせる
-    const side = ENEMIES[enemy.kind].boss ? 0 : (((enemy.id * 37) % 11) / 10 - 0.5) * 0.24;
+    const side = ENEMIES[enemy.kind].boss ? 0 : (((enemy.id * 37) % 11) / 10 - 0.5) * 0.42;
     const heading = headingOf(enemy.dir, swap);
     return { x: at.x + Math.cos(heading) * side, z: at.z - Math.sin(heading) * side, heading };
   };
-  const heightOf = (kind: EnemyKind) => (ENEMIES[kind].flying ? 1 : kind === "fortress" ? 0.8 : 0.35);
+  const heightOf = (kind: EnemyKind) => (ENEMIES[kind].flying ? 1 : ENEMIES[kind].boss === "boss" ? 0.9 : 0.35);
   const muzzleOf = (kind: TowerKind, from: Point, to: Point) => {
     const at = toGround(from, swap);
     const { height: y, reach } = MUZZLE[kind];
@@ -420,8 +459,31 @@ export function createBattleScene(
           event.branch === "a" ? 0.34 : 0.22,
         );
         effects.flash(muzzle.x, top, muzzle.z, 1.3, "#ffc46a", 0.16);
+      } else if (event.kind === "lance") {
+        const at = toGround(event.to, swap);
+        effects.beam(muzzle, new THREE.Vector3(at.x, 0.42, at.z), "rail", 0.26);
+        effects.flash(muzzle.x, muzzle.y, muzzle.z, 1.5, "#8fb8ff", 0.16);
+      } else if (event.kind === "flamer") {
+        const at = toGround(event.to, swap);
+        const [dx, dz] = [at.x - muzzle.x, at.z - muzzle.z];
+        const colors = event.branch === "b" ? ["#5aa8ff", "#d6ecff"] : ["#ff6a1e", "#ffc24a", "#ff8a2a"];
+        for (let i = 0; i < 6; i++) {
+          const life = 0.26 + Math.random() * 0.2;
+          effects.particle({
+            x: muzzle.x,
+            y: muzzle.y,
+            z: muzzle.z,
+            vx: dx / life + (Math.random() - 0.5) * 0.9,
+            vy: -0.5 + Math.random() * 0.7,
+            vz: dz / life + (Math.random() - 0.5) * 0.9,
+            color: colors[i % colors.length],
+            size: 0.09 + Math.random() * 0.08,
+            life,
+          });
+        }
+        effects.flash(at.x, 0.35, at.z, 1.3, colors[0], 0.3);
       } else if (event.kind !== "cooler") {
-        const big = event.kind === "howitzer";
+        const big = event.kind !== "gun";
         effects.flash(muzzle.x, muzzle.y, muzzle.z, big ? 1.5 : 0.8, "#ffb04a", big ? 0.16 : 0.07);
         if (big) effects.smoke(muzzle.x, muzzle.y, muzzle.z, "#b3a493", 5, 0.5, 0.09);
       }
@@ -444,19 +506,22 @@ export function createBattleScene(
       if (event.type === "frost") effects.burst(x, 0.3, z, "#d4f8ff", 7, 1.3, 0.035);
     } else if (event.type === "hit") {
       const { x, z } = toGround(event.at, swap);
-      const hot = event.kind === "coil";
-      effects.burst(x, 0.4, z, hot ? "#ffd27a" : "#ffe9c0", hot ? 6 : 3, 1.4, 0.03);
+      const hot = event.kind === "coil" || event.kind === "lance";
+      const color = event.kind === "lance" ? "#bcd6ff" : hot ? "#ffd27a" : "#ffe9c0";
+      effects.burst(x, 0.4, z, color, hot ? 6 : 3, 1.4, 0.03);
     } else if (event.type === "die") {
       const { x, z } = toGround(event.at, swap);
       const { boss } = ENEMIES[event.kind];
       const y = heightOf(event.kind);
-      effects.flash(x, y, z, boss ? 7 : 1.7, "#ff8a3a", boss ? 0.5 : 0.18);
-      effects.burst(x, y, z, "#ff8a3a", boss ? 60 : 8, boss ? 4.5 : 2, boss ? 0.09 : 0.045);
-      effects.burst(x, y, z, "#2c2d31", boss ? 40 : 6, boss ? 3.5 : 1.8, boss ? 0.12 : 0.06);
-      effects.smoke(x, y, z, "#5d5148", boss ? 34 : 5, boss ? 2 : 0.5, boss ? 0.3 : 0.12);
+      // 中ボスは、章のボスより控えめにする
+      const k = boss === "boss" ? 1 : 0.6;
+      effects.flash(x, y, z, boss ? 7 * k : 1.7, "#ff8a3a", boss ? 0.5 : 0.18);
+      effects.burst(x, y, z, "#ff8a3a", boss ? 60 * k : 8, boss ? 4.5 * k : 2, boss ? 0.09 : 0.045);
+      effects.burst(x, y, z, "#2c2d31", boss ? 40 * k : 6, boss ? 3.5 * k : 1.8, boss ? 0.12 : 0.06);
+      effects.smoke(x, y, z, "#5d5148", boss ? 34 * k : 5, boss ? 2 * k : 0.5, boss ? 0.3 : 0.12);
       if (boss) {
-        effects.wave(x, 0.2, z, 4, "#ff8a3a", 0.8);
-        shake(texts, 0.3, 0.6);
+        effects.wave(x, 0.2, z, 4 * k, "#ff8a3a", 0.8);
+        shake(texts, 0.3 * k, 0.6);
       }
       popup(x, y + 0.3, z, `+${event.gold}`, { color: "#ffd98a", size: boss ? 24 : 13 });
     } else if (event.type === "heal") {
@@ -465,6 +530,45 @@ export function createBattleScene(
     } else if (event.type === "summon") {
       const { x, z } = toGround(event.at, swap);
       effects.wave(x, 0.2, z, 1.3, "#ff4a2a", 0.6);
+    } else if (event.type === "block") {
+      const { x, z } = toGround(event.at, swap);
+      if (event.broken) {
+        effects.burst(x, 0.5, z, "#9fdcff", 14, 2.4, 0.045);
+        effects.wave(x, 0.4, z, 0.8, "#7fd4ff", 0.35);
+      } else effects.flash(x, 0.5, z, 0.9, "#58b8ff", 0.1);
+    } else if (event.type === "jam") {
+      const { x, z } = toGround(event.at, swap);
+      effects.wave(x, 0.35, z, event.radius, "#c45cff", 0.7);
+      effects.wave(x, 0.6, z, event.radius * 0.7, "#e2b0ff", 0.55);
+    } else if (event.type === "burrow") {
+      const { x, z } = toGround(event.at, swap);
+      effects.burst(x, 0.1, z, look.rock[0], 14, 1.9, 0.07);
+      effects.smoke(x, 0.1, z, look.ground, 8, 0.7);
+    } else if (event.type === "rage") {
+      const { x, z } = toGround(event.at, swap);
+      effects.wave(x, 0.3, z, 1.5, "#ff3a22", 0.6);
+      effects.flash(x, 0.6, z, 2.6, "#ff3a22", 0.4);
+    } else if (event.type === "skill") {
+      const { x, z } = toGround(event.at, swap);
+      if (event.key === "strike") {
+        effects.beam(new THREE.Vector3(x - 1.2, 13, z - 2), new THREE.Vector3(x, 0.1, z), "strike", 0.5);
+        effects.flash(x, 0.5, z, event.radius * 5, "#ffd08a", 0.45);
+        effects.wave(x, 0.15, z, event.radius, "#ffb45e", 0.5);
+        effects.wave(x, 0.3, z, event.radius * 1.7, "#ff7a2a", 0.8);
+        effects.burst(x, 0.3, z, "#ffb04a", 44, 4.4, 0.08);
+        effects.smoke(x, 0.2, z, "#5d5148", 26, event.radius * 1.1, 0.24);
+        shake(texts, 0.26, 0.5);
+      } else {
+        const color = event.key === "pulse" ? "#6fd0ff" : "#ff9a3c";
+        for (const [radius, life] of [
+          [5, 0.7],
+          [9, 1],
+          [13, 1.3],
+        ]) {
+          effects.wave(base.x, 0.4, base.z, radius, color, life);
+        }
+        effects.flash(base.x, 1, base.z, 9, color, 0.6);
+      }
     } else if (event.type === "leak") {
       hurt = 0;
       shake(texts, 0.14, 0.3);
@@ -474,7 +578,7 @@ export function createBattleScene(
   };
 
   const drawTowers = (battle: Battle, moved: number) => {
-    for (const layer of [...pads, ...bodies.values()]) layer.clear();
+    for (const layer of [...pads, ...bodies.values(), marks]) layer.clear();
     for (const tower of battle.towers) {
       const { kind, level, branch, recoil } = tower;
       const at = toGround(tower, swap);
@@ -483,7 +587,9 @@ export function createBattleScene(
         ? turnToward(towerTurn.get(tower) ?? goal, goal, moved > 0 ? moved * 16 : 0)
         : 0;
       towerTurn.set(tower, heading);
-      const kick = (recoil / 0.18) * (kind === "howitzer" ? 0.11 : kind === "gun" ? 0.05 : 0);
+      const kick =
+        (recoil / 0.18) *
+        (({ howitzer: 0.11, lance: 0.13, launcher: 0.06, gun: 0.05 } as Partial<Record<TowerKind, number>>)[kind] ?? 0);
       pads[(branch ? 4 : level) - 1].add({ ...at, y: 0, scale: TOWER_SCALE });
       bodyOf(kind, level, branch).add({
         x: at.x - Math.sin(heading) * kick,
@@ -497,35 +603,65 @@ export function createBattleScene(
           kind === "cooler" ? (branch === "b" ? "#6f7fff" : "#38b8d8") : branch === "b" ? "#ff5a1e" : "#ffae5a";
         const pulse = 1.15 + Math.sin(time * 2 + tower.id) * 0.1 + (recoil / 0.18) * 0.5;
         effects.halos.face(at.x, branch ? 1.1 : 1, at.z, pulse * (branch ? 1.3 : 1), camera, color, 0.55);
+      } else if (kind === "relay") {
+        effects.halos.face(at.x, 0.75 + level * 0.1, at.z, 0.9 + Math.sin(time * 3) * 0.12, camera, "#7fe06a", 0.5);
+      }
+      // 管制塔の効いている砲台は足もとに緑の輪、過給のあいだは橙に光る
+      if (tower.boost > 0) marks.add({ ...at, y: 0.17, scale: 0.44 }, "#7fe06a", 0.8);
+      if (battle.overdrive > 0 && kind !== "relay") {
+        effects.halos.face(at.x, 0.5, at.z, 1.5 + Math.sin(time * 14 + tower.id) * 0.25, camera, "#ff8a2a", 0.6);
       }
     }
   };
 
   const drawEnemies = (battle: Battle, moved: number) => {
-    for (const layer of [...Object.values(enemies), marks]) layer.clear();
+    for (const layer of [...enemies.values(), shields]) layer.clear();
     for (const enemy of battle.enemies) {
       const { kind } = enemy;
-      const { flying, boss } = ENEMIES[kind];
+      const { flying, boss, stealth } = ENEMIES[kind];
       const { x, z, heading: goal } = enemyAt(enemy);
       const heading = turnToward(enemyTurn.get(enemy) ?? goal, goal, moved * 9);
       enemyTurn.set(enemy, heading);
       const { scale, eye } = BODY[kind];
+      if (enemy.under > 0) {
+        // 地中を進むあいだは、盛り上がる土だけを見せる
+        if (moved > 0) effects.smoke(x, 0.06, z, look.rock[0], 1, 0.35, boss ? 0.2 : 0.12);
+        marks.add({ x, z, y: 0.1, scale: boss ? 0.6 : 0.35 }, look.rock[0]);
+        continue;
+      }
       const pace = (enemy.stunLeft > 0 ? 0 : time) * (enemy.slowLeft > 0 ? 0.6 : 1) + enemy.id * 0.7;
-      const legs = kind === "strider" || kind === "crawler" ? 11 : kind === "fortress" ? 3.2 : 0;
+      const legs = LEGS[kind] ?? 0;
       const bob = flying ? Math.sin(pace * 2.2) * 0.06 : legs ? Math.abs(Math.sin(pace * legs)) * 0.05 : 0;
       const roll = flying ? Math.sin(pace * 2.2) * 0.1 : legs ? Math.sin(pace * legs) * 0.05 : 0;
       // 当たった直後は明るく、効いている状態は色で見せる（ボスは黒い機体を保ち、足もとの輪だけにする）
       const slowed = enemy.slowLeft > 0 && !boss;
-      const tint = slowed ? "#bfe4ff" : enemy.meltLeft > 0 && !boss ? "#ffb27a" : "#ffffff";
-      const strength = enemy.flash > 0 ? 5 : slowed ? 1.9 : 1.5;
-      enemies[kind].add(
+      const tint = slowed ? "#bfe4ff" : enemy.meltLeft > 0 && !boss ? "#ffb27a" : stealth ? "#7f9ab8" : "#ffffff";
+      // 迷彩機は、ゆらめきながらうっすら見える
+      const strength = enemy.flash > 0 ? 5 : slowed ? 1.9 : stealth ? 0.55 + 0.35 * Math.sin(pace * 5) : 1.5;
+      enemyBody(kind).add(
         { x, z, y: bob - (flying ? 0 : 0.05), ry: heading, rx: flying ? 0.12 : 0, rz: roll, scale },
         tint,
         strength,
       );
       const eyeY = flying ? 0.95 : heightOf(kind);
       effects.halos.face(x + Math.sin(heading) * 0.2, eyeY, z + Math.cos(heading) * 0.2, eye, camera, "#ff3a22", 0.6);
-      const radius = boss ? 1.1 : 0.3 + ENEMIES[kind].size * 0.35;
+      const radius = boss === "boss" ? 1.1 : 0.3 + ENEMIES[kind].size * (boss ? 0.75 : 0.35);
+      if (enemy.shield > 0) {
+        const full = ENEMIES[kind].shield?.hits ?? 1;
+        const size = ENEMIES[kind].size * (boss === "boss" ? 1.5 : 1.35) * scale;
+        shields.add({ x, z, y: heightOf(kind), ry: time, scale: size }, "#ffffff", 0.45 + 0.75 * (enemy.shield / full));
+      }
+      if (enemy.burnLeft > 0 && moved > 0 && Math.random() < 0.3) {
+        effects.particle({
+          x: x + (Math.random() - 0.5) * radius,
+          y: heightOf(kind) + 0.1,
+          z: z + (Math.random() - 0.5) * radius,
+          vy: 1.1,
+          color: Math.random() < 0.5 ? "#ff6a1e" : "#ffc24a",
+          size: 0.07,
+          life: 0.35,
+        });
+      }
       const states = [
         [enemy.slowLeft, "#6fdcff"],
         [enemy.weakenLeft, "#8f8cff"],
@@ -538,7 +674,7 @@ export function createBattleScene(
   };
 
   const drawShots = (battle: Battle, moved: number) => {
-    for (const layer of [shells, tracers, frosts]) layer.clear();
+    for (const layer of [shells, tracers, frosts, missiles]) layer.clear();
     for (const shot of battle.shots) {
       const start = muzzleOf(shot.kind, shot.from, shot.goal);
       const goal = toGround(shot.goal, swap);
@@ -556,6 +692,20 @@ export function createBattleScene(
           ry: Math.atan2(goal.x - start.x, goal.z - start.z),
           rx: Math.atan2(start.y - endY, flatway),
         });
+      } else if (shot.kind === "launcher") {
+        // 上へ飛び出してから、敵へ向かって落ちる
+        const lift = Math.sin(t * Math.PI) * 0.9;
+        const flatway = Math.hypot(goal.x - start.x, goal.z - start.z);
+        const climb = Math.cos(t * Math.PI) * 0.9 * Math.PI + endY - start.y;
+        missiles.add({
+          x,
+          y: y + lift,
+          z,
+          ry: Math.atan2(goal.x - start.x, goal.z - start.z),
+          rx: -Math.atan2(climb, flatway),
+        });
+        effects.halos.face(x, y + lift, z, 0.5, camera, "#ff8a3a", 0.8);
+        if (moved > 0) effects.particle({ x, y: y + lift, z, color: "#cfc6ba", size: 0.055, life: 0.4 });
       } else if (shot.kind === "howitzer") {
         const lift = Math.sin(t * Math.PI) * 1.1;
         shells.add({ x, y: y + lift, z, scale: 0.1 });
@@ -652,12 +802,31 @@ export function createBattleScene(
     if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
     const unit = unitSize();
+    // 妨害されて止まっている砲台
+    for (const tower of battle.towers) {
+      if (tower.jammed <= 0) continue;
+      const at = toGround(tower, swap);
+      const { x, y } = toScreen(at.x, 1.15, at.z);
+      ctx.strokeStyle = "#1b1a18";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.moveTo(x - 5.5, y - 5.5);
+      ctx.lineTo(x + 5.5, y + 5.5);
+      ctx.stroke();
+      ctx.strokeStyle = Math.sin(clock * 12) > 0 ? "#d98cff" : "#a94ae0";
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+    }
     for (const enemy of battle.enemies) {
+      if (enemy.under > 0) continue;
       const { boss } = ENEMIES[enemy.kind];
       const { x, z } = enemyAt(enemy);
       const at = toScreen(x, BODY[enemy.kind].top * BODY[enemy.kind].scale, z);
       if (enemy.hp < enemy.maxHp || boss) {
-        const [w, h] = boss ? [unit * 1.7, 6] : [Math.max(18, unit * 0.6), 3.5];
+        const [w, h] = boss
+          ? [unit * (boss === "boss" ? 1.7 : 1.1), boss === "boss" ? 6 : 5]
+          : [Math.max(18, unit * 0.6), 3.5];
         const rate = Math.max(0, enemy.hp / enemy.maxHp);
         ctx.fillStyle = "rgba(15, 13, 11, 0.85)";
         ctx.fillRect(at.x - w / 2 - 1, at.y - 1, w + 2, h + 2);
@@ -748,16 +917,20 @@ export function createBattleScene(
 
   const ray = new THREE.Raycaster();
   const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const cellUnder = (left: number, top: number, lift: number): Point | null => {
+  const pointUnder = (left: number, top: number, lift: number): Point | null => {
     ray.setFromCamera(new THREE.Vector2((left / width) * 2 - 1, 1 - (top / height) * 2), camera);
     floor.constant = -lift;
     const hit = ray.ray.intersectPlane(floor, new THREE.Vector3());
-    if (!hit) return null;
-    const at = toCell(hit, swap);
+    return hit && toCell(hit, swap);
+  };
+  const cellUnder = (left: number, top: number, lift: number): Point | null => {
+    const at = pointUnder(left, top, lift);
+    if (!at) return null;
     const cell = { x: Math.round(at.x), y: Math.round(at.y) };
     return cell.x >= 0 && cell.y >= 0 && cell.x < COLS && cell.y < ROWS ? cell : null;
   };
   const cellAt = (left: number, top: number) => cellUnder(left, top, 0);
+  const groundAt = (left: number, top: number) => pointUnder(left, top, 0);
   // 背の高い砲台は、上のほうを押しても選べる
   const pick = (left: number, top: number, battle: Battle) => {
     const high = cellUnder(left, top, 0.45);
@@ -784,5 +957,5 @@ export function createBattleScene(
     overlay.remove();
   };
 
-  return { show, render, pick, cellAt, where, view, dispose };
+  return { show, render, pick, cellAt, groundAt, where, view, dispose };
 }

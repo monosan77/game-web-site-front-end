@@ -108,3 +108,22 @@ export const COLORS = {
   hull: "#34363c",
   red: "#ff3a22",
 } as const;
+
+// 乗り物の足まわり
+export const track = (x: number, length: number, height: number) => [
+  part(box(0.11, height * 0.8, length), COLORS.black, { p: [x, height * 0.5, 0] }),
+  Array.from({ length: 7 }, (_, i) =>
+    part(box(0.12, 0.02, 0.035), COLORS.metal, {
+      p: [x, height * 0.93, -length / 2 + ((i + 0.5) * length) / 7],
+      ao: 0,
+    }),
+  ),
+  both((k) =>
+    part(cylinder(height * 0.4, height * 0.4, 0.11), COLORS.black, {
+      p: [x, height * 0.5, (k * length) / 2],
+      r: [0, 0, Math.PI / 2],
+    }),
+  ),
+];
+export const wheel = (x: number, z: number, radius: number) =>
+  part(cylinder(radius, radius, 0.09), COLORS.black, { p: [x, radius, z], r: [0, 0, Math.PI / 2] });

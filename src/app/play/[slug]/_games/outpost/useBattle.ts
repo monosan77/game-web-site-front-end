@@ -9,7 +9,10 @@ import {
   canBuildAt,
   canCallWave,
   createBattle,
+  canUseSkill,
+  crowdedSpot,
   earlyGold,
+  fireSkill,
   nextCost,
   sell,
   sellPrice,
@@ -29,14 +32,18 @@ import {
   playBuild,
   playDie,
   playFire,
+  playJam,
   playLeak,
   playLost,
   playRefuse,
   playSell,
+  playShatter,
+  playSkill,
   playUpgrade,
   playWave,
   playWon,
 } from "@/app/play/[slug]/_games/outpost/sounds";
+import { SKILLS, type SkillKey } from "@/app/play/[slug]/_games/outpost/skills";
 import type { Stage } from "@/app/play/[slug]/_games/outpost/stages";
 import type { Branch, TowerKind } from "@/app/play/[slug]/_games/outpost/towers";
 import type { UpgradeLevels } from "@/app/play/[slug]/_games/outpost/upgrades";
@@ -67,6 +74,10 @@ export type BattleView = {
   selected: { x: number; y: number } | null;
   choice: TowerKind | null;
   tower: TowerView | null;
+  // 必殺技。left は使えるようになるまでの秒数
+  skills: { key: SkillKey; left: number; usable: boolean }[];
+  // 落とす場所を選んでいる必殺技
+  aiming: SkillKey | null;
   // 置いた砲台の数
   towers: number;
   // カードから砲台を運んでいる
@@ -93,6 +104,7 @@ type Options = {
 type Extras = {
   selected: { x: number; y: number } | null;
   choice: TowerKind | null;
+  aiming: SkillKey | null;
   hold: boolean;
   speed: number;
   dragging: boolean;
@@ -113,7 +125,7 @@ const EDGE_SPEED = 320;
 
 const MAX_FRAME_DELTA = 0.1;
 
-function toView(battle: Battle, { selected, choice, hold, speed, dragging, hover }: Extras): BattleView {
+function toView(battle: Battle, { selected, choice, aiming, hold, speed, dragging, hover }: Extras): BattleView {
   const tower = selected && towerAt(battle, selected.x, selected.y);
   return {
     gold: battle.gold,
@@ -129,20 +141,26 @@ function toView(battle: Battle, { selected, choice, hold, speed, dragging, hover
     speed,
     selected,
     choice,
+    aiming,
+    skills: battle.stage.skills.map((key) => ({
+      key,
+      left: Math.ceil(battle.skills[key]),
+      usable: canUseSkill(battle, key),
+    })),
     towers: battle.towers.length,
     dragging,
     ready: selected !== null && !tower && choice !== null && !dragging && !hover,
     canGrow:
       battle.towers.every(({ level }) => level === 1) &&
-      battle.towers.some((t) => battle.gold >= (nextCost(t) ?? Infinity)),
+      battle.towers.some((t) => battle.gold >= (nextCost(battle, t) ?? Infinity)),
     tower: tower
       ? {
           kind: tower.kind,
           level: tower.level,
           branch: tower.branch,
           aim: tower.aim,
-          cost: nextCost(tower),
-          price: sellPrice(tower),
+          cost: nextCost(battle, tower),
+          price: sellPrice(battle, tower),
         }
       : null,
   };
@@ -164,6 +182,7 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
     const extras: Extras = {
       selected: null,
       choice: null,
+      aiming: null,
       hold: false,
       speed: 1,
       dragging: false,
@@ -227,7 +246,11 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
     const sound = (event: BattleEvent) => {
       if (event.type === "fire") playFire(event.kind);
       else if (event.type === "blast") playBlast();
-      else if (event.type === "die") playDie(Boolean(ENEMIES[event.kind].boss));
+      else if (event.type === "jam") playJam();
+      else if (event.type === "skill") playSkill(event.key);
+      else if (event.type === "block") {
+        if (event.broken) playShatter();
+      } else if (event.type === "die") playDie(Boolean(ENEMIES[event.kind].boss));
       else if (event.type === "leak") playLeak();
       else if (event.type === "wave") {
         playWave(stage.waves[event.index - 1].some(({ kind }) => ENEMIES[kind].boss));
@@ -235,7 +258,14 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
       } else if (event.type === "won" || event.type === "lost") {
         propsRef.current.onSave(null);
         carryRef.current = null;
-        extrasRef.current = { ...extrasRef.current, selected: null, choice: null, dragging: false, hover: false };
+        extrasRef.current = {
+          ...extrasRef.current,
+          selected: null,
+          choice: null,
+          aiming: null,
+          dragging: false,
+          hover: false,
+        };
         if (event.type === "won") {
           playWon();
           propsRef.current.onWon(starsOf(battleRef.current));
@@ -328,7 +358,10 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
     [sync],
   );
 
-  const clear = useCallback(() => change({ selected: null, choice: null, dragging: false, hover: false }), [change]);
+  const clear = useCallback(
+    () => change({ selected: null, choice: null, aiming: null, dragging: false, hover: false }),
+    [change],
+  );
 
   const buildChosen = useCallback(
     (kind: TowerKind) => {
@@ -344,13 +377,38 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
     [clear],
   );
 
+  // 必殺技のボタンを押した。場所を選ぶものは、マップを押すのを待つ（もう一度押すと、敵の多いところを狙う）
+  const castSkill = useCallback(
+    (key: SkillKey) => {
+      primeAudio();
+      const battle = battleRef.current;
+      if (propsRef.current.paused || !canUseSkill(battle, key)) return playRefuse();
+      if (!SKILLS[key].aimed) {
+        fireSkill(battle, key);
+        return change({ aiming: null });
+      }
+      if (extrasRef.current.aiming !== key) {
+        return change({ aiming: key, selected: null, choice: null, hover: false });
+      }
+      const at = crowdedSpot(battle);
+      if (at) fireSkill(battle, key, at);
+      change({ aiming: null });
+    },
+    [change],
+  );
+
   // 盤を押した場所（盤の左上からの px）のマスを選ぶ。
   // 砲台を選んでいるときは、マウスならすぐ置き、指なら1回目で射程を見せて「置く」（か同じマスをもう一度）で置く
   const press = useCallback(
     (left: number, top: number, mouse: boolean) => {
       primeAudio();
       const battle = battleRef.current;
-      const { selected, choice } = extrasRef.current;
+      const { selected, choice, aiming } = extrasRef.current;
+      if (aiming) {
+        const at = sceneRef.current?.groundAt(left, top);
+        if (at && !fireSkill(battle, aiming, at)) playRefuse();
+        return change({ aiming: null });
+      }
       const cell = battle.result ? null : sceneRef.current?.pick(left, top, battle);
       if (!cell) return clear();
       const same = selected?.x === cell.x && selected?.y === cell.y;
@@ -393,7 +451,7 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
       if (battle.result || !stage.towers.includes(kind)) return;
       const { selected, choice } = extrasRef.current;
       const empty = selected && !towerAt(battle, selected.x, selected.y) ? selected : null;
-      if (choice !== kind) change({ choice: kind, selected: empty, hover: false });
+      if (choice !== kind) change({ choice: kind, selected: empty, aiming: null, hover: false });
       else if (empty) buildChosen(kind);
       else clear();
     },
@@ -409,7 +467,7 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
       const { dragging, choice } = extrasRef.current;
       if (dragging && choice === kind) return;
       primeAudio();
-      change({ choice: kind, selected: null, dragging: true, hover: false });
+      change({ choice: kind, selected: null, aiming: null, dragging: true, hover: false });
     },
     [change],
   );
@@ -500,7 +558,9 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
       const kind = stage.towers[Number(event.key) - 1];
       if (kind) choose(kind);
       else if (event.key === "Enter" && !onButton && choice) buildChosen(choice);
-      else if (event.key === "n" || event.key === "N") nextWave();
+      else if (stage.skills["qwe".indexOf(event.key.toLowerCase())]) {
+        castSkill(stage.skills["qwe".indexOf(event.key.toLowerCase())]);
+      } else if (event.key === "n" || event.key === "N") nextWave();
       else if (event.key === " " && !onButton) {
         event.preventDefault();
         toggleHold();
@@ -508,7 +568,7 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
     };
     window.addEventListener("keydown", handle);
     return () => window.removeEventListener("keydown", handle);
-  }, [swap, stage, change, choose, buildChosen, nextWave, toggleHold]);
+  }, [swap, stage, change, choose, buildChosen, castSkill, nextWave, toggleHold]);
 
   return {
     view,
@@ -518,6 +578,7 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
     hover,
     choose,
     buildChosen,
+    castSkill,
     carry,
     drop,
     strengthen,

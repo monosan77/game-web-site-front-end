@@ -11,6 +11,15 @@ import {
   type DifficultyKey,
 } from "@/app/play/[slug]/_games/outpost/constants";
 import { ENEMIES, type EnemyKind } from "@/app/play/[slug]/_games/outpost/enemies";
+import {
+  OVERDRIVE_RATE,
+  OVERDRIVE_TIME,
+  PULSE_TIME,
+  SKILLS,
+  STRIKE_DAMAGE,
+  STRIKE_RADIUS,
+  type SkillKey,
+} from "@/app/play/[slug]/_games/outpost/skills";
 import type { Cell, Stage } from "@/app/play/[slug]/_games/outpost/stages";
 import {
   evolveCost,
@@ -44,8 +53,18 @@ export type Enemy = Point & {
   weaken: number;
   weakenLeft: number;
   meltLeft: number;
-  // 回復・仲間を呼ぶまでの時間
-  skillLeft: number;
+  burn: number;
+  burnLeft: number;
+  // バリアが受け止められる残りの回数と、張り直すまでの時間
+  shield: number;
+  shieldLeft: number;
+  // 地中にいる残り時間
+  under: number;
+  // 回復・仲間を呼ぶ・もぐる・砲台を止めるまでの時間
+  healLeft: number;
+  summonLeft: number;
+  burrowLeft: number;
+  jamLeft: number;
   // 当たった直後に光らせる残り時間
   flash: number;
   gone: boolean;
@@ -68,6 +87,11 @@ export type Tower = Point & {
   recoil: number;
   target: Enemy | null;
   streak: number;
+  // 管制塔から受けている、攻撃力と撃つ速さの上乗せ
+  boost: number;
+  haste: number;
+  // 妨害されて撃てない残り時間
+  jammed: number;
 };
 
 export type Shot = Point & {
@@ -88,7 +112,12 @@ export type BattleEvent =
   | { type: "fire"; kind: TowerKind; branch: Branch | null; from: Point; to: Point }
   | { type: "blast"; at: Point; radius: number; stun: boolean }
   | { type: "frost"; at: Point; radius: number }
-  | { type: "aura"; at: Point; radius: number }
+  | { type: "aura"; at: Point; radius: number; kind: TowerKind }
+  | { type: "block"; at: Point; broken: boolean }
+  | { type: "jam"; at: Point; radius: number }
+  | { type: "burrow"; at: Point }
+  | { type: "rage"; at: Point }
+  | { type: "skill"; key: SkillKey; at: Point; radius: number }
   | { type: "hit"; at: Point; kind: TowerKind }
   | { type: "die"; at: Point; kind: EnemyKind; gold: number }
   | { type: "heal"; at: Point; radius: number }
@@ -122,6 +151,9 @@ export type Battle = {
   towers: Tower[];
   shots: Shot[];
   events: BattleEvent[];
+  // 必殺技が使えるようになるまでの時間と、過給の残り時間
+  skills: Record<SkillKey, number>;
+  overdrive: number;
   result: "won" | "lost" | null;
   nextId: number;
 };
@@ -134,6 +166,7 @@ export type Snapshot = {
   gold: number;
   lives: number;
   towers: Pick<Tower, "x" | "y" | "kind" | "level" | "branch" | "spent" | "aim">[];
+  skills?: Record<SkillKey, number>;
 };
 
 const cellKey = (x: number, y: number) => `${x},${y}`;
@@ -201,6 +234,8 @@ export function createBattle(
     towers: [],
     shots: [],
     events: [],
+    skills: { strike: 0, pulse: 0, overdrive: 0, ...snapshot?.skills },
+    overdrive: 0,
     result: null,
     nextId: 1,
   };
@@ -209,6 +244,7 @@ export function createBattle(
     battle.gold = snapshot.gold;
     battle.lives = Math.min(snapshot.lives, maxLives);
     battle.towers = snapshot.towers.map((tower) => ({ ...newTower(battle, tower.kind, tower.x, tower.y), ...tower }));
+    linkTowers(battle);
   }
   return battle;
 }
@@ -219,6 +255,7 @@ export const takeSnapshot = (battle: Battle): Snapshot => ({
   wave: battle.wave,
   gold: battle.gold,
   lives: battle.lives,
+  skills: { ...battle.skills },
   towers: battle.towers.map(({ x, y, kind, level, branch, spent, aim }) => ({
     x,
     y,
@@ -244,7 +281,20 @@ const newTower = (battle: Battle, kind: TowerKind, x: number, y: number): Tower 
   recoil: 0,
   target: null,
   streak: 0,
+  boost: 0,
+  haste: 0,
+  jammed: 0,
 });
+
+// 管制塔の効果を、まわりの砲台に配りなおす（重ねても、いちばん強いものだけが効く）
+function linkTowers(battle: Battle) {
+  const relays = battle.towers.filter(({ kind }) => kind === "relay").map((t) => ({ t, stats: statsOf(battle, t) }));
+  for (const tower of battle.towers) {
+    const near = tower.kind === "relay" ? [] : relays.filter(({ t, stats }) => distanceTo(t, tower) <= stats.range);
+    tower.boost = Math.max(0, ...near.map(({ stats }) => stats.boost ?? 0));
+    tower.haste = Math.max(0, ...near.map(({ stats }) => stats.haste ?? 0));
+  }
+}
 
 export const towerAt = (battle: Battle, x: number, y: number) => battle.towers.find((t) => t.x === x && t.y === y);
 
@@ -276,6 +326,8 @@ export function statsOf(battle: Battle, tower: Pick<Tower, "kind" | "level" | "b
     damage: base.damage * battle.bonus.damage[tower.kind],
     range: base.range * battle.bonus.range,
     slowTime: base.slowTime && base.slowTime * battle.bonus.slowTime,
+    burn: base.burn && base.burn * battle.bonus.damage[tower.kind],
+    boost: base.boost && base.boost + battle.bonus.boost,
   };
 }
 
@@ -287,32 +339,36 @@ export function build(battle: Battle, kind: TowerKind, x: number, y: number): To
   battle.gold -= cost;
   const tower = newTower(battle, kind, x, y);
   battle.towers.push(tower);
+  linkTowers(battle);
   return tower;
 }
 
 // 次の段階にかかる資材。3段階目の次は進化（branch を選ぶ）。もう強くできないときは null
-export function nextCost(tower: Tower): number | null {
+export function nextCost(battle: Battle, tower: Tower): number | null {
   if (tower.branch) return null;
-  return tower.level < MAX_LEVEL ? upgradeCost(tower.kind, tower.level) : evolveCost(tower.kind);
+  if (tower.level < MAX_LEVEL) return upgradeCost(tower.kind, tower.level);
+  return Math.round(evolveCost(tower.kind) * battle.bonus.evolveCost);
 }
 
 export function upgrade(battle: Battle, tower: Tower, branch: Branch | null = null): boolean {
-  const cost = nextCost(tower);
+  const cost = nextCost(battle, tower);
   const evolving = tower.level === MAX_LEVEL;
   if (battle.result || cost === null || battle.gold < cost || evolving !== (branch !== null)) return false;
   battle.gold -= cost;
   tower.spent += cost;
   if (branch) tower.branch = branch;
   else tower.level++;
+  linkTowers(battle);
   return true;
 }
 
-export const sellPrice = (tower: Tower) => Math.floor(tower.spent * SELL_RATE);
+export const sellPrice = (battle: Battle, tower: Tower) => Math.floor(tower.spent * (SELL_RATE + battle.bonus.salvage));
 
 export function sell(battle: Battle, tower: Tower) {
   if (battle.result) return;
-  battle.gold += sellPrice(tower);
+  battle.gold += sellPrice(battle, tower);
   battle.towers = battle.towers.filter((t) => t !== tower);
+  linkTowers(battle);
 }
 
 export const canCallWave = (battle: Battle) =>
@@ -326,7 +382,10 @@ export function callWave(battle: Battle) {
   battle.saved = takeSnapshot(battle);
   battle.waiting = false;
   battle.gold += earlyGold(battle);
-  if (battle.wave > 0) battle.gold += WAVE_GOLD.base + WAVE_GOLD.step * battle.wave;
+  if (battle.wave > 0) {
+    battle.gold += WAVE_GOLD.base + WAVE_GOLD.step * battle.wave + battle.bonus.supply;
+    for (const tower of battle.towers) battle.gold += statsOf(battle, tower).income ?? 0;
+  }
   battle.spawns = battle.stage.waves[battle.wave]
     .flatMap(({ kind, count, gap, after, path }) =>
       Array.from({ length: count }, (_, i) => ({ at: battle.time + after + gap * i, kind, path })),
@@ -337,11 +396,15 @@ export function callWave(battle: Battle) {
   battle.events.push({ type: "wave", index: battle.wave });
 }
 
+// 今の波の敵の、体力の倍率
+function hpRate({ stage, wave, difficulty }: Battle) {
+  const rate = DIFFICULTIES.find((d) => d.key === difficulty)?.hp ?? 1;
+  return stage.hp * (1 + stage.waveHp * Math.max(0, wave - 1)) * rate;
+}
+
 function spawn(battle: Battle, kind: EnemyKind, path: number, distance = 0, route?: Route) {
   const type = ENEMIES[kind];
-  const { stage } = battle;
-  const difficulty = DIFFICULTIES.find((d) => d.key === battle.difficulty) ?? DIFFICULTIES[0];
-  const hp = Math.round(type.hp * stage.hp * (1 + stage.waveHp * (battle.wave - 1)) * difficulty.hp);
+  const hp = Math.round(type.hp * hpRate(battle));
   const way = route ?? (type.flying ? battle.airRoutes : battle.routes)[path];
   battle.enemies.push({
     id: battle.nextId++,
@@ -357,7 +420,16 @@ function spawn(battle: Battle, kind: EnemyKind, path: number, distance = 0, rout
     weaken: 0,
     weakenLeft: 0,
     meltLeft: 0,
-    skillLeft: type.heal?.every ?? type.summon?.every ?? 0,
+    burn: 0,
+    burnLeft: 0,
+    shield: type.shield?.hits ?? 0,
+    shieldLeft: 0,
+    under: 0,
+    healLeft: type.heal?.every ?? Infinity,
+    summonLeft: type.summon?.every ?? Infinity,
+    burrowLeft: type.burrow?.every ?? Infinity,
+    // 出てきてすぐには止めない
+    jamLeft: type.jam?.every ?? Infinity,
     flash: 0,
     gone: false,
   });
@@ -365,15 +437,40 @@ function spawn(battle: Battle, kind: EnemyKind, path: number, distance = 0, rout
 
 const distanceTo = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
-function hurt(battle: Battle, enemy: Enemy, damage: number, kind: TowerKind, stats: TowerStats) {
-  if (enemy.gone) return;
+// 体力を減らし、なくなったら壊す
+function wound(battle: Battle, enemy: Enemy, damage: number) {
   const type = ENEMIES[enemy.kind];
-  const armor = TOWERS[kind].physical && enemy.meltLeft <= 0 ? type.armor : 0;
-  enemy.hp -= damage * (1 - armor) * (enemy.weakenLeft > 0 ? 1 + enemy.weaken : 1);
+  const before = enemy.hp / enemy.maxHp;
+  const rate = (enemy.weakenLeft > 0 ? 1 + enemy.weaken : 1) * (type.boss ? battle.bonus.bossDamage : 1);
+  enemy.hp -= damage * rate;
+  if (type.rage && before > type.rage.below && enemy.hp > 0 && enemy.hp / enemy.maxHp <= type.rage.below) {
+    battle.events.push({ type: "rage", at: { x: enemy.x, y: enemy.y } });
+  }
+  if (enemy.hp > 0) return;
+
+  enemy.gone = true;
+  const gold = Math.max(1, Math.round(type.gold * battle.bonus.bounty));
+  battle.gold += gold;
+  battle.events.push({ type: "die", at: { x: enemy.x, y: enemy.y }, kind: enemy.kind, gold });
+  for (let i = 0; i < (type.split ?? 0); i++) {
+    spawn(battle, "crawler", 0, Math.max(0, enemy.distance - 0.35 + i * 0.35), enemy.route);
+  }
+}
+
+function hurt(battle: Battle, enemy: Enemy, damage: number, kind: TowerKind, stats: TowerStats) {
+  if (enemy.gone || enemy.under > 0) return;
+  const type = ENEMIES[enemy.kind];
+  if (enemy.shield > 0) {
+    enemy.shield--;
+    if (enemy.shield === 0) enemy.shieldLeft = type.shield?.every ?? Infinity;
+    battle.events.push({ type: "block", at: { x: enemy.x, y: enemy.y }, broken: enemy.shield === 0 });
+    return;
+  }
+  const armor = TOWERS[kind].physical && enemy.meltLeft <= 0 ? type.armor * (stats.pierce ?? 1) : 0;
   enemy.flash = 0.1;
   // ボスには、遅くする・気絶の効きを半分にする
   const resist = type.boss ? 0.5 : 1;
-  if (stats.slow && stats.slowTime) {
+  if (stats.slow && stats.slowTime && !type.coldproof) {
     const slow = stats.slow * resist;
     if (enemy.slowLeft <= 0 || slow >= enemy.slow) {
       enemy.slow = slow;
@@ -386,19 +483,53 @@ function hurt(battle: Battle, enemy: Enemy, damage: number, kind: TowerKind, sta
     enemy.weakenLeft = stats.slowTime ?? 2;
   }
   if (stats.melt) enemy.meltLeft = stats.melt;
-  if (enemy.hp > 0) return;
-
-  enemy.gone = true;
-  const gold = Math.max(1, Math.round(type.gold * battle.bonus.bounty));
-  battle.gold += gold;
-  battle.events.push({ type: "die", at: { x: enemy.x, y: enemy.y }, kind: enemy.kind, gold });
-  for (let i = 0; i < (type.split ?? 0); i++) {
-    spawn(battle, "crawler", 0, Math.max(0, enemy.distance - 0.35 + i * 0.35), enemy.route);
+  if (stats.burn && stats.burnTime) {
+    enemy.burn = enemy.burnLeft > 0 ? Math.max(enemy.burn, stats.burn) : stats.burn;
+    enemy.burnLeft = stats.burnTime;
   }
+  wound(battle, enemy, damage * (1 - armor) * (type.flying ? (stats.airRate ?? 1) : 1));
+}
+
+// 敵の特技。止まっているあいだは使えない
+function runAbilities(battle: Battle, enemy: Enemy, dt: number) {
+  const type = ENEMIES[enemy.kind];
+  const at = { x: enemy.x, y: enemy.y };
+  if (type.heal && (enemy.healLeft -= dt) <= 0) {
+    const { every, radius, rate } = type.heal;
+    enemy.healLeft = every;
+    for (const other of battle.enemies) {
+      // 燃えている敵は直せない
+      if (!ENEMIES[other.kind].boss && other.burnLeft <= 0 && distanceTo(enemy, other) <= radius) {
+        other.hp = Math.min(other.maxHp, other.hp + other.maxHp * rate);
+      }
+    }
+    battle.events.push({ type: "heal", at, radius });
+  }
+  if (type.summon && (enemy.summonLeft -= dt) <= 0) {
+    const { every, kind, count } = type.summon;
+    enemy.summonLeft = every;
+    for (let i = 0; i < count; i++) spawn(battle, kind, 0, enemy.distance + 0.3 + i * 0.5, enemy.route);
+    battle.events.push({ type: "summon", at });
+  }
+  if (type.jam && enemy.distance > 0.6 && (enemy.jamLeft -= dt) <= 0) {
+    const { every, radius, time } = type.jam;
+    enemy.jamLeft = every;
+    for (const tower of battle.towers) {
+      if (distanceTo(enemy, tower) <= radius) tower.jammed = Math.max(tower.jammed, time);
+    }
+    battle.events.push({ type: "jam", at, radius });
+  }
+  if (type.burrow && enemy.distance > 0.6 && (enemy.burrowLeft -= dt) <= 0) {
+    enemy.burrowLeft = type.burrow.every + type.burrow.time;
+    enemy.under = type.burrow.time;
+    battle.events.push({ type: "burrow", at });
+  }
+  if (type.shield?.every && enemy.shield === 0 && (enemy.shieldLeft -= dt) <= 0) enemy.shield = type.shield.hits;
 }
 
 function moveEnemies(battle: Battle, dt: number) {
   const speedRate = DIFFICULTIES.find((d) => d.key === battle.difficulty)?.speed ?? 1;
+  const leaders = battle.enemies.filter(({ kind }) => ENEMIES[kind].haste);
   // 途中で呼ばれた仲間は、次の回から動かす
   for (const enemy of [...battle.enemies]) {
     const type = ENEMIES[enemy.kind];
@@ -406,32 +537,30 @@ function moveEnemies(battle: Battle, dt: number) {
     enemy.slowLeft -= dt;
     enemy.weakenLeft -= dt;
     enemy.meltLeft -= dt;
+    if (enemy.burnLeft > 0) {
+      enemy.burnLeft -= dt;
+      if (enemy.under <= 0) wound(battle, enemy, enemy.burn * dt);
+      if (enemy.gone) continue;
+    }
     if (enemy.stunLeft > 0) {
       enemy.stunLeft -= dt;
       continue;
     }
-    if (type.heal || type.summon) {
-      enemy.skillLeft -= dt;
-      if (enemy.skillLeft <= 0) {
-        if (type.heal) {
-          const { every, radius, rate } = type.heal;
-          enemy.skillLeft = every;
-          for (const other of battle.enemies) {
-            if (!ENEMIES[other.kind].boss && distanceTo(enemy, other) <= radius) {
-              other.hp = Math.min(other.maxHp, other.hp + other.maxHp * rate);
-            }
-          }
-          battle.events.push({ type: "heal", at: { x: enemy.x, y: enemy.y }, radius });
-        }
-        if (type.summon) {
-          const { every, kind, count } = type.summon;
-          enemy.skillLeft = every;
-          for (let i = 0; i < count; i++) spawn(battle, kind, 0, enemy.distance + 0.3 + i * 0.5, enemy.route);
-          battle.events.push({ type: "summon", at: { x: enemy.x, y: enemy.y } });
-        }
-      }
+    if (enemy.under > 0) {
+      enemy.under -= dt;
+      if (enemy.under <= 0) battle.events.push({ type: "burrow", at: { x: enemy.x, y: enemy.y } });
     }
-    enemy.distance += type.speed * speedRate * (enemy.slowLeft > 0 ? 1 - enemy.slow : 1) * dt;
+    runAbilities(battle, enemy, dt);
+    const rage = type.rage && enemy.hp / enemy.maxHp <= type.rage.below ? type.rage.speed : 1;
+    const haste = Math.max(
+      0,
+      ...leaders.map((leader) => {
+        const { radius, rate } = ENEMIES[leader.kind].haste ?? { radius: 0, rate: 0 };
+        return leader !== enemy && !leader.gone && distanceTo(leader, enemy) <= radius ? rate : 0;
+      }),
+    );
+    const pace = speedRate * rage * (1 + haste) * (enemy.slowLeft > 0 ? 1 - enemy.slow : 1);
+    enemy.distance += type.speed * pace * dt;
     Object.assign(enemy, pointOn(enemy.route, enemy.distance));
     if (enemy.distance >= enemy.route.total) {
       enemy.gone = true;
@@ -441,19 +570,30 @@ function moveEnemies(battle: Battle, dt: number) {
   }
 }
 
-function findTarget(battle: Battle, tower: Tower, range: number): Enemy | null {
+// 迷彩機は、すぐ近くか、管制塔のそば（効く範囲の2倍）でだけ見える
+const isSeen = (battle: Battle, tower: Tower, enemy: Enemy) => {
+  const { stealth } = ENEMIES[enemy.kind];
+  return (
+    !stealth ||
+    distanceTo(tower, enemy) <= stealth ||
+    battle.towers.some((t) => t.kind === "relay" && distanceTo(t, enemy) <= statsOf(battle, t).range * 2)
+  );
+};
+
+function findTarget(battle: Battle, tower: Tower, range: number, skip: readonly Enemy[] = []): Enemy | null {
   let best: Enemy | null = null;
   let bestValue = -Infinity;
   for (const enemy of battle.enemies) {
-    if (enemy.gone || enemy.distance < 0.6) continue;
+    if (enemy.gone || enemy.under > 0 || enemy.distance < 0.6 || skip.includes(enemy)) continue;
     if (ENEMIES[enemy.kind].flying && !TOWERS[tower.kind].air) continue;
-    if (distanceTo(tower, enemy) > range) continue;
+    if (distanceTo(tower, enemy) > range || !isSeen(battle, tower, enemy)) continue;
     const left = enemy.route.total - enemy.distance;
-    // 冷却塔は、まだ遅くなっていない敵を先に狙う
+    // 冷却塔は、まだ遅くなっていない敵を先に狙う。誘導弾砲は、空の敵を先に狙う
     const value =
       (tower.aim === "strong" ? enemy.hp * 100 : 0) -
       left -
-      (tower.kind === "cooler" && enemy.slowLeft > 0.4 ? 1000 : 0);
+      (tower.kind === "cooler" && (enemy.slowLeft > 0.4 || ENEMIES[enemy.kind].coldproof) ? 1000 : 0) +
+      (tower.kind === "launcher" && ENEMIES[enemy.kind].flying ? 1000 : 0);
     if (value > bestValue) {
       best = enemy;
       bestValue = value;
@@ -462,12 +602,40 @@ function findTarget(battle: Battle, tower: Tower, range: number): Enemy | null {
   return best;
 }
 
-const SHOT_SPEED: Record<TowerKind, number> = { gun: 10, howitzer: 5.5, cooler: 7, coil: 0 };
+// 0 は、弾を飛ばさず、撃ったときに当たる
+const SHOT_SPEED: Record<TowerKind, number> = {
+  gun: 10,
+  howitzer: 5.5,
+  cooler: 7,
+  coil: 0,
+  launcher: 5.5,
+  flamer: 0,
+  lance: 0,
+  relay: 0,
+};
+// 加速砲の弾が当たる、線からの幅（マス）
+const LANCE_WIDTH = 0.38;
+
+// from から to へ伸ばした、長さ range の線に近い敵
+function enemiesOnLine(battle: Battle, from: Point, to: Point, range: number) {
+  const length = distanceTo(from, to) || 1;
+  const [dx, dy] = [(to.x - from.x) / length, (to.y - from.y) / length];
+  return battle.enemies.filter((enemy) => {
+    const [x, y] = [enemy.x - from.x, enemy.y - from.y];
+    const along = x * dx + y * dy;
+    return along >= 0 && along <= range && Math.abs(x * dy - y * dx) <= LANCE_WIDTH;
+  });
+}
 
 function fireTowers(battle: Battle, dt: number) {
   for (const tower of battle.towers) {
-    tower.wait -= dt;
     tower.recoil = Math.max(0, tower.recoil - dt);
+    if (tower.jammed > 0) {
+      tower.jammed -= dt;
+      continue;
+    }
+    if (tower.kind === "relay") continue;
+    tower.wait -= dt * (1 + tower.haste) * (battle.overdrive > 0 ? OVERDRIVE_RATE : 1);
     if (tower.wait > 0) continue;
     const stats = statsOf(battle, tower);
     const target = findTarget(battle, tower, stats.range);
@@ -481,28 +649,56 @@ function fireTowers(battle: Battle, dt: number) {
     tower.streak = tower.target === target ? tower.streak + 1 : 0;
     tower.target = target;
     const from = { x: tower.x, y: tower.y };
-    const to = { x: target.x, y: target.y };
+    let to = { x: target.x, y: target.y };
+    const power = 1 + tower.boost;
+    const damage = stats.damage * power;
+    if (stats.burn) stats.burn *= power;
+    if (tower.kind === "lance") {
+      const length = distanceTo(from, to) || 1;
+      to = {
+        x: from.x + ((to.x - from.x) / length) * stats.range,
+        y: from.y + ((to.y - from.y) / length) * stats.range,
+      };
+    }
     battle.events.push({ type: "fire", kind: tower.kind, branch: tower.branch, from, to });
     if (stats.aura) {
-      battle.events.push({ type: "aura", at: from, radius: stats.range });
+      battle.events.push({ type: "aura", at: from, radius: stats.range, kind: tower.kind });
       for (const enemy of [...battle.enemies]) {
-        if (distanceTo(tower, enemy) <= stats.range) hurt(battle, enemy, stats.damage, tower.kind, stats);
+        if (distanceTo(tower, enemy) <= stats.range) hurt(battle, enemy, damage, tower.kind, stats);
       }
     } else if (tower.kind === "coil") {
       const rate = 1 + Math.min(stats.rampMax ?? 0, (stats.ramp ?? 0) * tower.streak);
-      hurt(battle, target, stats.damage * rate, "coil", stats);
+      hurt(battle, target, damage * rate, "coil", stats);
       battle.events.push({ type: "hit", at: to, kind: "coil" });
+    } else if (tower.kind === "flamer") {
+      for (const enemy of [...battle.enemies]) {
+        if (!ENEMIES[enemy.kind].flying && distanceTo(target, enemy) <= (stats.splash ?? 0)) {
+          hurt(battle, enemy, damage, "flamer", stats);
+        }
+      }
+    } else if (tower.kind === "lance") {
+      for (const enemy of enemiesOnLine(battle, from, to, stats.range)) {
+        hurt(battle, enemy, damage, "lance", stats);
+        battle.events.push({ type: "hit", at: { x: enemy.x, y: enemy.y }, kind: "lance" });
+      }
     } else {
-      battle.shots.push({
-        ...from,
-        kind: tower.kind,
-        target,
-        goal: to,
-        from,
-        speed: SHOT_SPEED[tower.kind] * (tower.branch === "b" && tower.kind === "gun" ? 2 : 1),
-        damage: stats.damage,
-        stats,
-      });
+      const targets = [target];
+      for (let i = 1; i < (stats.salvo ?? 1); i++) {
+        // 別の敵がいなければ、はじめの敵に集める
+        targets.push(findTarget(battle, tower, stats.range, targets) ?? target);
+      }
+      for (const aimed of targets) {
+        battle.shots.push({
+          ...from,
+          kind: tower.kind,
+          target: aimed,
+          goal: { x: aimed.x, y: aimed.y },
+          from,
+          speed: SHOT_SPEED[tower.kind] * (tower.branch === "b" && tower.kind === "gun" ? 2 : 1),
+          damage,
+          stats,
+        });
+      }
     }
   }
 }
@@ -536,6 +732,54 @@ function moveShots(battle: Battle, dt: number) {
   });
 }
 
+export const skillCooldown = (battle: Battle, key: SkillKey) => SKILLS[key].cooldown * battle.bonus.cooldown;
+export const canUseSkill = (battle: Battle, key: SkillKey) =>
+  !battle.result && battle.stage.skills.includes(key) && battle.skills[key] <= 0 && battle.enemies.length > 0;
+
+// 敵がいちばん固まっているところ。場所を選ばずに軌道砲撃を使うときに狙う
+export function crowdedSpot(battle: Battle): Point | null {
+  const seen = battle.enemies.filter(({ gone, under, distance }) => !gone && under <= 0 && distance > 0.6);
+  const worth = (at: Enemy) =>
+    seen
+      .filter((enemy) => distanceTo(at, enemy) <= STRIKE_RADIUS)
+      .reduce((sum, { kind }) => sum + Math.min(ENEMIES[kind].hp, STRIKE_DAMAGE), 0);
+  let best: { at: Enemy; value: number } | null = null;
+  for (const at of seen) {
+    const value = worth(at);
+    if (!best || value > best.value) best = { at, value };
+  }
+  return best && { x: best.at.x, y: best.at.y };
+}
+
+// 必殺技を使う。at は、軌道砲撃を落とす場所
+export function fireSkill(
+  battle: Battle,
+  key: SkillKey,
+  at: Point = { x: (COLS - 1) / 2, y: (ROWS - 1) / 2 },
+): boolean {
+  if (!canUseSkill(battle, key)) return false;
+  battle.skills[key] = skillCooldown(battle, key);
+  battle.events.push({ type: "skill", key, at, radius: STRIKE_RADIUS });
+  if (key === "overdrive") {
+    battle.overdrive = OVERDRIVE_TIME + battle.bonus.overdrive;
+    return true;
+  }
+  for (const enemy of [...battle.enemies]) {
+    const { boss } = ENEMIES[enemy.kind];
+    if (key === "pulse") {
+      enemy.shield = 0;
+      enemy.shieldLeft = ENEMIES[enemy.kind].shield?.every ?? Infinity;
+      if (enemy.under <= 0) enemy.stunLeft = (PULSE_TIME + battle.bonus.pulse) * (boss ? 0.5 : 1);
+    } else if (enemy.under <= 0 && distanceTo(at, enemy) <= STRIKE_RADIUS) {
+      enemy.shield = 0;
+      enemy.shieldLeft = ENEMIES[enemy.kind].shield?.every ?? Infinity;
+      enemy.flash = 0.2;
+      wound(battle, enemy, STRIKE_DAMAGE * battle.bonus.strike * hpRate(battle));
+    }
+  }
+  return true;
+}
+
 // 時間を dt 秒だけ進める。起きたことは battle.events にたまる
 export function step(battle: Battle, dt: number) {
   if (battle.result) return;
@@ -543,6 +787,10 @@ export function step(battle: Battle, dt: number) {
   while (battle.spawns.length > 0 && battle.spawns[0].at <= battle.time) {
     const { kind, path } = battle.spawns.shift() as Spawn;
     spawn(battle, kind, path);
+  }
+  battle.overdrive = Math.max(0, battle.overdrive - dt);
+  if (!battle.waiting) {
+    for (const key of battle.stage.skills) battle.skills[key] = Math.max(0, battle.skills[key] - dt);
   }
   moveEnemies(battle, dt);
   fireTowers(battle, dt);

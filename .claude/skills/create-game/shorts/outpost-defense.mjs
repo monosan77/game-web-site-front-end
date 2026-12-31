@@ -10,11 +10,11 @@ export const bgm = { style: "drive" };
 
 const tower = (x, y, kind, level, branch = null) => ({ x, y, kind, level, branch, spent: 100, aim: "first" });
 
-// 最後の波の前（wave: 9）。砲台はほどよく育っていて、進化させる資材がある
+// 最後の波の前（wave: 16）。砲台はほどよく育っていて、進化させる資材がある
 export const BATTLE = {
   stageId: "1-5",
   difficulty: "normal",
-  wave: 9,
+  wave: 16,
   gold: 860,
   lives: 18,
   towers: [

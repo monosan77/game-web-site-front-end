@@ -12,6 +12,7 @@ import {
   ring,
   rod,
 } from "@/app/play/[slug]/_games/outpost/scene/kit";
+import { flamer, lance, launcher, relay } from "@/app/play/[slug]/_games/outpost/scene/laterTowers";
 import type { Branch, TowerKind } from "@/app/play/[slug]/_games/outpost/towers";
 
 const { armor, dark, orange, black, metal } = COLORS;
@@ -236,7 +237,7 @@ function coil(level: number, branch: Branch | null) {
   );
 }
 
-const MAKERS = { gun, howitzer, cooler, coil };
+const MAKERS = { gun, howitzer, cooler, coil, launcher, flamer, lance, relay };
 export const makeTower = (kind: TowerKind, level: number, branch: Branch | null) =>
   MAKERS[kind](branch ? 3 : level, branch);
 // 弾が出る高さと、敵のほうを向くか
@@ -245,4 +246,8 @@ export const MUZZLE: Record<TowerKind, { height: number; reach: number; turns: b
   howitzer: { height: 0.95, reach: 0.62, turns: true },
   cooler: { height: 1.05, reach: 0, turns: false },
   coil: { height: 1.02, reach: 0, turns: false },
+  launcher: { height: 0.82, reach: 0.4, turns: true },
+  flamer: { height: 0.52, reach: 0.68, turns: true },
+  lance: { height: 0.57, reach: 0.85, turns: true },
+  relay: { height: 1.2, reach: 0, turns: false },
 };

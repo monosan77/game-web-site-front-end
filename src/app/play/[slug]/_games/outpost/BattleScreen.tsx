@@ -19,9 +19,11 @@ import { cn } from "@/lib/utils";
 import { BattlePanel, ChoiceNote, NextWave } from "@/app/play/[slug]/_games/outpost/BattlePanel";
 import { DragDemo } from "@/app/play/[slug]/_games/outpost/Coach";
 import { DIFFICULTIES, type DifficultyKey } from "@/app/play/[slug]/_games/outpost/constants";
+import { ENEMIES } from "@/app/play/[slug]/_games/outpost/enemies";
 import type { Snapshot } from "@/app/play/[slug]/_games/outpost/logic";
 import { STAR_RULE } from "@/app/play/[slug]/_games/outpost/progress";
 import { Sprite } from "@/app/play/[slug]/_games/outpost/Sprite";
+import { SkillBar } from "@/app/play/[slug]/_games/outpost/SkillBar";
 import { STAGES, type Stage } from "@/app/play/[slug]/_games/outpost/stages";
 import { MUTED, PLAIN, PLATE, PRIMARY } from "@/app/play/[slug]/_games/outpost/theme";
 import type { UpgradeLevels } from "@/app/play/[slug]/_games/outpost/upgrades";
@@ -77,6 +79,7 @@ const NOTICE = "bg-[#1b1a18]/90 font-bold text-[#ded7c8] ring-1 ring-[#e0671c]";
 function guideOf(view: BattleView, stage: Stage): string | null {
   if (view.result) return null;
   if (view.dragging) return view.selected ? "指を離すと、ここに置きます" : "光っている区画まで運んでください";
+  if (view.aiming) return "落とす場所を押してください（もう一度ボタンで自動）";
   if (view.choice) return view.selected ? null : "光っている区画を選んでください";
   if (view.selected) return null;
   if (view.hold) return "作戦タイム（止まったまま砲台を置けます）";
@@ -98,6 +101,8 @@ export function BattleScreen(props: BattleScreenProps) {
   const gestures = useMapGestures(boardRef, controls);
   const guide = guideOf(view, stage);
   const choosing = view.choice !== null || (view.selected !== null && !view.tower);
+  // 今の波に出る、中ボス・ボス
+  const boss = stage.waves[view.wave - 1]?.map(({ kind }) => ENEMIES[kind]).find((type) => type.boss);
   const short = view.choice ? TOWERS[view.choice].cost - view.gold : 0;
   // 次の波の予告。砲台を選んでいるあいだは、その説明に替える
   const note = choosing ? (
@@ -124,7 +129,7 @@ export function BattleScreen(props: BattleScreenProps) {
           {...gestures}
           className={cn(
             "absolute inset-0 touch-none [-webkit-touch-callout:none]",
-            view.choice ? "cursor-pointer" : "cursor-grab active:cursor-grabbing",
+            view.aiming ? "cursor-crosshair" : view.choice ? "cursor-pointer" : "cursor-grab active:cursor-grabbing",
           )}
         />
         {/* 画面のふちを少し暗くして、戦場に目を向けさせる */}
@@ -203,6 +208,10 @@ export function BattleScreen(props: BattleScreenProps) {
           </button>
         )}
 
+        <div className="absolute top-15 left-2">
+          <SkillBar {...controls} />
+        </div>
+
         {guide && (
           <span
             aria-live="polite"
@@ -259,6 +268,11 @@ export function BattleScreen(props: BattleScreenProps) {
           >
             <span className="border-y border-[#e0671c] bg-[#1b1a18]/85 px-10 py-2 text-2xl font-black tracking-widest text-[#ffe9d6]">
               {view.wave === stage.waves.length ? "最終波 接近" : `第${view.wave}波 接近`}
+              {boss && (
+                <span className="block text-center text-base tracking-normal text-[#ff8a5c]">
+                  {boss.boss === "boss" ? "ボス" : "中ボス"} {boss.name}
+                </span>
+              )}
             </span>
           </span>
         )}
@@ -323,9 +337,9 @@ export function BattleScreen(props: BattleScreenProps) {
         {swap && note}
         {swap && (
           <p className={cn(MUTED, "mt-auto hidden text-xs leading-relaxed pointer-fine:not-short:block")}>
-            1〜4 砲台 ・ 矢印と Enter で置く ・ N 次の波
+            1〜{stage.towers.length} 砲台 ・ 矢印と Enter で置く ・ N 次の波
             <br />
-            スペース 作戦 ・ P 一時停止 ・ ホイール 拡大
+            {stage.skills.length > 0 && "Q W E 必殺技 ・ "}スペース 作戦 ・ P 一時停止 ・ ホイール 拡大
           </p>
         )}
       </div>
