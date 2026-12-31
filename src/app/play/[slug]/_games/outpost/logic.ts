@@ -251,6 +251,23 @@ export const towerAt = (battle: Battle, x: number, y: number) => battle.towers.f
 export const canBuildAt = (battle: Battle, x: number, y: number) =>
   x >= 0 && y >= 0 && x < COLS && y < ROWS && !battle.blocked.has(cellKey(x, y)) && !towerAt(battle, x, y);
 
+// はじめの砲台を置くのによいマス（射程の中に、道がいちばん長く入るところ）。お手本と、はじめに見せる場所に使う
+export function bestSpot(battle: Battle, kind: TowerKind): Point {
+  const { range } = statsOf(battle, { kind, level: 1, branch: null });
+  const road = battle.routes.flatMap((route) =>
+    Array.from({ length: Math.floor(route.total * 2) }, (_, i) => pointOn(route, i / 2)),
+  );
+  let best = { x: Math.floor(COLS / 2), y: Math.floor(ROWS / 2), seen: -1 };
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      if (!canBuildAt(battle, x, y)) continue;
+      const seen = road.filter((at) => Math.hypot(at.x - x, at.y - y) <= range).length;
+      if (seen > best.seen) best = { x, y, seen };
+    }
+  }
+  return { x: best.x, y: best.y };
+}
+
 // 永久強化を足した、今の強さ
 export function statsOf(battle: Battle, tower: Pick<Tower, "kind" | "level" | "branch">): TowerStats {
   const base = towerStats(tower.kind, tower.level, tower.branch);

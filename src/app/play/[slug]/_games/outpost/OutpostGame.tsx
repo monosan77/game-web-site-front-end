@@ -73,29 +73,31 @@ export function OutpostGame({ paused, onRankedChange }: GameProps) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[720px]">
-      {screen === "shop" ? (
-        <UpgradeShop
-          progress={progress}
-          onChange={(upgrades) => setProgress((prev) => ({ ...prev, upgrades }))}
-          onBack={() => setScreen("map")}
-        />
-      ) : (
-        <StageMap
-          progress={progress}
-          stage={stage}
-          difficulty={difficulty}
-          snapshot={saved}
-          onStage={setStage}
-          onDifficulty={setDifficulty}
-          onStart={() => begin(stage, difficulty, null)}
-          onResume={() => {
-            const resumed = saved && STAGES.find(({ id }) => id === saved.stageId);
-            if (resumed) begin(resumed, saved.difficulty, saved);
-          }}
-          onShop={() => setScreen("shop")}
-        />
-      )}
+    <div className="flex h-full w-full flex-col overflow-y-auto bg-[#1b1a18]">
+      <div className="mx-auto w-full max-w-[720px] pb-[env(safe-area-inset-bottom)] sm:my-auto">
+        {screen === "shop" ? (
+          <UpgradeShop
+            progress={progress}
+            onChange={(upgrades) => setProgress((prev) => ({ ...prev, upgrades }))}
+            onBack={() => setScreen("map")}
+          />
+        ) : (
+          <StageMap
+            progress={progress}
+            stage={stage}
+            difficulty={difficulty}
+            snapshot={saved}
+            onStage={setStage}
+            onDifficulty={setDifficulty}
+            onStart={() => begin(stage, difficulty, null)}
+            onResume={() => {
+              const resumed = saved && STAGES.find(({ id }) => id === saved.stageId);
+              if (resumed) begin(resumed, saved.difficulty, saved);
+            }}
+            onShop={() => setScreen("shop")}
+          />
+        )}
+      </div>
     </div>
   );
 }

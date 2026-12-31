@@ -3,6 +3,7 @@ import { primeAudio } from "@/app/play/[slug]/_sound/audio";
 import { COLS, ROWS, SPEEDS, STEP, type DifficultyKey } from "@/app/play/[slug]/_games/outpost/constants";
 import { ENEMIES } from "@/app/play/[slug]/_games/outpost/enemies";
 import {
+  bestSpot,
   build,
   callWave,
   canBuildAt,
@@ -68,6 +69,12 @@ export type BattleView = {
   tower: TowerView | null;
   // 置いた砲台の数
   towers: number;
+  // カードから砲台を運んでいる
+  dragging: boolean;
+  // 置く場所を決めて、「置く」を待っている
+  ready: boolean;
+  // まだ1つも強くしていなくて、強くできる資材がある（はじめての人への案内に使う）
+  canGrow: boolean;
 };
 
 type Options = {
@@ -88,11 +95,25 @@ type Extras = {
   choice: TowerKind | null;
   hold: boolean;
   speed: number;
+  dragging: boolean;
+  // マウスを乗せているだけ（押せばすぐ置く）
+  hover: boolean;
 };
+
+// 重ねた部品に隠れる幅（px）。縦長の画面は、上に情報、下に次の波の欄が重なる
+const INSETS = {
+  tall: { left: 8, right: 8, top: 60, bottom: 84 },
+  wide: { left: 10, right: 10, top: 56, bottom: 12 },
+};
+// 指で運ぶとき、指に隠れないよう、置く場所を指より上にする（px）
+const FINGER_LIFT = 52;
+// 運んでいるあいだ、画面のふちに近づいたら見る場所を動かす。ふちの幅（px）と速さ（px/秒）
+const EDGE = 44;
+const EDGE_SPEED = 320;
 
 const MAX_FRAME_DELTA = 0.1;
 
-function toView(battle: Battle, { selected, choice, hold, speed }: Extras): BattleView {
+function toView(battle: Battle, { selected, choice, hold, speed, dragging, hover }: Extras): BattleView {
   const tower = selected && towerAt(battle, selected.x, selected.y);
   return {
     gold: battle.gold,
@@ -109,6 +130,11 @@ function toView(battle: Battle, { selected, choice, hold, speed }: Extras): Batt
     selected,
     choice,
     towers: battle.towers.length,
+    dragging,
+    ready: selected !== null && !tower && choice !== null && !dragging && !hover,
+    canGrow:
+      battle.towers.every(({ level }) => level === 1) &&
+      battle.towers.some((t) => battle.gold >= (nextCost(t) ?? Infinity)),
     tower: tower
       ? {
           kind: tower.kind,
@@ -122,18 +148,38 @@ function toView(battle: Battle, { selected, choice, hold, speed }: Extras): Batt
   };
 }
 
-export function useBattle(boardRef: RefObject<HTMLElement | null>, options: Options) {
+// 運んでいる砲台。場所は盤の左上からの px
+type Carry = { x: number; y: number; lift: number; inside: boolean };
+
+type Refs = {
+  board: RefObject<HTMLElement | null>;
+  // 選んだマスのそばに出す「置く」ボタン
+  confirm: RefObject<HTMLElement | null>;
+};
+
+export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, options: Options) {
   const { stage, difficulty, upgrades, snapshot, paused, swap, onSave, onWon } = options;
   const [initial] = useState(() => {
     const battle = createBattle(stage, difficulty, upgrades, snapshot);
-    const extras: Extras = { selected: null, choice: null, hold: false, speed: 1 };
-    return { battle, extras, view: toView(battle, extras) };
+    const extras: Extras = {
+      selected: null,
+      choice: null,
+      hold: false,
+      speed: 1,
+      dragging: false,
+      hover: false,
+    };
+    return { battle, extras, view: toView(battle, extras), spot: bestSpot(battle, stage.towers[0]) };
   });
   const battleRef = useRef(initial.battle);
   const extrasRef = useRef(initial.extras);
   const [view, setView] = useState(initial.view);
   const viewKeyRef = useRef("");
   const sceneRef = useRef<BattleScene | null>(null);
+  const carryRef = useRef<Carry | null>(null);
+  // 拡大しているか・切りかえるボタンを出すか
+  const [zoom, setZoom] = useState({ close: false, canSwitch: false });
+  const { spot } = initial;
   // 3D を描けないブラウザ
   const [unsupported, setUnsupported] = useState(false);
   const propsRef = useRef({ paused, onSave, onWon });
@@ -162,6 +208,8 @@ export function useBattle(boardRef: RefObject<HTMLElement | null>, options: Opti
       sceneRef.current = createBattleScene(board, {
         stage,
         swap,
+        insets: swap ? INSETS.wide : INSETS.tall,
+        focus: spot,
         // マスの画面の上の場所。3D では計算でしか分からないので、自動テストのために書いておく
         onLayout: (positions: Point[][]) => {
           board.dataset.cells = positions
@@ -186,12 +234,47 @@ export function useBattle(boardRef: RefObject<HTMLElement | null>, options: Opti
         propsRef.current.onSave(battleRef.current.saved);
       } else if (event.type === "won" || event.type === "lost") {
         propsRef.current.onSave(null);
-        extrasRef.current = { ...extrasRef.current, selected: null, choice: null };
+        carryRef.current = null;
+        extrasRef.current = { ...extrasRef.current, selected: null, choice: null, dragging: false, hover: false };
         if (event.type === "won") {
           playWon();
           propsRef.current.onWon(starsOf(battleRef.current));
         } else playLost();
       }
+    };
+
+    // 運んでいる砲台の下のマスを選ぶ。画面のふちでは、見る場所を動かす
+    const followCarry = (delta: number) => {
+      const carry = carryRef.current;
+      const scene = sceneRef.current;
+      if (!carry || !scene) return;
+      const { x, y, lift } = carry;
+      const { left, right, top, bottom } = scene.view.safe();
+      if (x > left + EDGE && x < right - EDGE && y > top + EDGE && y < bottom - EDGE) carry.inside = true;
+      const over = x >= 0 && x <= board.clientWidth && y >= 0 && y <= board.clientHeight;
+      if (carry.inside && over) {
+        const push = (at: number, low: number, high: number) => (at < low + EDGE ? 1 : at > high - EDGE ? -1 : 0);
+        const [dx, dy] = [push(x, left, right), push(y, top, bottom)];
+        if (dx || dy) scene.view.panBy(dx * EDGE_SPEED * delta, dy * EDGE_SPEED * delta);
+      }
+      const cell = over ? scene.cellAt(x, y - lift) : null;
+      const usable = cell && canBuildAt(battleRef.current, cell.x, cell.y) ? cell : null;
+      extrasRef.current = { ...extrasRef.current, selected: usable };
+    };
+
+    // 「置く」ボタンを、選んだマスの下（下に入らなければ上）に付いていかせる
+    const placeConfirm = () => {
+      const button = confirmRef.current;
+      const scene = sceneRef.current;
+      const { selected } = extrasRef.current;
+      if (!button || !scene || !selected) return;
+      const { x, y, unit } = scene.where(selected);
+      const safe = scene.view.safe();
+      const [w, h] = [button.offsetWidth, button.offsetHeight];
+      const below = y + unit * 0.62;
+      const top = below + h <= safe.bottom ? below : y - unit * 1.3 - h;
+      const left = Math.min(safe.right - w, Math.max(safe.left, x - w / 2));
+      button.style.transform = `translate(${Math.round(left)}px, ${Math.round(Math.max(safe.top, top))}px)`;
     };
 
     const loop = (now: number) => {
@@ -206,6 +289,7 @@ export function useBattle(boardRef: RefObject<HTMLElement | null>, options: Opti
         open();
       }
       const paused = propsRef.current.paused;
+      if (!paused) followCarry(delta);
       const moved = paused || hold ? 0 : delta * speed;
       rest += moved;
       while (rest >= STEP) {
@@ -221,6 +305,12 @@ export function useBattle(boardRef: RefObject<HTMLElement | null>, options: Opti
       sync();
       const { selected, choice } = extrasRef.current;
       sceneRef.current?.render({ battle, selected, choice, delta, moved });
+      placeConfirm();
+      const view = sceneRef.current?.view;
+      if (view) {
+        const [close, canSwitch] = [view.isClose(), view.canSwitch()];
+        setZoom((prev) => (prev.close === close && prev.canSwitch === canSwitch ? prev : { close, canSwitch }));
+      }
     };
     frame = requestAnimationFrame(loop);
     return () => {
@@ -228,7 +318,7 @@ export function useBattle(boardRef: RefObject<HTMLElement | null>, options: Opti
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [boardRef, stage, swap, sync]);
+  }, [boardRef, confirmRef, stage, swap, spot, sync]);
 
   const change = useCallback(
     (next: Partial<Extras>) => {
@@ -238,52 +328,107 @@ export function useBattle(boardRef: RefObject<HTMLElement | null>, options: Opti
     [sync],
   );
 
-  // マスを選ぶ。置けないところ・同じマスをもう一度押したら、選ぶのをやめる
-  const select = useCallback(
-    (x: number, y: number) => {
-      primeAudio();
-      const battle = battleRef.current;
-      const { selected } = extrasRef.current;
-      const same = selected?.x === x && selected?.y === y;
-      const usable = Boolean(towerAt(battle, x, y)) || canBuildAt(battle, x, y);
-      if (battle.result || same || !usable) change({ selected: null, choice: null });
-      // 種類を選んだまま別のマスを押したときは、種類を残す（続けて場所を選び直せる）
-      else change({ selected: { x, y } });
-    },
-    [change],
-  );
-
-  // 盤を押した場所（盤の左上からの px）のマスを選ぶ
-  const press = useCallback(
-    (left: number, top: number) => {
-      const cell = sceneRef.current?.pick(left, top, battleRef.current);
-      if (cell) select(cell.x, cell.y);
-      else change({ selected: null, choice: null });
-    },
-    [select, change],
-  );
+  const clear = useCallback(() => change({ selected: null, choice: null, dragging: false, hover: false }), [change]);
 
   const buildChosen = useCallback(
     (kind: TowerKind) => {
       const { selected } = extrasRef.current;
-      if (!selected) return;
-      if (build(battleRef.current, kind, selected.x, selected.y)) {
+      if (!selected) return false;
+      const built = build(battleRef.current, kind, selected.x, selected.y);
+      if (built) {
         playBuild();
-        change({ selected: null, choice: null });
+        clear();
       } else playRefuse();
+      return built !== null;
+    },
+    [clear],
+  );
+
+  // 盤を押した場所（盤の左上からの px）のマスを選ぶ。
+  // 砲台を選んでいるときは、マウスならすぐ置き、指なら1回目で射程を見せて「置く」（か同じマスをもう一度）で置く
+  const press = useCallback(
+    (left: number, top: number, mouse: boolean) => {
+      primeAudio();
+      const battle = battleRef.current;
+      const { selected, choice } = extrasRef.current;
+      const cell = battle.result ? null : sceneRef.current?.pick(left, top, battle);
+      if (!cell) return clear();
+      const same = selected?.x === cell.x && selected?.y === cell.y;
+      if (towerAt(battle, cell.x, cell.y)) {
+        change({ selected: same && !choice ? null : cell, choice: null, hover: false });
+      } else if (!canBuildAt(battle, cell.x, cell.y)) {
+        // 道や岩の上。砲台は選んだままにして、別のマスを選べるようにする
+        if (choice) playRefuse();
+        change({ selected: null, hover: false });
+      } else if (choice && (mouse || same)) {
+        change({ selected: cell, hover: false });
+        buildChosen(choice);
+      } else change({ selected: same ? null : cell, hover: false });
+      // 端のほうを選んだら、情報の欄に隠れないところまで動かす
+      const at = extrasRef.current.selected && sceneRef.current?.where(cell);
+      if (at) sceneRef.current?.view.reveal(at, at.unit);
+    },
+    [change, clear, buildChosen],
+  );
+
+  // マウスを動かしたとき、選んでいる砲台を置いたときの射程を見せる
+  const hover = useCallback(
+    (left: number, top: number) => {
+      const { choice, dragging, selected, hover: following } = extrasRef.current;
+      // 押して決めた区画があるときは、そのままにする
+      if (!choice || dragging || (selected && !following)) return;
+      const cell = sceneRef.current?.cellAt(left, top);
+      const usable = cell && canBuildAt(battleRef.current, cell.x, cell.y) ? cell : null;
+      change({ selected: usable, hover: true });
     },
     [change],
   );
 
-  // 1回目で射程を見せ、同じ砲台をもう一度押したら置く
+  // カードを押した。区画を選んでいれば、そこに置いたときの射程を見せる（同じカードをもう一度押すと置く）。
+  // 選んでいなければ、置ける区画を光らせる（もう一度押すとやめる）
   const choose = useCallback(
     (kind: TowerKind) => {
       primeAudio();
-      if (!stage.towers.includes(kind) || !extrasRef.current.selected) return;
-      if (extrasRef.current.choice === kind) buildChosen(kind);
-      else change({ choice: kind });
+      const battle = battleRef.current;
+      if (battle.result || !stage.towers.includes(kind)) return;
+      const { selected, choice } = extrasRef.current;
+      const empty = selected && !towerAt(battle, selected.x, selected.y) ? selected : null;
+      if (choice !== kind) change({ choice: kind, selected: empty, hover: false });
+      else if (empty) buildChosen(kind);
+      else clear();
     },
-    [stage, change, buildChosen],
+    [stage, change, clear, buildChosen],
+  );
+
+  // カードから砲台を運ぶ
+  const carry = useCallback(
+    (kind: TowerKind, left: number, top: number, mouse: boolean) => {
+      if (battleRef.current.result || propsRef.current.paused) return;
+      const inside = carryRef.current?.inside ?? false;
+      carryRef.current = { x: left, y: top, lift: mouse ? 0 : FINGER_LIFT, inside };
+      const { dragging, choice } = extrasRef.current;
+      if (dragging && choice === kind) return;
+      primeAudio();
+      change({ choice: kind, selected: null, dragging: true, hover: false });
+    },
+    [change],
+  );
+  // 運んでいた砲台を離した。資材が足りなければ、その場所を選んだまま待つ
+  const drop = useCallback(
+    (place: boolean) => {
+      const at = carryRef.current;
+      carryRef.current = null;
+      if (!at) return;
+      const { selected, choice } = extrasRef.current;
+      change({ dragging: false });
+      if (!place || !choice) return clear();
+      if (selected) return void buildChosen(choice);
+      // マップの上の置けないところなら、砲台は選んだまま。カードの上に戻したらやめる
+      const board = boardRef.current;
+      if (board && at.y < board.clientHeight && at.x < board.clientWidth && at.x > 0) playRefuse();
+      else clear();
+    },
+    [boardRef, change, clear, buildChosen],
   );
 
   const withTower = useCallback(
@@ -308,8 +453,8 @@ export function useBattle(boardRef: RefObject<HTMLElement | null>, options: Opti
       sell(battleRef.current, tower);
       playSell();
     });
-    change({ selected: null, choice: null });
-  }, [withTower, change]);
+    clear();
+  }, [withTower, clear]);
   const switchAim = useCallback(
     () => withTower((tower) => (tower.aim = tower.aim === "first" ? "strong" : "first")),
     [withTower],
@@ -325,7 +470,10 @@ export function useBattle(boardRef: RefObject<HTMLElement | null>, options: Opti
     const i = SPEEDS.findIndex((speed) => speed === extrasRef.current.speed);
     change({ speed: SPEEDS[(i + 1) % SPEEDS.length], hold: false });
   }, [change]);
-  const cancel = useCallback(() => change({ selected: null, choice: null }), [change]);
+  const toggleZoom = useCallback(() => sceneRef.current?.view.toggle(), []);
+  const viewOf = useCallback(() => sceneRef.current?.view ?? null, []);
+  // お手本で指す区画の、画面の上の場所
+  const spotAt = useCallback(() => sceneRef.current?.where(spot) ?? null, [spot]);
 
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
@@ -338,8 +486,10 @@ export function useBattle(boardRef: RefObject<HTMLElement | null>, options: Opti
         const from = selected ?? { x: Math.floor(COLS / 2), y: Math.floor(ROWS / 2) };
         // 道や岩は飛ばして、次に使えるマスへ動く
         for (let x = from.x + dx, y = from.y + dy; x >= 0 && y >= 0 && x < COLS && y < ROWS; x += dx, y += dy) {
-          if (towerAt(battleRef.current, x, y) || canBuildAt(battleRef.current, x, y)) {
-            change({ selected: { x, y } });
+          if ((!choice && towerAt(battleRef.current, x, y)) || canBuildAt(battleRef.current, x, y)) {
+            change({ selected: { x, y }, hover: false });
+            const at = sceneRef.current?.where({ x, y });
+            if (at) sceneRef.current?.view.reveal(at, at.unit * 1.5);
             break;
           }
         }
@@ -363,15 +513,22 @@ export function useBattle(boardRef: RefObject<HTMLElement | null>, options: Opti
   return {
     view,
     unsupported,
+    zoom,
     press,
+    hover,
     choose,
     buildChosen,
+    carry,
+    drop,
     strengthen,
     sellTower,
     switchAim,
     nextWave,
     toggleHold,
     cycleSpeed,
-    cancel,
+    toggleZoom,
+    viewOf,
+    spotAt,
+    clear,
   };
 }

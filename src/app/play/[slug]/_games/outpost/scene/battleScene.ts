@@ -41,6 +41,7 @@ import {
 } from "@/app/play/[slug]/_games/outpost/scene/space";
 import { createTerrain } from "@/app/play/[slug]/_games/outpost/scene/terrain";
 import { makePad, makeTower, MUZZLE } from "@/app/play/[slug]/_games/outpost/scene/towerModels";
+import { createView, type Box } from "@/app/play/[slug]/_games/outpost/scene/view";
 import type { Stage } from "@/app/play/[slug]/_games/outpost/stages";
 import { TOWERS, type Branch, type TowerKind } from "@/app/play/[slug]/_games/outpost/towers";
 
@@ -58,13 +59,23 @@ export type BattleScene = {
   render: (state: SceneState) => void;
   // 画面の上の場所（px）から、押したマスを求める
   pick: (left: number, top: number, battle: Battle) => Point | null;
+  // その場所の地面のマス（砲台の高さを考えない。運んでいる砲台を置く先に使う）
+  cellAt: (left: number, top: number) => Point | null;
+  // マスの画面の上の場所（px）と、1マスの大きさ
+  where: (cell: Point) => Point & { unit: number };
+  // 見る場所の移動と拡大
+  view: ReturnType<typeof createView>;
   dispose: () => void;
 };
 
 type Options = {
   stage: Stage;
   swap: boolean;
-  // 大きさが変わったとき、各マスの画面の上の場所（px）を知らせる
+  // 画面のふちから、重ねた部品に隠れる幅（px）
+  insets: Box;
+  // はじめに画面のまんなかに見せるマス
+  focus: Point;
+  // 大きさや見る場所が変わって落ち着いたとき、各マスの画面の上の場所（px）を知らせる
   onLayout: (positions: Point[][]) => void;
   // 描く場所を失った（ほかのアプリに切り替えたときなど）。作り直してもらう
   onLost: () => void;
@@ -92,7 +103,10 @@ function selectionFrame() {
 }
 
 // 戦場を3D で描く。host の中に、3D の絵と、体力の棒・数字を重ねる絵を入れる。描けないブラウザでは null
-export function createBattleScene(host: HTMLElement, { stage, swap, onLayout, onLost }: Options): BattleScene | null {
+export function createBattleScene(
+  host: HTMLElement,
+  { stage, swap, insets, focus, onLayout, onLost }: Options,
+): BattleScene | null {
   if (!canUse3D()) return null;
   const canvas = document.createElement("canvas");
   const overlay = document.createElement("canvas");
@@ -161,7 +175,8 @@ export function createBattleScene(host: HTMLElement, { stage, swap, onLayout, on
       fog: false,
     });
   const square = new THREE.PlaneGeometry(0.88, 0.88).rotateX(-Math.PI / 2);
-  const cells = new Instances(square, flat("#ffd9a0", 0.24), COLS * ROWS, { order: 1 });
+  const cellPaint = flat("#ffd08a", 0.24);
+  const cells = new Instances(square, cellPaint, COLS * ROWS, { order: 1 });
   const frame = new THREE.Mesh(selectionFrame(), flat("#ffffff", 1));
   frame.renderOrder = 2;
   const rangeFill = new THREE.Mesh(new THREE.CircleGeometry(1, 72).rotateX(-Math.PI / 2), flat("#ffffff", 0.13));
@@ -244,9 +259,11 @@ export function createBattleScene(host: HTMLElement, { stage, swap, onLayout, on
     speed: 0.1 + random() * 0.2,
   }));
 
-  // カメラ。盤と基地がちょうど収まるところまで下がる
+  // カメラ。盤と基地が、重ねた部品に隠れない範囲にちょうど収まるところまで下がる。
+  // 見る場所の移動と拡大は、その絵を切り取る窓（setViewOffset）を動かして行う
   const camera = new THREE.PerspectiveCamera(20, 1, 5, 110);
   const home = new THREE.Vector3();
+  const view = createView();
   let quality = readQuality();
   let width = 0;
   let height = 0;
@@ -254,6 +271,23 @@ export function createBattleScene(host: HTMLElement, { stage, swap, onLayout, on
   const toScreen = (x: number, y: number, z: number): Point => {
     projected.set(x, y, z).project(camera);
     return { x: ((projected.x + 1) / 2) * width, y: ((1 - projected.y) / 2) * height };
+  };
+  const unitSize = () => toScreen(0.5, 0, 0).x - toScreen(-0.5, 0, 0).x;
+  const where = (cell: Point) => {
+    const at = toGround(cell, swap);
+    return { ...toScreen(at.x, 0, at.z), unit: unitSize() };
+  };
+  // 窓を、いま見る場所に合わせる。変わったら true
+  let shown = "";
+  let reported = false;
+  const moveWindow = () => {
+    const { x, y, zoom } = view.offset();
+    const key = `${x},${y},${zoom},${width},${height}`;
+    if (key === shown) return false;
+    shown = key;
+    reported = false;
+    camera.setViewOffset(width * zoom, height * zoom, x, y, width, height);
+    return true;
   };
   const { base } = terrain;
   const corners: [number, number, number][] = [
@@ -286,8 +320,17 @@ export function createBattleScene(host: HTMLElement, { stage, swap, onLayout, on
     camera.clearViewOffset();
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    // 画面のふちとのすきま（px）
-    const [marginX, marginY] = [1 - 12 / width, 1 - 24 / height];
+    const safe = {
+      left: insets.left,
+      top: insets.top,
+      right: width - insets.right,
+      bottom: height - insets.bottom,
+    };
+    // 使える範囲の、画面に対する割合
+    const [marginX, marginY] = [
+      Math.max(0.2, (safe.right - safe.left) / width),
+      Math.max(0.2, (safe.bottom - safe.top) / height),
+    ];
     let best = { distance: 90, center: 0 };
     for (let distance = 14; distance < 90; distance += 0.2) {
       let found: { center: number; reach: number } | null = null;
@@ -307,28 +350,19 @@ export function createBattleScene(host: HTMLElement, { stage, swap, onLayout, on
       }
     }
     aim(best.distance, best.center);
-    // 盤を、画面の上下・左右のまんなかへ寄せる
     const points = corners.map((corner) => toScreen(...corner));
-    const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
-    camera.setViewOffset(
-      width,
-      height,
-      Math.round(middle(points.map(({ x }) => x)) - width / 2),
-      Math.round(middle(points.map(({ y }) => y)) - height / 2),
-      width,
-      height,
+    const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
+    view.resize(
+      { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) },
+      safe,
+      unitSize(),
+      where(focus),
     );
     home.copy(camera.position);
+    shown = "";
+    moveWindow();
     fog.near = best.distance + half.z + 0.5;
     fog.far = best.distance + half.z + 16;
-    onLayout(
-      Array.from({ length: ROWS }, (_, y) =>
-        Array.from({ length: COLS }, (_, x) => {
-          const at = toGround({ x, y }, swap);
-          return toScreen(at.x, 0, at.z);
-        }),
-      ),
-    );
   };
   const observer = new ResizeObserver(fit);
   observer.observe(host);
@@ -360,9 +394,18 @@ export function createBattleScene(host: HTMLElement, { stage, swap, onLayout, on
   };
 
   let time = 0;
+  // 止めているあいだも進む時計（区画の点滅など）
+  let clock = 0;
   let hurt = 9;
   let slowTime = 0;
   let frames = 0;
+
+  // 数字は、見る場所を動かしてもその場に残るように、1倍の絵の上の場所で持つ
+  type PopupStyle = { color: string; size: number; life?: number };
+  const popup = (x: number, y: number, z: number, text: string, style: PopupStyle) => {
+    const at = view.toPicture(toScreen(x, y, z));
+    addPopup(texts, at.x, at.y, text, { ...style, size: style.size / view.offset().zoom });
+  };
 
   const show = (event: BattleEvent) => {
     if (event.type === "fire") {
@@ -415,8 +458,7 @@ export function createBattleScene(host: HTMLElement, { stage, swap, onLayout, on
         effects.wave(x, 0.2, z, 4, "#ff8a3a", 0.8);
         shake(texts, 0.3, 0.6);
       }
-      const at = toScreen(x, y + 0.3, z);
-      addPopup(texts, at.x, at.y, `+${event.gold}`, { color: "#ffd98a", size: boss ? 24 : 13 });
+      popup(x, y + 0.3, z, `+${event.gold}`, { color: "#ffd98a", size: boss ? 24 : 13 });
     } else if (event.type === "heal") {
       const { x, z } = toGround(event.at, swap);
       effects.wave(x, 0.2, z, event.radius, "#3fdc7c", 0.6);
@@ -427,8 +469,7 @@ export function createBattleScene(host: HTMLElement, { stage, swap, onLayout, on
       hurt = 0;
       shake(texts, 0.14, 0.3);
       effects.burst(base.x, 0.6, base.z - 0.4, "#ff5a34", 14, 2.4, 0.05);
-      const at = toScreen(base.x, 1.2, base.z);
-      addPopup(texts, at.x, at.y, `-${event.damage}`, { color: "#ff9a86", size: 22, life: 1 });
+      popup(base.x, 1.2, base.z, `-${event.damage}`, { color: "#ff9a86", size: 22, life: 1 });
     }
   };
 
@@ -535,16 +576,18 @@ export function createBattleScene(host: HTMLElement, { stage, swap, onLayout, on
     preview.visible = previewPad.visible = planned !== null;
     const kind = tower ? tower.kind : planned;
     rangeFill.visible = rangeEdge.visible = kind !== null;
-    if (!selected) return;
-    const at = toGround(selected, swap);
-    frame.position.set(at.x, 0.1, at.z);
-    if (!tower) {
+    // 砲台を選んだら（または空いた区画を選んだら）、置ける区画を光らせる
+    if (choice || (selected && !tower)) {
+      cellPaint.opacity = choice ? 0.32 + 0.13 * Math.sin(clock * 4.5) : 0.2;
       for (let y = 0; y < ROWS; y++) {
         for (let x = 0; x < COLS; x++) {
           if (canBuildAt(battle, x, y)) cells.add({ ...toGround({ x, y }, swap), y: 0.07 });
         }
       }
     }
+    if (!selected) return;
+    const at = toGround(selected, swap);
+    frame.position.set(at.x, 0.1, at.z);
     if (planned) {
       if (previewKind !== planned) {
         preview.geometry.dispose();
@@ -568,11 +611,47 @@ export function createBattleScene(host: HTMLElement, { stage, swap, onLayout, on
     }
   };
 
+  // 画面の外で基地に近づいた敵を、ふちの矢印で知らせる。基地に入られたら、画面のふちを赤く光らせる
+  const drawAlarms = (battle: Battle, ctx: CanvasRenderingContext2D) => {
+    const safe = view.safe();
+    for (const enemy of battle.enemies) {
+      if (enemy.distance < enemy.route.total * 0.7) continue;
+      const { x, z } = enemyAt(enemy);
+      const at = toScreen(x, 0.3, z);
+      if (at.x > 0 && at.x < width && at.y > 0 && at.y < height) continue;
+      const left = Math.min(safe.right - 14, Math.max(safe.left + 14, at.x));
+      const top = Math.min(safe.bottom - 14, Math.max(safe.top + 14, at.y));
+      ctx.save();
+      ctx.translate(left, top);
+      ctx.rotate(Math.atan2(at.y - top, at.x - left));
+      ctx.globalAlpha = 0.7 + 0.3 * Math.sin(clock * 9);
+      ctx.fillStyle = "#ff5a34";
+      ctx.strokeStyle = "#1b1a18";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(13, 0);
+      ctx.lineTo(-8, -11);
+      ctx.lineTo(-3, 0);
+      ctx.lineTo(-8, 11);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
+    }
+    if (hurt < 0.6) {
+      ctx.globalAlpha = 1 - hurt / 0.6;
+      ctx.strokeStyle = "#ff3a22";
+      ctx.lineWidth = 10;
+      ctx.strokeRect(0, 0, width, height);
+    }
+    ctx.globalAlpha = 1;
+  };
+
   // 体力の棒・気絶の印・増えた資材の数字。3D の上に、くっきり重ねる
   const drawOverlay = (battle: Battle) => {
     if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
-    const unit = toScreen(0.5, 0, 0).x - toScreen(-0.5, 0, 0).x;
+    const unit = unitSize();
     for (const enemy of battle.enemies) {
       const { boss } = ENEMIES[enemy.kind];
       const { x, z } = enemyAt(enemy);
@@ -601,8 +680,13 @@ export function createBattleScene(host: HTMLElement, { stage, swap, onLayout, on
         ctx.stroke();
       }
     }
+    const { x, y, zoom } = view.offset();
+    ctx.save();
+    ctx.translate(-x, -y);
+    ctx.scale(zoom, zoom);
     drawCanvasEffects(ctx, texts);
-    ctx.globalAlpha = 1;
+    ctx.restore();
+    drawAlarms(battle, ctx);
   };
 
   // 重い端末では、細かさ → 影の順に自動で軽くする。開いた直後の準備のもたつきは数えない
@@ -626,9 +710,12 @@ export function createBattleScene(host: HTMLElement, { stage, swap, onLayout, on
     if (width === 0) return;
     const { battle, delta, moved } = state;
     time += moved;
+    clock += delta;
     hurt += moved;
     effects.update(Math.min(moved, 0.1));
     updateCanvasEffects(texts, moved > 0 ? Math.min(delta * 2, moved) : 0);
+    view.step(delta);
+    const moving = moveWindow();
     camera.position.copy(home);
     if (texts.shakeTime > 0 && moved > 0) {
       const strength = texts.shakeStrength * (texts.shakeTime / texts.shakeDuration);
@@ -652,23 +739,29 @@ export function createBattleScene(host: HTMLElement, { stage, swap, onLayout, on
     }
     renderer.render(scene, camera);
     drawOverlay(battle);
+    if (!moving && !reported) {
+      reported = true;
+      onLayout(Array.from({ length: ROWS }, (_, y) => Array.from({ length: COLS }, (_, x) => where({ x, y }))));
+    }
     watchSpeed(delta);
   };
 
   const ray = new THREE.Raycaster();
   const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const pick = (left: number, top: number, battle: Battle): Point | null => {
+  const cellUnder = (left: number, top: number, lift: number): Point | null => {
     ray.setFromCamera(new THREE.Vector2((left / width) * 2 - 1, 1 - (top / height) * 2), camera);
-    const cellAt = (y: number) => {
-      floor.constant = -y;
-      const hit = ray.ray.intersectPlane(floor, new THREE.Vector3());
-      const cell = hit && toCell(hit, swap);
-      return cell && { x: Math.round(cell.x), y: Math.round(cell.y) };
-    };
-    // 背の高い砲台は、上のほうを押しても選べる
-    const high = cellAt(0.45);
-    const cell = high && towerAt(battle, high.x, high.y) ? high : cellAt(0);
-    return cell && cell.x >= 0 && cell.y >= 0 && cell.x < COLS && cell.y < ROWS ? cell : null;
+    floor.constant = -lift;
+    const hit = ray.ray.intersectPlane(floor, new THREE.Vector3());
+    if (!hit) return null;
+    const at = toCell(hit, swap);
+    const cell = { x: Math.round(at.x), y: Math.round(at.y) };
+    return cell.x >= 0 && cell.y >= 0 && cell.x < COLS && cell.y < ROWS ? cell : null;
+  };
+  const cellAt = (left: number, top: number) => cellUnder(left, top, 0);
+  // 背の高い砲台は、上のほうを押しても選べる
+  const pick = (left: number, top: number, battle: Battle) => {
+    const high = cellUnder(left, top, 0.45);
+    return high && towerAt(battle, high.x, high.y) ? high : cellAt(left, top);
   };
 
   const dispose = () => {
@@ -691,5 +784,5 @@ export function createBattleScene(host: HTMLElement, { stage, swap, onLayout, on
     overlay.remove();
   };
 
-  return { show, render, pick, dispose };
+  return { show, render, pick, cellAt, where, view, dispose };
 }

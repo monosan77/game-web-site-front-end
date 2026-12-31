@@ -1,16 +1,33 @@
 "use client";
 
-import { Boxes, FastForward, Map as MapIcon, Pause, Play, RotateCcw, Shield, Star } from "lucide-react";
-import { useRef, useSyncExternalStore, type MouseEvent } from "react";
+import {
+  Boxes,
+  Check,
+  FastForward,
+  Map as MapIcon,
+  Maximize,
+  Pause,
+  Play,
+  RotateCcw,
+  Shield,
+  Star,
+  X,
+  ZoomIn,
+} from "lucide-react";
+import { useRef, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
-import { BattlePanel } from "@/app/play/[slug]/_games/outpost/BattlePanel";
+import { BattlePanel, ChoiceNote, NextWave } from "@/app/play/[slug]/_games/outpost/BattlePanel";
+import { DragDemo } from "@/app/play/[slug]/_games/outpost/Coach";
 import { DIFFICULTIES, type DifficultyKey } from "@/app/play/[slug]/_games/outpost/constants";
 import type { Snapshot } from "@/app/play/[slug]/_games/outpost/logic";
 import { STAR_RULE } from "@/app/play/[slug]/_games/outpost/progress";
+import { Sprite } from "@/app/play/[slug]/_games/outpost/Sprite";
 import { STAGES, type Stage } from "@/app/play/[slug]/_games/outpost/stages";
 import { MUTED, PLAIN, PLATE, PRIMARY } from "@/app/play/[slug]/_games/outpost/theme";
 import type { UpgradeLevels } from "@/app/play/[slug]/_games/outpost/upgrades";
-import { useBattle } from "@/app/play/[slug]/_games/outpost/useBattle";
+import { TOWERS } from "@/app/play/[slug]/_games/outpost/towers";
+import { useBattle, type BattleView } from "@/app/play/[slug]/_games/outpost/useBattle";
+import { useMapGestures } from "@/app/play/[slug]/_games/outpost/useMapGestures";
 
 const LANDSCAPE = "(orientation: landscape)";
 const subscribe = (onChange: () => void) => {
@@ -50,61 +67,189 @@ type BattleScreenProps = {
   onNext: (() => void) | null;
 };
 
-const HUD_BUTTON = "flex h-9 min-w-11 items-center justify-center gap-0.5 px-1.5 text-sm whitespace-nowrap";
+const HUD_BUTTON = "flex h-10 min-w-11 items-center justify-center gap-0.5 px-1.5 text-sm whitespace-nowrap";
+// マップの上の小さなボタン。絵の下に短い名前を付ける（外枠の一時停止と、作戦タイムを見分けられるように）
+const MAP_BUTTON =
+  "flex size-11 flex-col items-center justify-center gap-px text-[10px] leading-none whitespace-nowrap";
 const NOTICE = "bg-[#1b1a18]/90 font-bold text-[#ded7c8] ring-1 ring-[#e0671c]";
+
+// 今することの案内。はじめの砲台を置くまでは必ず出し、そのあとは迷いやすいところだけ出す
+function guideOf(view: BattleView, stage: Stage): string | null {
+  if (view.result) return null;
+  if (view.dragging) return view.selected ? "指を離すと、ここに置きます" : "光っている区画まで運んでください";
+  if (view.choice) return view.selected ? null : "光っている区画を選んでください";
+  if (view.selected) return null;
+  if (view.hold) return "作戦タイム（止まったまま砲台を置けます）";
+  if (view.towers === 0) return "砲台をマップへドラッグして置こう";
+  if (view.wave === 0) return "準備ができたら「迎撃開始」";
+  if (stage === STAGES[0] && view.canGrow) return "置いた砲台を押すと、強化できます";
+  return null;
+}
 
 export function BattleScreen(props: BattleScreenProps) {
   const { stage, difficulty, onRetry, onMap, onNext } = props;
+  const rootRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
+  const confirmRef = useRef<HTMLDivElement>(null);
+  const floatRef = useRef<HTMLSpanElement>(null);
   const swap = useSyncExternalStore(subscribe, isLandscape, () => false);
-  const controls = useBattle(boardRef, { ...props, swap });
-  const { view, unsupported, press, toggleHold, cycleSpeed } = controls;
-
-  const handleClick = (event: MouseEvent<HTMLDivElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    press(event.clientX - rect.left, event.clientY - rect.top);
-  };
+  const controls = useBattle({ board: boardRef, confirm: confirmRef }, { ...props, swap });
+  const { view, unsupported, zoom, toggleHold, cycleSpeed, toggleZoom, buildChosen, clear, spotAt } = controls;
+  const gestures = useMapGestures(boardRef, controls);
+  const guide = guideOf(view, stage);
+  const choosing = view.choice !== null || (view.selected !== null && !view.tower);
+  const short = view.choice ? TOWERS[view.choice].cost - view.gold : 0;
+  // 次の波の予告。砲台を選んでいるあいだは、その説明に替える
+  const note = choosing ? (
+    <ChoiceNote view={view} clear={clear} />
+  ) : (
+    <NextWave stage={stage} view={view} nextWave={controls.nextWave} />
+  );
 
   return (
-    // 縦長の画面では盤の下に、横長の画面では盤の右に、情報と操作の欄を置く。--rest は盤のほかに必要な高さ
+    // 戦場を画面いっぱいに広げ、情報はその上に重ねる。砲台のカードは、縦長の画面では下、横長の画面では右に置く
     <div
+      ref={rootRef}
       data-testid="outpost-battle"
       data-wave={view.wave}
       data-result={view.result ?? ""}
-      className="flex w-full flex-col bg-[#1b1a18] select-none [--rest:18rem] max-sm:-mx-2 max-sm:w-auto short:-my-1.5 short:[--rest:14.25rem] landscape:flex-row landscape:[--rest:8.5rem] landscape:short:[--rest:6rem]"
+      className="relative flex h-full w-full flex-col overflow-hidden bg-[#1b1a18] select-none landscape:flex-row"
     >
-      <div className="relative isolate h-[calc(100dvh_-_var(--rest))] min-h-[270px] w-full overflow-hidden landscape:h-auto landscape:min-h-[max(220px,calc(100dvh_-_var(--rest)))] landscape:w-auto landscape:min-w-0 landscape:flex-1">
+      <div className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden">
         <div
           ref={boardRef}
           role="img"
           aria-label={`${stage.name}の戦場`}
           data-testid="outpost-board"
-          onClick={handleClick}
-          className="absolute inset-0 cursor-pointer touch-manipulation [-webkit-touch-callout:none]"
+          {...gestures}
+          className={cn(
+            "absolute inset-0 touch-none [-webkit-touch-callout:none]",
+            view.choice ? "cursor-pointer" : "cursor-grab active:cursor-grabbing",
+          )}
         />
         {/* 画面のふちを少し暗くして、戦場に目を向けさせる */}
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_62%,rgb(18_14_10/0.5))]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_66%,rgb(18_14_10/0.42))]"
         />
+
+        {/* 上のはし: 耐久・資材・波と、時間の操作 */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-1.5 p-2">
+          <div className="flex h-11 items-center gap-2.5 bg-[#1b1a18]/85 px-2.5">
+            <span
+              className="flex items-center gap-1 text-lg font-extrabold text-[#f3ede0] tabular-nums"
+              aria-label={`耐久 ${view.lives}`}
+            >
+              <Shield className="size-5 fill-[#8d3a22] text-[#ff7a4e]" />
+              <span data-testid="outpost-lives">{view.lives}</span>
+            </span>
+            <span
+              className="flex items-center gap-1 text-lg font-extrabold text-[#f3ede0] tabular-nums"
+              aria-label={`資材 ${view.gold}`}
+            >
+              <Boxes className="size-5 text-[#ffb45e]" />
+              <span data-testid="outpost-gold">{view.gold}</span>
+            </span>
+            <span className="flex flex-col text-[11px] leading-tight font-bold whitespace-nowrap text-[#cfc7b7] tabular-nums">
+              <span>
+                波 {view.wave}/{stage.waves.length}
+              </span>
+              <span>{DIFFICULTIES.find(({ key }) => key === difficulty)?.label}</span>
+            </span>
+          </div>
+          <div className="pointer-events-auto flex shrink-0 gap-1">
+            <button
+              type="button"
+              data-testid="outpost-hold"
+              onClick={toggleHold}
+              aria-pressed={view.hold}
+              aria-label="作戦タイム"
+              className={cn(view.hold ? PRIMARY : PLAIN, MAP_BUTTON)}
+            >
+              {view.hold ? (
+                <Play className="size-4" fill="currentColor" />
+              ) : (
+                <Pause className="size-4" fill="currentColor" />
+              )}
+              {view.hold ? "再開" : "作戦"}
+            </button>
+            <button
+              type="button"
+              data-testid="outpost-speed"
+              onClick={cycleSpeed}
+              aria-label={`速さ ${view.speed}倍`}
+              className={cn(PLAIN, MAP_BUTTON, view.speed > 1 && "text-[#ffb45e] ring-[#e0671c]")}
+            >
+              <FastForward className="size-4" fill="currentColor" />
+              {view.speed}倍
+            </button>
+            <button type="button" onClick={onMap} aria-label="地図へ戻る" className={cn(PLAIN, MAP_BUTTON)}>
+              <MapIcon className="size-4" />
+              地図
+            </button>
+          </div>
+        </div>
+
+        {(zoom.canSwitch || zoom.close) && (
+          <button
+            type="button"
+            data-testid="outpost-zoom"
+            onClick={toggleZoom}
+            aria-pressed={!zoom.close}
+            className={cn(PLAIN, MAP_BUTTON, "absolute top-15 right-2")}
+          >
+            {zoom.close ? <Maximize className="size-4" /> : <ZoomIn className="size-4" />}
+            {zoom.close ? "全体" : "拡大"}
+          </button>
+        )}
+
+        {guide && (
+          <span
+            aria-live="polite"
+            className="pointer-events-none absolute inset-x-14 top-[3.75rem] flex justify-center text-center"
+          >
+            <span className={cn(NOTICE, "px-3 py-1.5 text-sm leading-snug")}>{guide}</span>
+          </span>
+        )}
+
+        {/* 選んだ区画のそばに出す。場所は useBattle が毎コマ合わせる */}
+        <div ref={confirmRef} className={cn("absolute top-0 left-0 flex gap-1", !view.ready && "invisible")}>
+          <button
+            type="button"
+            data-testid="outpost-place"
+            disabled={!view.ready || short > 0}
+            onClick={() => view.choice && buildChosen(view.choice)}
+            className={cn(PRIMARY, "flex h-11 items-center gap-1 px-4 text-base whitespace-nowrap shadow-lg")}
+          >
+            {short > 0 ? (
+              <>
+                <Boxes className="size-4" />
+                あと{short}
+              </>
+            ) : (
+              <>
+                <Check className="size-5" strokeWidth={3} />
+                置く
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            tabIndex={view.ready ? 0 : -1}
+            onClick={clear}
+            aria-label="置くのをやめる"
+            className={cn(PLAIN, "flex size-11 items-center justify-center shadow-lg")}
+          >
+            <X className="size-5" />
+          </button>
+        </div>
+
+        {!swap && <div className="absolute inset-x-2 bottom-2">{note}</div>}
         {unsupported && (
           <span className="absolute inset-0 z-10 flex items-center justify-center p-6 text-center text-sm leading-relaxed font-bold text-[#ded7c8]">
             このブラウザでは3Dを表示できません。
             <br />
             ブラウザを新しくするか、設定で「ハードウェア アクセラレーション」をオンにしてください。
-          </span>
-        )}
-        {/* はじめての人向けの案内。1つ置くと消える */}
-        {view.towers === 0 && view.wave === 0 && !view.selected && (
-          <span className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
-            <span className={cn(NOTICE, "animate-pulse px-4 py-2 text-sm motion-reduce:animate-none")}>
-              空いた区画を押して、砲台を置こう
-            </span>
-          </span>
-        )}
-        {view.hold && !view.result && (
-          <span className="pointer-events-none absolute inset-x-0 top-2 flex justify-center">
-            <span className={cn(NOTICE, "px-3 py-1 text-xs")}>作戦タイム（止まったまま砲台を置けます）</span>
           </span>
         )}
         {view.wave > (props.snapshot?.wave ?? 0) && !view.result && (
@@ -118,7 +263,7 @@ export function BattleScreen(props: BattleScreenProps) {
           </span>
         )}
         {view.result && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#12110f]/60 p-3">
+          <div className="absolute inset-0 z-10 flex items-center justify-center overflow-y-auto bg-[#12110f]/60 p-3">
             <div
               aria-live="polite"
               className={cn(
@@ -173,67 +318,32 @@ export function BattleScreen(props: BattleScreenProps) {
         )}
       </div>
 
-      <div className="flex flex-col gap-1.5 p-1.5 landscape:w-60 landscape:shrink-0 landscape:gap-2 landscape:p-2">
-        <div className="flex w-full items-center gap-2.5 px-1 landscape:flex-wrap landscape:px-0">
-          <span
-            className="flex items-center gap-1 text-lg font-extrabold text-[#f3ede0] tabular-nums"
-            aria-label={`耐久 ${view.lives}`}
-          >
-            <Shield className="size-5 fill-[#8d3a22] text-[#ff7a4e]" />
-            <span data-testid="outpost-lives">{view.lives}</span>
-          </span>
-          <span
-            className="flex items-center gap-1 text-lg font-extrabold text-[#f3ede0] tabular-nums"
-            aria-label={`資材 ${view.gold}`}
-          >
-            <Boxes className="size-5 text-[#ffb45e]" />
-            <span data-testid="outpost-gold">{view.gold}</span>
-          </span>
-          <span className="flex flex-1 flex-col text-xs leading-tight font-bold whitespace-nowrap text-[#b3aa99] tabular-nums">
-            <span>
-              波 {view.wave}/{stage.waves.length}
-            </span>
-            <span className="landscape:short:hidden">{DIFFICULTIES.find(({ key }) => key === difficulty)?.label}</span>
-          </span>
-          <span className="flex gap-1.5 landscape:w-full">
-            <button
-              type="button"
-              data-testid="outpost-hold"
-              onClick={toggleHold}
-              aria-pressed={view.hold}
-              aria-label="作戦タイム"
-              className={cn(view.hold ? PRIMARY : PLAIN, HUD_BUTTON, "landscape:flex-1")}
-            >
-              {view.hold ? (
-                <Play className="size-4" fill="currentColor" />
-              ) : (
-                <Pause className="size-4" fill="currentColor" />
-              )}
-            </button>
-            <button
-              type="button"
-              data-testid="outpost-speed"
-              onClick={cycleSpeed}
-              aria-label={`速さ ${view.speed}倍`}
-              className={cn(PLAIN, HUD_BUTTON, "landscape:flex-1", view.speed > 1 && "text-[#ffb45e] ring-[#e0671c]")}
-            >
-              <FastForward className="size-4" fill="currentColor" />
-              {view.speed}倍
-            </button>
-            <button
-              type="button"
-              onClick={onMap}
-              aria-label="地図へ戻る"
-              className={cn(PLAIN, HUD_BUTTON, "landscape:flex-1")}
-            >
-              <MapIcon className="size-4" />
-            </button>
-          </span>
-        </div>
-        <div className="w-full landscape:flex landscape:min-h-0 landscape:flex-1 landscape:flex-col">
-          <BattlePanel stage={stage} controls={controls} />
-        </div>
+      <div className="flex shrink-0 flex-col gap-2 pb-[env(safe-area-inset-bottom)] landscape:w-72 landscape:p-2 landscape:short:w-52 landscape:short:gap-1.5 landscape:short:p-1.5">
+        <BattlePanel stage={stage} controls={controls} boardRef={boardRef} floatRef={floatRef} />
+        {swap && note}
+        {swap && (
+          <p className={cn(MUTED, "mt-auto hidden text-xs leading-relaxed pointer-fine:not-short:block")}>
+            1〜4 砲台 ・ 矢印と Enter で置く ・ N 次の波
+            <br />
+            スペース 作戦 ・ P 一時停止 ・ ホイール 拡大
+          </p>
+        )}
       </div>
+
+      {/* 運んでいる砲台。置ける区画の上では、マップの中に射程つきで見せる */}
+      <span
+        ref={floatRef}
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute top-0 left-0 z-20",
+          !(view.dragging && !view.selected) && "invisible",
+        )}
+      >
+        {view.choice && <Sprite tower={view.choice} className="absolute -top-20 -left-8 size-16 opacity-90" />}
+      </span>
+      {view.towers === 0 && view.wave === 0 && !choosing && !unsupported && (
+        <DragDemo kind={stage.towers[0]} rootRef={rootRef} boardRef={boardRef} spotAt={spotAt} />
+      )}
     </div>
   );
 }

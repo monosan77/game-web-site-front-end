@@ -34,8 +34,14 @@ export const BATTLE = {
 const PROGRESS = { stars: { "1-1": { normal: 3 }, "1-2": { normal: 3 }, "1-3": { normal: 3 }, "1-4": { normal: 2 } }, upgrades: {} };
 
 // 盤は3Dなので、マスの画面の上の場所は、盤の data-cells（行は「;」、列は空白で区切った x,y）から読む
+// スマホの大きさでは拡大して始まるので、先に「全体」を押して、どのマスも見えるようにする
 export const click = async (page, x, y) => {
   const board = page.getByTestId("outpost-board");
+  const zoom = page.getByTestId("outpost-zoom");
+  if ((await zoom.count()) > 0 && (await zoom.getAttribute("aria-pressed")) === "false") {
+    await zoom.click();
+    await page.waitForTimeout(1200);
+  }
   const box = await board.boundingBox();
   const rows = (await board.getAttribute("data-cells")).split(";");
   const [left, top] = rows[y].split(" ")[x].split(",").map(Number);
