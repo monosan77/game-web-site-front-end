@@ -1,0 +1,177 @@
+// 第七採掘基地の効果音。荒野の採掘基地の攻防戦。機関砲、榴弾砲、噴き出す冷気、放電と、警報・鉄の響き。
+// ほかのゲームと似た音にならないよう、楽器・音階・素材はこのゲーム専用にする。効果音のオン・オフ設定に従う
+import { glide, strike, sweep, tone, type Note } from "@/app/play/[slug]/_sound/instruments";
+import { openChannel, type Channel } from "@/app/play/[slug]/_sound/mixer";
+import { notes, refuse } from "@/app/play/[slug]/_sound/phrases";
+import type { TowerKind } from "@/app/play/[slug]/_games/outpost/towers";
+
+// 警報。ひずんだサイレンが、うなりながら上がる
+const siren = (c: Channel, n: Note, duration: number, to: number) =>
+  tone(c, { ...n, type: "sawtooth", duration, to, attack: 0.05, release: 0.18, cutoff: 3, q: 2.5, detune: [-9, 8] });
+// 低い金管。遠くから響くような太い音
+const lowBrass = (c: Channel, n: Note, duration: number) =>
+  tone(c, {
+    ...n,
+    type: "sawtooth",
+    duration,
+    attack: 0.05,
+    release: 0.3,
+    cutoff: 2,
+    cutoffTo: 5,
+    detune: [-7, 0, 6],
+  });
+// 鉄をたたいて締める音
+const clank = (c: Channel, n: Note) =>
+  strike(c, n, [
+    [1, 1, 0.14],
+    [2.76, 0.7, 0.1],
+    [5.4, 0.4, 0.05],
+    [8.9, 0.2, 0.03],
+  ]);
+
+// 同じ音が重なってうるさくならないよう、種類ごとに間を空ける
+const lastPlayed = new Map<string, number>();
+function openEvery(key: string, seconds: number, reverb = 0.12) {
+  const channel = openChannel({ space: "outdoor", reverb });
+  if (!channel || channel.now - (lastPlayed.get(key) ?? -1) < seconds) return null;
+  lastPlayed.set(key, channel.now);
+  return channel;
+}
+
+export function playFire(kind: TowerKind) {
+  const channel = openEvery(kind, { gun: 0.08, howitzer: 0.12, cooler: 0.18, coil: 0.13 }[kind]);
+  if (!channel) return;
+  if (kind === "gun") {
+    // 乾いた発射音と、薬莢の小さな響き
+    sweep(channel, { filter: "bandpass", from: 1900, to: 480, duration: 0.06, volume: 0.11, q: 0.9 });
+    glide(channel, { from: 210, to: 80, duration: 0.045, volume: 0.1 });
+    strike(channel, { frequency: 3400, delay: 0.05, volume: 0.007 }, [
+      [1, 1, 0.05],
+      [1.6, 0.5, 0.03],
+    ]);
+  } else if (kind === "howitzer") {
+    glide(channel, { from: 130, to: 36, duration: 0.2, volume: 0.27 });
+    sweep(channel, { filter: "lowpass", from: 1700, to: 160, duration: 0.24, volume: 0.17 });
+  } else if (kind === "cooler") {
+    // 圧縮した冷気が抜ける
+    sweep(channel, { filter: "highpass", from: 5200, to: 2100, duration: 0.24, volume: 0.028 });
+    glide(channel, { from: 620, to: 260, duration: 0.09, volume: 0.02 });
+  } else {
+    // 放電
+    tone(channel, {
+      frequency: 118,
+      to: 58,
+      volume: 0.075,
+      type: "sawtooth",
+      duration: 0.11,
+      release: 0.07,
+      cutoff: 26,
+      q: 4,
+      detune: [-22, 0, 27],
+    });
+    sweep(channel, { filter: "bandpass", from: 5200, to: 1700, duration: 0.12, volume: 0.06, q: 3 });
+  }
+}
+
+export function playBlast() {
+  const channel = openEvery("blast", 0.1, 0.3);
+  if (!channel) return;
+  glide(channel, { from: 100, to: 30, duration: 0.28, volume: 0.27 });
+  sweep(channel, { filter: "lowpass", from: 2400, to: 130, duration: 0.36, volume: 0.2 });
+}
+
+// 機体が壊れる。鉄板のひしゃげる音
+export function playDie(big: boolean) {
+  const channel = openEvery("die", big ? 0 : 0.07, big ? 0.4 : 0.12);
+  if (!channel) return;
+  if (big) {
+    glide(channel, { from: 90, to: 24, duration: 0.9, volume: 0.32 });
+    sweep(channel, { filter: "lowpass", from: 3200, to: 90, duration: 1.1, volume: 0.26 });
+    [0, 0.14, 0.31, 0.5].forEach((delay, i) => clank(channel, { frequency: 190 - i * 32, delay, volume: 0.12 }));
+    return;
+  }
+  clank(channel, { frequency: 330, volume: 0.045 });
+  sweep(channel, { filter: "bandpass", from: 1500, to: 300, duration: 0.1, volume: 0.07, q: 1 });
+}
+
+// 据え付ける。油圧で降りて、2か所を締める
+export function playBuild() {
+  const channel = openChannel({ space: "outdoor", reverb: 0.18 });
+  if (!channel) return;
+  glide(channel, { from: 95, to: 60, duration: 0.14, volume: 0.2 });
+  clank(channel, { frequency: 410, delay: 0.12, volume: 0.09 });
+  clank(channel, { frequency: 520, delay: 0.22, volume: 0.09 });
+}
+
+export function playUpgrade(evolved: boolean) {
+  const channel = openChannel({ space: "outdoor", reverb: 0.25 });
+  if (!channel) return;
+  clank(channel, { frequency: 390, volume: 0.08 });
+  // 動力の回転が上がる
+  siren(channel, { frequency: 110, delay: 0.06, volume: 0.05 }, evolved ? 0.5 : 0.24, evolved ? 440 : 220);
+  clank(channel, { frequency: 620, delay: evolved ? 0.6 : 0.32, volume: 0.09 });
+  if (evolved) lowBrass(channel, { frequency: 110, delay: 0.6, volume: 0.09 }, 0.5);
+}
+
+export function playSell() {
+  const channel = openChannel({ space: "outdoor", reverb: 0.12 });
+  if (!channel) return;
+  clank(channel, { frequency: 470, volume: 0.08 });
+  clank(channel, { frequency: 300, delay: 0.09, volume: 0.09 });
+}
+
+export function playRefuse() {
+  const channel = openChannel();
+  if (channel) refuse(channel);
+}
+
+// 敵が来る。警報が鳴り、ボスのときは低い金管が重なる
+export function playWave(boss: boolean) {
+  const channel = openChannel({ space: "outdoor", reverb: 0.4 });
+  if (!channel) return;
+  for (let i = 0; i < (boss ? 3 : 2); i++) {
+    siren(channel, { frequency: 330, delay: i * 0.42, volume: 0.05 }, 0.3, 470);
+  }
+  if (boss) {
+    notes("D2 Ab2 D2").forEach((frequency, i) =>
+      lowBrass(channel, { frequency, delay: 0.1 + i * 0.5, volume: 0.13 }, i === 2 ? 1.1 : 0.42),
+    );
+  }
+}
+
+// 基地に入られた。外壁が重く鳴る
+export function playLeak() {
+  const channel = openEvery("leak", 0.15, 0.35);
+  if (!channel) return;
+  strike(channel, { frequency: 82, volume: 0.4 }, [
+    [1, 1, 0.5],
+    [1.48, 0.6, 0.35],
+    [2.7, 0.35, 0.2],
+    [5.1, 0.15, 0.1],
+  ]);
+  sweep(channel, { filter: "lowpass", from: 1100, to: 140, duration: 0.25, volume: 0.2 });
+}
+
+// 守りきった。低い金管が一段ずつ上がり、鉄の響きで締める
+export function playWon() {
+  const channel = openChannel({ space: "outdoor", reverb: 0.4 });
+  if (!channel) return;
+  const melody = notes("D3 A3 G3 D4");
+  [0, 0.36, 0.72, 1.08].forEach((delay, i) => {
+    const length = i === 3 ? 1.3 : 0.3;
+    lowBrass(channel, { frequency: melody[i], delay, volume: 0.11 }, length);
+    lowBrass(channel, { frequency: melody[i] / 2, delay, volume: 0.08 }, length);
+  });
+  for (const frequency of notes("F#4 A4")) lowBrass(channel, { frequency, delay: 1.08, volume: 0.05 }, 1.3);
+  clank(channel, { frequency: 220, delay: 1.08, volume: 0.12 });
+}
+
+// 守りきれなかった。動力が落ちていく
+export function playLost() {
+  const channel = openChannel({ space: "outdoor", reverb: 0.45 });
+  if (!channel) return;
+  siren(channel, { frequency: 392, volume: 0.07 }, 1.5, 49);
+  notes("D3 C3 G2").forEach((frequency, i) =>
+    lowBrass(channel, { frequency, delay: 0.3 + i * 0.4, volume: 0.09 }, i === 2 ? 1 : 0.34),
+  );
+}

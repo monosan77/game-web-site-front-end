@@ -535,6 +535,22 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "キーパッドで答えを打つ（桁がそろうと自動で判定）",
     },
   },
+  "outpost-defense": {
+    component: dynamic(() => import("@/app/play/[slug]/_games/outpost/OutpostGame").then((mod) => mod.OutpostGame), {
+      ssr: false,
+    }),
+    pausable: true,
+    // スペースは作戦タイム（止めたまま砲台を置く）に使うので、一時停止は P キー
+    pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
+    // 盤を画面いっぱいに使う（高さに収めるのはゲーム側）
+    size: "full",
+    sound: true,
+    controls: {
+      pointer:
+        "区画をクリックして砲台を置く ・ 1〜4 で砲台を選ぶ ・ N で次の波 ・ スペースで作戦タイム ・ P で一時停止",
+      touch: "区画をタップして砲台を置く ・ 置いた砲台をタップして強化",
+    },
+  },
   speed: {
     component: dynamic(() => import("@/app/play/[slug]/_games/speed/SpeedGame").then((mod) => mod.SpeedGame), {
       ssr: false,
