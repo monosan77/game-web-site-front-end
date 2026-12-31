@@ -36,6 +36,7 @@ const BOARD_SIZES: Record<GameDefinition["size"], string> = {
   compact: "max-w-[480px]",
   wide: "max-w-[min(720px,max(360px,calc(100dvh_-_17rem)))]",
   full: "max-w-[1080px]",
+  screen: "",
 };
 
 // ゲストの登録に失敗したときの案内
@@ -165,9 +166,11 @@ export function GamePlayView({ slug, title, nextGameCandidates }: GamePlayViewPr
             : { status: "pending" };
 
   const GameComponent = game?.component;
+  // 画面いっぱいに使うゲーム（余白・スコア欄・操作説明を出さない）
+  const fillsScreen = game?.size === "screen";
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background" data-play-view>
+    <div className={cn("flex min-h-dvh flex-col bg-background", fillsScreen && "h-dvh overflow-hidden")} data-play-view>
       <PlayHeader
         slug={slug}
         title={title}
@@ -179,13 +182,14 @@ export function GamePlayView({ slug, title, nextGameCandidates }: GamePlayViewPr
       {GameComponent ? (
         <div
           className={cn(
-            "mx-auto flex w-full flex-1 flex-col items-center gap-5 px-4 py-6 sm:py-10 short:gap-3 short:py-3",
+            "mx-auto flex w-full flex-1 flex-col items-center",
+            fillsScreen ? "min-h-0" : "gap-5 px-4 py-6 sm:py-10 short:gap-3 short:py-3",
             BOARD_SIZES[game.size],
           )}
         >
-          {ranked && <ScoreBoard score={score} best={best ?? 0} gain={gain} />}
+          {ranked && !fillsScreen && <ScoreBoard score={score} best={best ?? 0} gain={gain} />}
           {/* E2E テストでゲーム本体の場所を見つけるための目印 */}
-          <div className="peer relative w-full" data-testid="game-body">
+          <div className={cn("peer relative w-full", fillsScreen && "min-h-0 flex-1")} data-testid="game-body">
             <GameComponent
               key={round}
               onScoreChange={handleScoreChange}
@@ -193,18 +197,20 @@ export function GamePlayView({ slug, title, nextGameCandidates }: GamePlayViewPr
               paused={pause.paused}
               onRankedChange={setRanked}
             />
-            {pause.paused && <PauseOverlay onResume={pause.toggle} keyLabel={pauseKeys.label} />}
+            {pause.paused && <PauseOverlay onResume={pause.toggle} keyLabel={pauseKeys.label} square={fillsScreen} />}
           </div>
           {/* 本体はあとから読み込まれる。先に出すと、本体が出たときに下へ押されて画面がずれるため、本体が出るまで隠す
               （読み込み中の本体の場所には、React が置く template だけがある。盤面の大きさを測るゲームは data-measuring で知らせる） */}
-          <Text
-            variant="label"
-            tone="muted"
-            className="font-normal peer-[:not(:has(>:not(template)))]:hidden peer-has-data-measuring:hidden"
-          >
-            <span className="hidden pointer-fine:inline">{game.controls.pointer}</span>
-            <span className="pointer-fine:hidden">{game.controls.touch}</span>
-          </Text>
+          {!fillsScreen && (
+            <Text
+              variant="label"
+              tone="muted"
+              className="font-normal peer-[:not(:has(>:not(template)))]:hidden peer-has-data-measuring:hidden"
+            >
+              <span className="hidden pointer-fine:inline">{game.controls.pointer}</span>
+              <span className="pointer-fine:hidden">{game.controls.touch}</span>
+            </Text>
+          )}
         </div>
       ) : (
         <GameUnavailable slug={slug} />

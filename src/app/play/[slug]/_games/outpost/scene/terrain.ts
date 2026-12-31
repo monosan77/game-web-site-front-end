@@ -43,8 +43,8 @@ function distanceToLine(x: number, z: number, a: Ground, b: Ground) {
 export function createTerrain(stage: Stage, look: Look, swap: boolean, detail: number): Terrain {
   const random = makeRandom(11);
   const half = halfSize(swap);
-  const size = swap ? { x: 34, z: 24, unit: 64 } : { x: 24, z: 26, unit: 72 };
-  const middleZ = -1.5;
+  const size = swap ? { x: 34, z: 26, unit: 72 } : { x: 24, z: 32, unit: 80 };
+  const middleZ = swap ? -1 : 0;
   const { unit } = size;
   const lines = roadLines(stage, swap);
   const base = baseOf(stage, swap);
