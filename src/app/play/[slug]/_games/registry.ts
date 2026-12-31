@@ -535,6 +535,21 @@ const GAMES: Record<string, GameDefinition> = {
       touch: "キーパッドで答えを打つ（桁がそろうと自動で判定）",
     },
   },
+  speed: {
+    component: dynamic(() => import("@/app/play/[slug]/_games/speed/SpeedGame").then((mod) => mod.SpeedGame), {
+      ssr: false,
+    }),
+    // 相手と同時に進むので一時停止できる（止めている間は札をふせる）
+    pausable: true,
+    // スペースは、キーボードで手札を押すのに使う
+    pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
+    size: "compact",
+    sound: true,
+    controls: {
+      pointer: "出す手札をクリック（1〜4 キーでも出せる） ・ P キーで一時停止",
+      touch: "出す手札をタップ",
+    },
+  },
   "odd-one-out": {
     component: dynamic(
       () => import("@/app/play/[slug]/_games/oddOneOut/OddOneOutGame").then((mod) => mod.OddOneOutGame),
