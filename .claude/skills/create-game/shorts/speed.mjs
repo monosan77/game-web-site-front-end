@@ -32,18 +32,16 @@ export const read = (page) =>
     return { phase: board.dataset.phase, piles, hand, moves, player: left("player"), rival: left("rival") };
   });
 
+// 相手（難易度 0〜4）を選んで始める
+export const begin = (page, stage) => page.locator('[data-testid="speed-stage"]').nth(stage).click();
+
 export const press = (page, slot) => page.locator(SLOTS).nth(slot).dispatchEvent("pointerdown", { isPrimary: true, button: 0 });
 
-// done(盤面) が true になるまで、gap ミリ秒おきに出せる札を出し続ける。勝ったら次の相手へ進む
+// done(盤面) が true になるか勝負がつくまで、gap ミリ秒おきに出せる札を出し続ける
 export async function playUntil(page, done, { gap = 260, until = Date.now() + 150000, onPlay = () => {} } = {}) {
   while (Date.now() < until) {
     const now = await read(page);
-    if (!now || done(now)) return now;
-    if (now.phase === "won" || now.phase === "lost") {
-      await page.waitForTimeout(900);
-      await page.getByRole("button", { name: /^次は|^もう一度勝負/ }).click();
-      continue;
-    }
+    if (!now || done(now) || now.phase === "over") return now;
     if (now.phase === "playing" && now.moves.length > 0) {
       const best = now.moves.reduce((a, b) => (b.chain > a.chain ? b : a));
       await press(page, best.slot);
@@ -54,34 +52,22 @@ export async function playUntil(page, done, { gap = 260, until = Date.now() + 15
   return null;
 }
 
-// 録画の前に、4人目まで勝ち進み、残りが少なくなるところまで進めておく（最後の追い込みと勝ちを映す）
+// 録画の前に、残りが少なくなるところまで進めておく（最後の追い込みと勝ちを映す）
 export async function prepare(page) {
-  await page.getByRole("button", { name: "スタート", exact: true }).click();
-  let wins = 0;
-  for (; wins < 3; wins++) {
-    await playUntil(page, (now) => now.phase === "won", { gap: 235 });
-    await page.getByRole("button", { name: /^次は/ }).click();
-  }
-  await playUntil(page, (now) => now.phase === "playing" && now.player <= 17, { gap: 235 });
+  await begin(page, 1);
+  await playUntil(page, (now) => now.phase === "playing" && now.player <= 21, { gap: 235 });
 }
 
 export async function play(page, { until, mark }) {
   let count = 0;
-  let wins = 0;
-  while (Date.now() < until - 400) {
-    const now = await playUntil(page, (state) => state.phase === "won" || state.phase === "over", {
-      gap: 620,
-      until: until - 400,
-      onPlay: () => mark(++count % 5 === 0 ? "big" : "small"),
-    });
-    if (now?.phase !== "won") break;
-    wins++;
-    mark("big");
-    await page.waitForTimeout(1300);
-    if (Date.now() > until - 2500) break;
-    await page.getByRole("button", { name: /^次は/ }).click();
-  }
+  const end = await playUntil(page, () => false, {
+    gap: 700,
+    until: until - 400,
+    onPlay: () => mark(++count % 5 === 0 ? "big" : "small"),
+  });
+  const won = end?.phase === "over" && end.player === 0;
+  if (won) mark("big");
   await page.waitForTimeout(Math.max(0, until - Date.now()));
   // 勝つところが映っている回を選ぶ
-  return { score: count + wins * 20, note: `${count}枚、勝ち ${wins}回` };
+  return { score: count + (won ? 30 : 0), note: `${count}枚、${won ? "勝ち" : "勝つ前に終わり"}` };
 }

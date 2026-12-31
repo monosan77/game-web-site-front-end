@@ -1,12 +1,13 @@
 // スピードのルール（React に依存しない）
 import { type Card, RANKS, isRed, rankOf, shuffledDeck } from "@/app/play/[slug]/_games/playingCards";
 import {
+  BONUS_SECONDS,
   HAND_SIZE,
-  POINTS_PER_CARD,
   POINTS_PER_LEFT,
+  POINTS_PER_SECOND,
   POINTS_WIN,
   SMART_FROM,
-  RIVALS,
+  STAGES,
   THINK_SPREAD,
   WAITED_THINK_MS,
 } from "@/app/play/[slug]/_games/speed/constants";
@@ -91,20 +92,26 @@ export function moveForSlot(table: Table, slot: number): Move | null {
   );
 }
 
-export function rivalMove(table: Table, round: number, random: () => number = Math.random): Move | null {
+export function rivalMove(table: Table, stage: number, random: () => number = Math.random): Move | null {
   const moves = movesOf(table, "rival");
   if (moves.length === 0) return null;
-  return round >= SMART_FROM ? bestOf(table, "rival", moves) : moves[Math.floor(random() * moves.length)];
+  return stage >= SMART_FROM ? bestOf(table, "rival", moves) : moves[Math.floor(random() * moves.length)];
 }
 
-export function thinkTime(round: number, random: () => number = Math.random): number {
+export function thinkTime(stage: number, random: () => number = Math.random): number {
   const [min, max] = THINK_SPREAD;
-  return RIVALS[round].thinkMs * (min + (max - min) * random());
+  return STAGES[stage].thinkMs * (min + (max - min) * random());
 }
 
 // 相手の考える時間が減る速さ。自分が出せずに待っている間は、遅い相手ほど速く減らす
-export const thinkRate = (round: number, playerStuck: boolean) =>
-  playerStuck ? Math.max(1, RIVALS[round].thinkMs / WAITED_THINK_MS) : 1;
+export const thinkRate = (stage: number, playerStuck: boolean) =>
+  playerStuck ? Math.max(1, STAGES[stage].thinkMs / WAITED_THINK_MS) : 1;
 
-export const cardPoints = (round: number) => POINTS_PER_CARD * (round + 1);
-export const winPoints = (round: number, left: number) => (POINTS_WIN + POINTS_PER_LEFT * left) * (round + 1);
+export type WinBonus = { left: number; seconds: number; total: number };
+
+// 勝ったときのボーナス。相手に多く残して、早く勝つほど高い
+export function winBonus(stage: number, left: number, elapsedMs: number): WinBonus {
+  const seconds = Math.max(0, BONUS_SECONDS - Math.floor(elapsedMs / 1000));
+  const total = (POINTS_WIN + POINTS_PER_LEFT * left + POINTS_PER_SECOND * seconds) * (stage + 1);
+  return { left, seconds, total };
+}

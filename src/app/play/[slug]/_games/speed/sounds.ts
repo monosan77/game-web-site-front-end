@@ -97,7 +97,7 @@ export function playLose() {
   );
 }
 
-// 10人全員に勝った
+// いちばん強い相手に勝った
 export function playChampion() {
   playWin();
   const c = openChannel({ space: "hall", reverb: 0.3 });

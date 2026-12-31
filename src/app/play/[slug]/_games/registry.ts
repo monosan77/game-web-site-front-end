@@ -543,7 +543,8 @@ const GAMES: Record<string, GameDefinition> = {
     pausable: true,
     // スペースは、キーボードで手札を押すのに使う
     pauseKeys: { keys: ["p", "P", "Escape"], label: "P キー" },
-    size: "compact",
+    // 盤を画面いっぱいに使う（高さに収めるのはゲーム側）
+    size: "full",
     sound: true,
     controls: {
       pointer: "出す手札をクリック（1〜4 キーでも出せる） ・ P キーで一時停止",

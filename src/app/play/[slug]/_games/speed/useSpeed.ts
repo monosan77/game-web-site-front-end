@@ -8,15 +8,14 @@ import {
   HAND_SIZE,
   HINT_MS,
   IDLE_FLIP_MS,
-  LIVES,
   LOCK_MS,
   OPENING_CALL_MS,
-  RIVALS,
+  POINTS_PER_CARD,
+  STAGES,
   STUCK_CALL_MS,
   THINK_REACTION,
 } from "@/app/play/[slug]/_games/speed/constants";
 import {
-  cardPoints,
   deal,
   flip,
   isNext,
@@ -28,8 +27,9 @@ import {
   thinkRate,
   thinkTime,
   topOf,
-  winPoints,
+  winBonus,
   type Table,
+  type WinBonus,
 } from "@/app/play/[slug]/_games/speed/logic";
 import {
   playCall,
@@ -42,20 +42,17 @@ import {
   playWin,
 } from "@/app/play/[slug]/_games/speed/sounds";
 
-// ready: 始める前 / call: 「せーの」でめくるのを待つ / playing: 対戦中 / won: 勝って次の相手を待つ / lost: 負けて、もう一度同じ相手と戦うのを待つ / over: 終わり
-export type SpeedPhase = "ready" | "call" | "playing" | "won" | "lost" | "over";
+// select: 難易度を選ぶ / call: 「せーの」でめくるのを待つ / playing: 対戦中 / over: 勝ち負けが決まった
+export type SpeedPhase = "select" | "call" | "playing" | "over";
 
 export type SpeedView = {
   phase: SpeedPhase;
   table: Table;
-  // 何人目の相手か（0 始まり）
-  round: number;
+  // 選んだ難易度（0 始まり）
+  stage: number;
   score: number;
-  // 勝った人数と、直前の勝ちで入った点
-  wins: number;
-  // あと何回負けたら終わりか
-  lives: number;
-  bonus: number;
+  // 勝ったときのボーナス。負け・対戦中は null
+  bonus: WinBonus | null;
   // はじめの「せーの」か（両方出せなくなったときと文言を分ける）
   opening: boolean;
   // お手つきで出せない間
@@ -69,20 +66,18 @@ export type SpeedView = {
 const MAX_FRAME_MS = 100;
 
 const newView = (): SpeedView => ({
-  phase: "ready",
+  phase: "select",
   table: deal(),
-  round: 0,
+  stage: 0,
   score: 0,
-  wins: 0,
-  lives: LIVES,
-  bonus: 0,
+  bonus: null,
   opening: true,
   locked: false,
   refused: null,
   hint: null,
 });
 
-export function useSpeed({ onScoreChange, onGameOver, paused }: GameProps) {
+export function useSpeed({ onScoreChange, onGameOver, paused }: GameProps, onWin: (stage: number) => void) {
   const [initial] = useState(newView);
   const [view, setView] = useState(initial);
   const viewRef = useRef(initial);
@@ -90,6 +85,8 @@ export function useSpeed({ onScoreChange, onGameOver, paused }: GameProps) {
   const clock = useRef({
     now: 0,
     flipAt: 0,
+    // 最初にめくった時刻（早く勝ったボーナスに使う）
+    startedAt: 0,
     lockUntil: 0,
     // 相手が次に出すまでの残り
     think: 0,
@@ -108,10 +105,12 @@ export function useSpeed({ onScoreChange, onGameOver, paused }: GameProps) {
 
   const pausedRef = useRef(paused);
   const callbacksRef = useRef({ onScoreChange, onGameOver });
+  const onWinRef = useRef(onWin);
   useEffect(() => {
     pausedRef.current = paused;
     callbacksRef.current = { onScoreChange, onGameOver };
-  }, [paused, onScoreChange, onGameOver]);
+    onWinRef.current = onWin;
+  }, [paused, onScoreChange, onGameOver, onWin]);
 
   const overTimerRef = useRef<number | null>(null);
   useEffect(
@@ -155,20 +154,15 @@ export function useSpeed({ onScoreChange, onGameOver, paused }: GameProps) {
     });
   }, []);
 
-  const start = useCallback(() => {
-    if (viewRef.current.phase !== "ready") return;
-    primeAudio();
-    call(true);
-  }, [call]);
-
-  const nextRound = useCallback(() => {
-    const { phase, round } = viewRef.current;
-    if ((phase !== "won" && phase !== "lost") || pausedRef.current) return;
-    primeAudio();
-    clock.current.lockUntil = 0;
-    update({ table: deal(), round: phase === "won" ? round + 1 : round, locked: false, refused: null });
-    call(true);
-  }, [call, update]);
+  const start = useCallback(
+    (stage: number) => {
+      if (viewRef.current.phase !== "select" || pausedRef.current) return;
+      primeAudio();
+      update({ stage });
+      call(true);
+    },
+    [call, update],
+  );
 
   const running = view.phase === "call" || view.phase === "playing";
   useEffect(() => {
@@ -182,15 +176,16 @@ export function useSpeed({ onScoreChange, onGameOver, paused }: GameProps) {
       if (pausedRef.current) return;
       const c = clock.current;
       c.now += dt;
-      const { phase, table, round, locked, hint, score, lives } = viewRef.current;
+      const { phase, table, stage, opening, locked, hint, score } = viewRef.current;
       if (locked && c.now >= c.lockUntil) update({ locked: false });
 
       if (phase === "call") {
         if (c.now < c.flipAt) return;
         const next = flip(table);
         noteChange(table, next);
-        c.think = thinkTime(round);
+        c.think = thinkTime(stage);
         c.couldMove = true;
+        if (opening) c.startedAt = c.now;
         playFlip();
         update({ table: next, phase: "playing" });
         return;
@@ -213,21 +208,19 @@ export function useSpeed({ onScoreChange, onGameOver, paused }: GameProps) {
         }
       } else {
         // 出せる札が急にできても、見てから動くまでの間をあける
-        if (!c.couldMove) c.think = Math.max(c.think, thinkTime(round) * THINK_REACTION);
+        if (!c.couldMove) c.think = Math.max(c.think, thinkTime(stage) * THINK_REACTION);
         c.couldMove = true;
-        c.think -= dt * thinkRate(round, mine.length === 0);
-        const move = c.think <= 0 ? rivalMove(table, round) : null;
+        c.think -= dt * thinkRate(stage, mine.length === 0);
+        const move = c.think <= 0 ? rivalMove(table, stage) : null;
         if (move) {
           const next = play(table, "rival", move);
           noteChange(table, next);
-          c.think = thinkTime(round);
+          c.think = thinkTime(stage);
           playRivalCard();
           update({ table: next, hint: null });
           if (remaining(next.rival) === 0) {
             playLose();
-            update({ lives: lives - 1 });
-            if (lives > 1) update({ phase: "lost", locked: false });
-            else finish(score);
+            finish(score);
           }
           return;
         }
@@ -241,7 +234,7 @@ export function useSpeed({ onScoreChange, onGameOver, paused }: GameProps) {
   const choose = useCallback(
     (slot: number) => {
       primeAudio();
-      const { phase, table, round, score, locked, refused, wins } = viewRef.current;
+      const { phase, table, stage, score, locked, refused } = viewRef.current;
       const c = clock.current;
       const card = table.player.hand[slot];
       if (phase !== "playing" || pausedRef.current || locked || card === null) return;
@@ -266,21 +259,15 @@ export function useSpeed({ onScoreChange, onGameOver, paused }: GameProps) {
       c.streak = c.now - c.playedAt < 1600 ? c.streak + 1 : 0;
       c.playedAt = c.now;
       playCard(c.streak);
-      const left = remaining(next.rival);
-      const won = remaining(next.player) === 0;
-      const bonus = won ? winPoints(round, left) : 0;
-      const total = score + cardPoints(round) + bonus;
-      update({ table: next, score: total, hint: null, refused: null });
+      const bonus = remaining(next.player) === 0 ? winBonus(stage, remaining(next.rival), c.now - c.startedAt) : null;
+      const total = score + POINTS_PER_CARD + (bonus?.total ?? 0);
+      update({ table: next, score: total, bonus, hint: null, refused: null });
       callbacksRef.current.onScoreChange(total);
-      if (!won) return;
-      if (round + 1 < RIVALS.length) {
-        playWin();
-        update({ phase: "won", wins: wins + 1, bonus });
-      } else {
-        playChampion();
-        update({ wins: wins + 1, bonus });
-        finish(total);
-      }
+      if (!bonus) return;
+      if (stage + 1 < STAGES.length) playWin();
+      else playChampion();
+      onWinRef.current(stage);
+      finish(total);
     },
     [finish, noteChange, update],
   );
@@ -298,5 +285,5 @@ export function useSpeed({ onScoreChange, onGameOver, paused }: GameProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [choose]);
 
-  return { view, start, nextRound, choose };
+  return { view, start, choose };
 }
