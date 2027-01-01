@@ -5,12 +5,14 @@ import { Text } from "@/components/ui/Text";
 import { SEARCH_ACTION, SEARCH_QUERY_NAME } from "@/constants/routes";
 import { ABYSS_HERO_ARTS, AbyssHeroSlide } from "@/app/(home)/_components/AbyssHeroSlide";
 import { HeroCarousel, type HeroSlide } from "@/app/(home)/_components/HeroCarousel";
+import { OutpostHeroSlide } from "@/app/(home)/_components/OutpostHeroSlide";
 
 // 深淵の墓標の絵を、表示の前に1つ選ぶ。ホームはキャッシュされるため、サーバーで選ぶと全員に同じ絵が出る。
 // 読み込んだあとに選ぶと一瞬別の絵が見えるため、HTML のすぐ後ろで動かす（ページ内の移動では HeroCarousel が選ぶ）
 const HERO_ART_SCRIPT = `(function(){var a=${JSON.stringify(ABYSS_HERO_ARTS)};var s=document.currentScript;var el=s&&s.previousElementSibling;if(el&&!el.dataset.art)el.dataset.art=a[Math.floor(Math.random()*a.length)];})();`;
 
 const SLIDES: HeroSlide[] = [
+  { name: "第七採掘基地", content: <OutpostHeroSlide />, copyContent: <OutpostHeroSlide isCopy /> },
   { name: "深淵の墓標", content: <AbyssHeroSlide />, copyContent: <AbyssHeroSlide isCopy />, desktopOnly: true },
   {
     name: "ピコプラ",
@@ -20,7 +22,7 @@ const SLIDES: HeroSlide[] = [
   },
 ];
 
-// ホームのヒーロー。PC の幅では深淵の墓標とサイトの紹介を切り替え、それより狭い幅ではサイトの紹介だけを出す
+// ホームのヒーロー。PC の幅では3枚を切り替える。それより狭い幅では、PC 推奨の深淵の墓標を除いた2枚を出す
 export function HeroSection() {
   return (
     <>

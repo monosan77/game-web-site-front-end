@@ -44,7 +44,8 @@ function useMediaQuery(query: string): boolean {
 
 // ホームのヒーローのスライダー（doc-repo/06-games/abyss/README.md の「ホームからの入口」）。
 // - PC の幅: 今のスライドを左に寄せ、右に次のスライドを少し見せる。下に点と小さな一時停止ボタン
-// - それより狭い幅: desktopOnly のスライドを出さず、残り（サイトの紹介）を今までのヒーローと同じ形で出す
+// - それより狭い幅: desktopOnly のスライドを出さず、残りを画面いっぱいの幅で並べる。指で横に動かすか、下の点で切り替える。
+//   読んでいる途中で動くと読みにくいため、自動では切り替えない
 // - 自動で切り替えるのは PC の幅だけ。マウスを乗せている間・キーボードで中を選んでいる間・一時停止中は止める。
 //   動きを減らす設定の人には、自動で切り替えない
 // ループ: スライドの並びを3つ続けて置き（写し・本物・写し）、真ん中の並びを見せる。
@@ -63,6 +64,11 @@ export function HeroCarousel({ slides, arts }: HeroCarouselProps) {
   const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+
+  // 狭い幅で見えているスライド（narrowSlides の中の番号）。横のスクロールの位置から決める
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [narrowIndex, setNarrowIndex] = useState(0);
+  const narrowSlides = slides.filter((slide) => !slide.desktopOnly);
 
   const current = pos % count;
   const next = (current + 1) % count;
@@ -96,6 +102,12 @@ export function HeroCarousel({ slides, arts }: HeroCarouselProps) {
     [count],
   );
 
+  // 狭い幅: 点を押したスライドまで横にスクロールする（スライドは画面と同じ幅）
+  const scrollToNarrow = (index: number) => {
+    const track = trackRef.current;
+    track?.scrollTo({ left: track.clientWidth * index, behavior: reducedMotion ? "auto" : "smooth" });
+  };
+
   // 真ん中の並びの外へ動き終わったら、動きを付けずに真ん中の並びの同じスライドへ戻す
   useEffect(() => {
     if (pos >= count && pos < count * 2) return;
@@ -128,13 +140,18 @@ export function HeroCarousel({ slides, arts }: HeroCarouselProps) {
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
       }}
-      className="group/hero @container w-full overflow-hidden lg:bg-[#0b0d14] lg:pt-6 lg:pb-2 lg:[--pad:max(24px,calc((100cqw_-_1232px)/2))] lg:[--w:min(1060px,calc(100cqw_-_198px))]"
+      className="group/hero @container w-full overflow-hidden bg-[#0b0d14] lg:pt-6 lg:pb-2 lg:[--pad:max(24px,calc((100cqw_-_1232px)/2))] lg:[--w:min(1060px,calc(100cqw_-_198px))]"
     >
       <div className="relative lg:h-[520px]">
         <div
+          ref={trackRef}
+          onScroll={(e) => {
+            const { scrollLeft, clientWidth } = e.currentTarget;
+            if (!isDesktop && clientWidth > 0) setNarrowIndex(Math.round(scrollLeft / clientWidth));
+          }}
           style={{ "--i": pos } as React.CSSProperties}
           className={cn(
-            "flex lg:absolute lg:inset-y-0 lg:left-(--pad) lg:gap-6 lg:[transform:translateX(calc(var(--i)*-1*(var(--w)_+_24px)))]",
+            "flex max-lg:snap-x max-lg:snap-mandatory max-lg:overflow-x-auto max-lg:overscroll-x-contain max-lg:[scrollbar-width:none] lg:absolute lg:inset-y-0 lg:left-(--pad) lg:gap-6 lg:[transform:translateX(calc(var(--i)*-1*(var(--w)_+_24px)))]",
             animate && "lg:transition-transform lg:duration-[600ms] lg:ease-[cubic-bezier(.4,0,.2,1)]",
             "motion-reduce:transition-none",
           )}
@@ -152,7 +169,7 @@ export function HeroCarousel({ slides, arts }: HeroCarouselProps) {
                 // PC の幅では、左右に見えているスライドの中のリンクにフォーカスが行かないようにする
                 inert={isCopy || (isDesktop && !isCurrent)}
                 className={cn(
-                  "relative w-full shrink-0 lg:h-full lg:w-(--w) lg:overflow-hidden lg:rounded-3xl",
+                  "relative w-full shrink-0 max-lg:snap-center max-lg:snap-always lg:h-full lg:w-(--w) lg:overflow-hidden lg:rounded-3xl",
                   (slide.desktopOnly || isCopy) && "max-lg:hidden",
                   slide.className,
                 )}
@@ -188,28 +205,20 @@ export function HeroCarousel({ slides, arts }: HeroCarouselProps) {
         </button>
       </div>
 
-      {/* 点と一時停止（スライドの外に置き、絵の明るさに左右されないようにする） */}
+      {/* 狭い幅の点 */}
+      {narrowSlides.length > 1 && (
+        <div className="flex items-center justify-center lg:hidden">
+          {narrowSlides.map((slide, i) => (
+            <SlideDot key={slide.name} name={slide.name} active={i === narrowIndex} onClick={() => scrollToNarrow(i)} />
+          ))}
+        </div>
+      )}
+
+      {/* PC の幅の点と一時停止（スライドの外に置き、絵の明るさに左右されないようにする） */}
       <div className="ml-(--pad) hidden w-(--w) items-center justify-center lg:flex">
-        {slides.map((slide, i) => {
-          const active = i === current;
-          return (
-            <button
-              key={slide.name}
-              type="button"
-              onClick={() => goTo(i)}
-              aria-label={slide.name}
-              aria-current={active ? "true" : undefined}
-              className="flex size-11 cursor-pointer items-center justify-center"
-            >
-              <span
-                className={cn(
-                  "h-1.5 rounded-full transition-all",
-                  active ? "w-6 bg-white/80" : "w-1.5 bg-white/30 hover:bg-white/50",
-                )}
-              />
-            </button>
-          );
-        })}
+        {slides.map((slide, i) => (
+          <SlideDot key={slide.name} name={slide.name} active={i === current} onClick={() => goTo(i)} />
+        ))}
         <span aria-hidden="true" className="mx-1.5 h-3 w-px bg-white/15" />
         <button
           type="button"
@@ -221,5 +230,25 @@ export function HeroCarousel({ slides, arts }: HeroCarouselProps) {
         </button>
       </div>
     </section>
+  );
+}
+
+// スライドを選ぶ点。見た目は小さく、押せる範囲は 44px にする
+function SlideDot({ name, active, onClick }: { name: string; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={name}
+      aria-current={active ? "true" : undefined}
+      className="flex size-11 cursor-pointer items-center justify-center"
+    >
+      <span
+        className={cn(
+          "h-1.5 rounded-full transition-all",
+          active ? "w-6 bg-white/80" : "w-1.5 bg-white/30 hover:bg-white/50",
+        )}
+      />
+    </button>
   );
 }
