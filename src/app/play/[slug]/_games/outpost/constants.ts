@@ -29,3 +29,7 @@ export const DIFFICULTIES = [
 export type DifficultyKey = (typeof DIFFICULTIES)[number]["key"];
 
 export const SPEEDS = [1, 2, 3] as const;
+
+// 結果の★が1つずつ出るまでの時間と間隔（秒）。音と絵をそろえる
+export const STAR_DELAY = 1.3;
+export const STAR_STEP = 0.32;

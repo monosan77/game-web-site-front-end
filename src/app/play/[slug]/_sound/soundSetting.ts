@@ -1,25 +1,31 @@
 import { useSyncExternalStore } from "react";
 
-// 効果音のオン・オフ（ゲーム・ツール共通）。このブラウザに覚えておく
-const STORAGE_KEY = "playhub:sound";
+// 音のオン・オフ（ゲーム・ツール共通）。このブラウザに覚えておく。
+// SOUND は音全体（ヘッダーのボタン）、MUSIC は BGM だけ（ほかの音楽を聞きながら遊ぶ人が、効果音を残して消せるように）
+const SOUND = "playhub:sound";
+const MUSIC = "playhub:music";
 const listeners = new Set<() => void>();
 
-export function isSoundEnabled(): boolean {
+const read = (key: string) => {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) !== "off";
+    return window.localStorage.getItem(key) !== "off";
   } catch {
     return true;
   }
-}
-
-export function setSoundEnabled(enabled: boolean) {
+};
+const write = (key: string, enabled: boolean) => {
   try {
-    window.localStorage.setItem(STORAGE_KEY, enabled ? "on" : "off");
+    window.localStorage.setItem(key, enabled ? "on" : "off");
   } catch {
-    // 保存できなくても、この画面の中では切り替える
+    // 保存できなければ、今の設定のまま
   }
   listeners.forEach((listener) => listener());
-}
+};
+
+export const isSoundEnabled = () => read(SOUND);
+export const setSoundEnabled = (enabled: boolean) => write(SOUND, enabled);
+export const isMusicEnabled = () => read(MUSIC);
+export const setMusicEnabled = (enabled: boolean) => write(MUSIC, enabled);
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -28,4 +34,8 @@ function subscribe(listener: () => void) {
 
 export function useSoundEnabled(): boolean {
   return useSyncExternalStore(subscribe, isSoundEnabled, () => true);
+}
+
+export function useMusicEnabled(): boolean {
+  return useSyncExternalStore(subscribe, isMusicEnabled, () => true);
 }

@@ -16,19 +16,21 @@ import {
 } from "lucide-react";
 import { useRef, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
+import { useBgm } from "@/app/play/[slug]/_sound/bgm";
 import { BattlePanel, ChoiceNote, NextWave } from "@/app/play/[slug]/_games/outpost/BattlePanel";
 import { DragDemo } from "@/app/play/[slug]/_games/outpost/Coach";
-import { DIFFICULTIES, type DifficultyKey } from "@/app/play/[slug]/_games/outpost/constants";
+import { DIFFICULTIES, STAR_DELAY, STAR_STEP, type DifficultyKey } from "@/app/play/[slug]/_games/outpost/constants";
 import { ENEMIES } from "@/app/play/[slug]/_games/outpost/enemies";
 import type { Snapshot } from "@/app/play/[slug]/_games/outpost/logic";
 import { STAR_RULE } from "@/app/play/[slug]/_games/outpost/progress";
 import { Sprite } from "@/app/play/[slug]/_games/outpost/Sprite";
 import { SkillBar } from "@/app/play/[slug]/_games/outpost/SkillBar";
-import { STAGES, type Stage } from "@/app/play/[slug]/_games/outpost/stages";
+import { CHAPTERS, STAGES, type Stage } from "@/app/play/[slug]/_games/outpost/stages";
 import { MUTED, PLAIN, PLATE, PRIMARY } from "@/app/play/[slug]/_games/outpost/theme";
 import type { UpgradeLevels } from "@/app/play/[slug]/_games/outpost/upgrades";
 import { TOWERS } from "@/app/play/[slug]/_games/outpost/towers";
 import { useBattle, type BattleView } from "@/app/play/[slug]/_games/outpost/useBattle";
+import { songFor } from "@/app/play/[slug]/_games/outpost/music";
 import { useMapGestures } from "@/app/play/[slug]/_games/outpost/useMapGestures";
 
 const LANDSCAPE = "(orientation: landscape)";
@@ -39,18 +41,24 @@ const subscribe = (onChange: () => void) => {
 };
 const isLandscape = () => window.matchMedia(LANDSCAPE).matches;
 
-export function Stars({ count, className }: { count: number; className?: string }) {
+// reveal を付けると、1つずつ間をおいて出す（結果の画面）
+export function Stars({ count, className, reveal }: { count: number; className?: string; reveal?: boolean }) {
   return (
     <span className="flex" role="img" aria-label={`★${count}`}>
       {[1, 2, 3].map((n) => (
-        <Star
-          key={n}
-          className={cn(
-            "size-4",
-            className,
-            n <= count ? "fill-[#ffb45e] text-[#ffb45e]" : "fill-[#3a3731] text-[#6b655a]",
+        <span key={n} className="relative">
+          <Star className={cn("size-4 fill-[#3a3731] text-[#6b655a]", className)} />
+          {n <= count && (
+            <Star
+              className={cn(
+                "absolute inset-0 size-4 fill-[#ffb45e] text-[#ffb45e]",
+                className,
+                reveal && "animate-result-pop motion-reduce:animate-none",
+              )}
+              style={reveal ? { animationDelay: `${STAR_DELAY + (n - 1) * STAR_STEP}s` } : undefined}
+            />
           )}
-        />
+        </span>
       ))}
     </span>
   );
@@ -83,7 +91,7 @@ function guideOf(view: BattleView, stage: Stage): string | null {
   if (view.choice) return view.selected ? null : "光っている区画を選んでください";
   if (view.selected) return null;
   if (view.hold) return "作戦タイム（止まったまま砲台を置けます）";
-  if (view.towers === 0) return "砲台をマップへドラッグして置こう";
+  if (view.towers === 0) return "砲台をドラッグして置こう";
   if (view.wave === 0) return "準備ができたら「迎撃開始」";
   if (stage === STAGES[0] && view.canGrow) return "置いた砲台を押すと、強化できます";
   return null;
@@ -100,6 +108,18 @@ export function BattleScreen(props: BattleScreenProps) {
   const { view, unsupported, zoom, toggleHold, cycleSpeed, toggleZoom, buildChosen, clear, spotAt } = controls;
   const gestures = useMapGestures(boardRef, controls);
   const guide = guideOf(view, stage);
+  const chapter = CHAPTERS.findIndex(({ stages }) => stages.includes(stage));
+  const bossType = view.boss && ENEMIES[view.boss.kind];
+  const { song, level } = songFor({
+    chapter,
+    wave: view.wave,
+    waves: stage.waves.length,
+    boss: bossType?.boss ?? null,
+    over: view.result !== null,
+  });
+  useBgm(song, level, props.paused || view.hold);
+  // 残りの耐久が少ない
+  const danger = !view.result && view.lives <= 5;
   const choosing = view.choice !== null || (view.selected !== null && !view.tower);
   // 今の波に出る、中ボス・ボス
   const boss = stage.waves[view.wave - 1]?.map(({ kind }) => ENEMIES[kind]).find((type) => type.boss);
@@ -138,11 +158,21 @@ export function BattleScreen(props: BattleScreenProps) {
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_66%,rgb(18_14_10/0.42))]"
         />
 
+        {danger && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0 animate-pulse bg-[radial-gradient(ellipse_at_center,transparent_58%,rgb(255_58_34/0.38))] motion-reduce:animate-none"
+          />
+        )}
+
         {/* 上のはし: 耐久・資材・波と、時間の操作 */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-1.5 p-2">
           <div className="flex h-11 items-center gap-2.5 bg-[#1b1a18]/85 px-2.5">
             <span
-              className="flex items-center gap-1 text-lg font-extrabold text-[#f3ede0] tabular-nums"
+              className={cn(
+                "flex items-center gap-1 text-lg font-extrabold tabular-nums",
+                danger ? "text-[#ff7a5c]" : "text-[#f3ede0]",
+              )}
               aria-label={`耐久 ${view.lives}`}
             >
               <Shield className="size-5 fill-[#8d3a22] text-[#ff7a4e]" />
@@ -212,14 +242,28 @@ export function BattleScreen(props: BattleScreenProps) {
           <SkillBar {...controls} />
         </div>
 
-        {guide && (
-          <span
-            aria-live="polite"
-            className="pointer-events-none absolute inset-x-14 top-[3.75rem] flex justify-center text-center"
-          >
-            <span className={cn(NOTICE, "px-3 py-1.5 text-sm leading-snug")}>{guide}</span>
+        <div className="pointer-events-none absolute inset-x-14 top-[3.75rem] flex flex-col items-center gap-1.5 text-center">
+          {view.boss && bossType && (
+            <div
+              data-testid="outpost-boss"
+              className="w-[calc(100%-0.75rem)] max-w-80 bg-[#1b1a18]/85 px-2.5 pt-1 pb-1.5"
+            >
+              <span className="flex items-baseline justify-between gap-2 text-xs font-extrabold text-[#ffb49a]">
+                <span className="truncate">{bossType.name}</span>
+                <span className="tabular-nums">{view.boss.rate}%</span>
+              </span>
+              <span className="mt-0.5 block h-2 bg-[#3a1a12]" aria-hidden>
+                <span
+                  className="block h-full bg-[#ff5a34] transition-[width] duration-200"
+                  style={{ width: `${view.boss.rate}%` }}
+                />
+              </span>
+            </div>
+          )}
+          <span aria-live="polite">
+            {guide && <span className={cn(NOTICE, "block px-3 py-1.5 text-sm leading-snug")}>{guide}</span>}
           </span>
-        )}
+        </div>
 
         {/* 選んだ区画のそばに出す。場所は useBattle が毎コマ合わせる */}
         <div ref={confirmRef} className={cn("absolute top-0 left-0 flex gap-1", !view.ready && "invisible")}>
@@ -276,7 +320,17 @@ export function BattleScreen(props: BattleScreenProps) {
             </span>
           </span>
         )}
-        {view.result && (
+        {!props.snapshot && view.wave === 0 && !unsupported && (
+          <span className="pointer-events-none absolute inset-0 flex animate-stage-banner items-center justify-center motion-reduce:hidden">
+            <span className="border-y border-[#e0671c] bg-[#1b1a18]/85 px-10 py-3 text-center text-2xl font-black tracking-wide text-[#ffe9d6]">
+              <span className="block text-sm tracking-widest text-[#ff9a5c]">
+                第{chapter + 1}章 {CHAPTERS[chapter].name}
+              </span>
+              {stage.id} {stage.name}
+            </span>
+          </span>
+        )}
+        {view.result && view.settled && (
           <div className="absolute inset-0 z-10 flex items-center justify-center overflow-y-auto bg-[#12110f]/60 p-3">
             <div
               aria-live="polite"
@@ -295,7 +349,7 @@ export function BattleScreen(props: BattleScreenProps) {
               </span>
               {view.result === "won" ? (
                 <>
-                  <Stars count={view.stars} className="size-9" />
+                  <Stars count={view.stars} className="size-9" reveal />
                   <span className={cn(MUTED, "text-xs")}>
                     失った耐久 {view.lost}
                     <br />
