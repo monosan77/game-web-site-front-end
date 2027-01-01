@@ -29,6 +29,8 @@ export type GameDefinition = {
   size: "compact" | "wide" | "full" | "screen";
   // 効果音があるか（ヘッダーに音のオン・オフボタンを出す。鳴らすときは _sound の設定に従う）
   sound?: boolean;
+  // BGM があるか（一時停止の画面に BGM のオン・オフを出す。流すのは _sound/bgm.ts の useBgm）
+  music?: boolean;
   // 盤面の下に出す操作説明
   controls: {
     pointer: string;

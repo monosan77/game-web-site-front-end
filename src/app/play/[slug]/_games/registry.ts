@@ -545,6 +545,7 @@ const GAMES: Record<string, GameDefinition> = {
     // 戦場を画面いっぱいに広げる（ドラッグで見る場所を動かす）
     size: "screen",
     sound: true,
+    music: true,
     controls: {
       pointer:
         "砲台をマップへドラッグして置く ・ マップのドラッグで移動 ・ ホイールで拡大 ・ 1〜8 で砲台を選ぶ ・ Q W E で必殺技 ・ N で次の波 ・ スペースで作戦タイム ・ P で一時停止",

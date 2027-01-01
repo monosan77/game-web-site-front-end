@@ -1,5 +1,6 @@
-import { Lock, Play, Star, TrendingUp, Undo2 } from "lucide-react";
+import { Lock, Music, Play, Star, TrendingUp, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { setMusicEnabled, useMusicEnabled } from "@/app/play/[slug]/_sound/soundSetting";
 import { Stars } from "@/app/play/[slug]/_games/outpost/BattleScreen";
 import { DIFFICULTIES, type DifficultyKey } from "@/app/play/[slug]/_games/outpost/constants";
 import { ENEMIES, type EnemyKind } from "@/app/play/[slug]/_games/outpost/enemies";
@@ -36,6 +37,7 @@ type StageMapProps = {
 export function StageMap(props: StageMapProps) {
   const { progress, stage, difficulty, snapshot, onStage, onDifficulty, onStart, onResume, onShop } = props;
   const free = freeStars(progress);
+  const music = useMusicEnabled();
   const enemies = [...new Set<EnemyKind>(stage.waves.flatMap((groups) => groups.map(({ kind }) => kind)))];
   const at = STAGES.indexOf(stage);
   const chapter = CHAPTERS.findIndex(({ stages }) => stages.includes(stage));
@@ -68,11 +70,26 @@ export function StageMap(props: StageMapProps) {
           </span>
           <button
             type="button"
+            data-testid="outpost-music"
+            aria-pressed={music}
+            aria-label="BGM"
+            onClick={() => setMusicEnabled(!music)}
+            className={cn(
+              PLAIN,
+              "flex size-11 shrink-0 flex-col items-center justify-center gap-px text-[10px] leading-none whitespace-nowrap",
+              music && "text-[#ffb45e] ring-[#e0671c]",
+            )}
+          >
+            <Music className="size-4" />
+            {music ? "BGM" : "オフ"}
+          </button>
+          <button
+            type="button"
             data-testid="outpost-shop-open"
             onClick={onShop}
-            className={cn(PLAIN, "relative flex h-11 items-center gap-1 px-4 text-sm")}
+            className={cn(PLAIN, "relative flex h-11 shrink-0 items-center gap-1 px-2.5 text-sm sm:px-4")}
           >
-            <TrendingUp className="size-4" />
+            <TrendingUp className="hidden size-4 sm:block" />
             基地の強化
             {free > 0 && (
               <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center bg-[#e0671c] px-1 text-xs text-[#16130f]">

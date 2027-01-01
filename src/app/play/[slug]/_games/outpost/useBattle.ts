@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { primeAudio } from "@/app/play/[slug]/_sound/audio";
+import { duckBgm } from "@/app/play/[slug]/_sound/bgm";
 import { COLS, ROWS, SPEEDS, STEP, type DifficultyKey } from "@/app/play/[slug]/_games/outpost/constants";
-import { ENEMIES } from "@/app/play/[slug]/_games/outpost/enemies";
+import { ENEMIES, type EnemyKind } from "@/app/play/[slug]/_games/outpost/enemies";
 import {
   bestSpot,
   build,
@@ -33,6 +34,7 @@ import {
   playDie,
   playFire,
   playJam,
+  playPick,
   playLeak,
   playLost,
   playRefuse,
@@ -67,8 +69,12 @@ export type BattleView = {
   nextIn: number | null;
   early: number;
   result: "won" | "lost" | null;
+  // 決着の場面を見せ終えて、結果の画面を出してよい
+  settled: boolean;
   stars: number;
   lost: number;
+  // 戦場にいる、いちばん体力の多いボス・中ボス。rate は残りの体力（%）
+  boss: { kind: EnemyKind; rate: number } | null;
   hold: boolean;
   speed: number;
   selected: { x: number; y: number } | null;
@@ -102,6 +108,7 @@ type Options = {
 
 // 画面と演出のためだけの状態
 type Extras = {
+  settled: boolean;
   selected: { x: number; y: number } | null;
   choice: TowerKind | null;
   aiming: SkillKey | null;
@@ -124,8 +131,24 @@ const EDGE = 44;
 const EDGE_SPEED = 320;
 
 const MAX_FRAME_DELTA = 0.1;
+// ボスを倒した瞬間だけ、ゆっくり見せる。続ける時間（秒。実際の時間）と速さ
+const SLOW_MOTION = { elite: 0.45, boss: 1.1 } as const;
+const SLOW_RATE = 0.25;
+// 決着から結果の画面を出すまで（秒）。最後の敵がボスなら、爆発を見せ終えるまで待つ
+const SETTLE = { normal: 0.7, elite: 1.3, boss: 2.3 } as const;
 
-function toView(battle: Battle, { selected, choice, aiming, hold, speed, dragging, hover }: Extras): BattleView {
+function bossOf(battle: Battle): BattleView["boss"] {
+  let top: Battle["enemies"][number] | null = null;
+  for (const enemy of battle.enemies) {
+    if (ENEMIES[enemy.kind].boss && (!top || enemy.maxHp > top.maxHp)) top = enemy;
+  }
+  return top && { kind: top.kind, rate: Math.max(1, Math.ceil((top.hp / top.maxHp) * 100)) };
+}
+
+function toView(
+  battle: Battle,
+  { settled, selected, choice, aiming, hold, speed, dragging, hover }: Extras,
+): BattleView {
   const tower = selected && towerAt(battle, selected.x, selected.y);
   return {
     gold: battle.gold,
@@ -135,8 +158,10 @@ function toView(battle: Battle, { selected, choice, aiming, hold, speed, draggin
     nextIn: battle.nextIn === null ? null : Math.ceil(battle.nextIn),
     early: earlyGold(battle),
     result: battle.result,
+    settled,
     stars: starsOf(battle),
     lost: battle.maxLives - battle.lives,
+    boss: bossOf(battle),
     hold,
     speed,
     selected,
@@ -180,6 +205,7 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
   const [initial] = useState(() => {
     const battle = createBattle(stage, difficulty, upgrades, snapshot);
     const extras: Extras = {
+      settled: false,
       selected: null,
       choice: null,
       aiming: null,
@@ -221,6 +247,10 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
     let last = performance.now();
     let frame = 0;
     let lost = false;
+    let slow = 0;
+    // 決着のあとで画面の向きが変わって作り直したときも、結果の画面を出す
+    let settleLeft: number | null = battleRef.current.result && !extrasRef.current.settled ? SETTLE.normal : null;
+    let settleTime: number = SETTLE.normal;
 
     const open = () => {
       lost = false;
@@ -247,11 +277,20 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
       if (event.type === "fire") playFire(event.kind);
       else if (event.type === "blast") playBlast();
       else if (event.type === "jam") playJam();
-      else if (event.type === "skill") playSkill(event.key);
-      else if (event.type === "block") {
+      else if (event.type === "skill") {
+        playSkill(event.key);
+        if (event.key === "strike") duckBgm(0.6);
+      } else if (event.type === "block") {
         if (event.broken) playShatter();
-      } else if (event.type === "die") playDie(Boolean(ENEMIES[event.kind].boss));
-      else if (event.type === "leak") playLeak();
+      } else if (event.type === "die") {
+        const { boss } = ENEMIES[event.kind];
+        playDie(Boolean(boss));
+        if (boss) {
+          slow = SLOW_MOTION[boss];
+          settleTime = SETTLE[boss];
+          duckBgm(boss === "boss" ? 1.6 : 0.7);
+        }
+      } else if (event.type === "leak") playLeak();
       else if (event.type === "wave") {
         playWave(stage.waves[event.index - 1].some(({ kind }) => ENEMIES[kind].boss));
         propsRef.current.onSave(battleRef.current.saved);
@@ -267,9 +306,12 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
           hover: false,
         };
         if (event.type === "won") {
-          playWon();
           propsRef.current.onWon(starsOf(battleRef.current));
-        } else playLost();
+          settleLeft = slow > 0 ? settleTime : SETTLE.normal;
+        } else {
+          playLost();
+          settleLeft = SETTLE.normal;
+        }
       }
     };
 
@@ -320,7 +362,8 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
       }
       const paused = propsRef.current.paused;
       if (!paused) followCarry(delta);
-      const moved = paused || hold ? 0 : delta * speed;
+      if (!paused) slow = Math.max(0, slow - delta);
+      const moved = paused || hold ? 0 : delta * (slow > 0 ? SLOW_RATE : speed);
       rest += moved;
       while (rest >= STEP) {
         rest -= STEP;
@@ -331,6 +374,11 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
       for (const event of events) {
         sound(event);
         sceneRef.current?.show(event);
+      }
+      if (settleLeft !== null && !paused && (settleLeft -= delta) <= 0) {
+        settleLeft = null;
+        extrasRef.current = { ...extrasRef.current, settled: true };
+        if (battle.result === "won") playWon(starsOf(battle));
       }
       sync();
       const { selected, choice } = extrasRef.current;
@@ -413,6 +461,7 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
       if (!cell) return clear();
       const same = selected?.x === cell.x && selected?.y === cell.y;
       if (towerAt(battle, cell.x, cell.y)) {
+        if (!same) playPick();
         change({ selected: same && !choice ? null : cell, choice: null, hover: false });
       } else if (!canBuildAt(battle, cell.x, cell.y)) {
         // 道や岩の上。砲台は選んだままにして、別のマスを選べるようにする
@@ -451,8 +500,10 @@ export function useBattle({ board: boardRef, confirm: confirmRef }: Refs, option
       if (battle.result || !stage.towers.includes(kind)) return;
       const { selected, choice } = extrasRef.current;
       const empty = selected && !towerAt(battle, selected.x, selected.y) ? selected : null;
-      if (choice !== kind) change({ choice: kind, selected: empty, aiming: null, hover: false });
-      else if (empty) buildChosen(kind);
+      if (choice !== kind) {
+        playPick();
+        change({ choice: kind, selected: empty, aiming: null, hover: false });
+      } else if (empty) buildChosen(kind);
       else clear();
     },
     [stage, change, clear, buildChosen],

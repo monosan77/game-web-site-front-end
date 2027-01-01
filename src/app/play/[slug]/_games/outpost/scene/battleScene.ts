@@ -41,6 +41,7 @@ import {
 } from "@/app/play/[slug]/_games/outpost/scene/space";
 import { createTerrain } from "@/app/play/[slug]/_games/outpost/scene/terrain";
 import { makePad, makeTower, MUZZLE } from "@/app/play/[slug]/_games/outpost/scene/towerModels";
+import { createWeather } from "@/app/play/[slug]/_games/outpost/scene/weather";
 import { createView, type Box } from "@/app/play/[slug]/_games/outpost/scene/view";
 import type { Stage } from "@/app/play/[slug]/_games/outpost/stages";
 import { TOWERS, type Branch, type TowerKind } from "@/app/play/[slug]/_games/outpost/towers";
@@ -98,6 +99,11 @@ const LEGS: Partial<Record<EnemyKind, number>> = {
   crucible: 2.8,
   overlord: 2.6,
 };
+const MAX_SCORCHES = 48;
+const SCORCH_TIME = 9;
+// 砲台が降りてくる時間・強くなったときにふくらむ時間（秒）
+const LAND_TIME = 0.24;
+const GROW_TIME = 0.35;
 const towerKey = (kind: TowerKind, level: number, branch: Branch | null) => `${kind}/${level}/${branch ?? ""}`;
 
 function selectionFrame() {
@@ -270,6 +276,23 @@ export function createBattleScene(
   let previewKind: TowerKind | null = null;
 
   const effects = createEffects(scene, glow);
+  const weather = createWeather(scene, glow, stage.mood, half);
+
+  // 爆発の焦げ跡。しばらく残り、縮んで消える
+  const scorches = new Instances(
+    new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: glow, color: "#0d0a08", transparent: true, opacity: 0.8, depthWrite: false }),
+    MAX_SCORCHES,
+    { order: 1 },
+  );
+  scene.add(scorches.mesh);
+  let scorched: { x: number; z: number; size: number; turn: number; until: number }[] = [];
+  const scorch = (x: number, z: number, size: number) => {
+    scorched.push({ x, z, size, turn: Math.random() * 6, until: time + SCORCH_TIME });
+    if (scorched.length > MAX_SCORCHES) scorched.shift();
+  };
+  // 少し遅れて起きる爆発（ボスが壊れるとき）
+  let pending: { at: number; run: () => void }[] = [];
   const texts = createCanvasEffects();
 
   // 奥と左右を流れる砂ぼこり
@@ -493,6 +516,7 @@ export function createBattleScene(
       effects.wave(x, 0.14, z, event.radius, event.stun ? "#7fd4ff" : "#ff9a4a");
       effects.burst(x, 0.2, z, "#ffb04a", 10, 2.6, 0.05);
       effects.smoke(x, 0.2, z, "#6b5a4d", 8, event.radius * 0.9);
+      if (!event.stun) scorch(x, z, event.radius * 1.5);
     } else if (event.type === "frost" || event.type === "aura") {
       const { x, z } = toGround(event.at, swap);
       effects.wave(
@@ -522,6 +546,23 @@ export function createBattleScene(
       if (boss) {
         effects.wave(x, 0.2, z, 4 * k, "#ff8a3a", 0.8);
         shake(texts, 0.3 * k, 0.6);
+        scorch(x, z, 4 * k);
+        // 続けて何度か爆発し、最後に大きくはじける
+        const blasts = boss === "boss" ? 6 : 3;
+        for (let i = 1; i <= blasts; i++) {
+          pending.push({
+            at: time + i * 0.11,
+            run: () => {
+              const last = i === blasts;
+              const [dx, dz] = last ? [0, 0] : [(Math.random() - 0.5) * 1.8 * k, (Math.random() - 0.5) * 1.8 * k];
+              effects.flash(x + dx, y, z + dz, last ? 9 * k : 3, last ? "#fff0d0" : "#ffb04a", last ? 0.5 : 0.2);
+              effects.burst(x + dx, y, z + dz, "#ffc46a", last ? 30 : 10, last ? 5 * k : 2.6, 0.07);
+              if (!last) return;
+              effects.wave(x, 0.25, z, 7 * k, "#ffd9a0", 1);
+              shake(texts, 0.34 * k, 0.5);
+            },
+          });
+        }
       }
       popup(x, y + 0.3, z, `+${event.gold}`, { color: "#ffd98a", size: boss ? 24 : 13 });
     } else if (event.type === "heal") {
@@ -558,6 +599,7 @@ export function createBattleScene(
         effects.burst(x, 0.3, z, "#ffb04a", 44, 4.4, 0.08);
         effects.smoke(x, 0.2, z, "#5d5148", 26, event.radius * 1.1, 0.24);
         shake(texts, 0.26, 0.5);
+        scorch(x, z, event.radius * 2.4);
       } else {
         const color = event.key === "pulse" ? "#6fd0ff" : "#ff9a3c";
         for (const [radius, life] of [
@@ -577,6 +619,30 @@ export function createBattleScene(
     }
   };
 
+  // 置いた・強くした時刻（止めているあいだも進む時計で数える）
+  const towerLook = new WeakMap<Tower, { level: number; branch: Branch | null; built: number; grown: number }>();
+  let opened = false;
+  const lookOf = (tower: Tower, moved: number) => {
+    let seen = towerLook.get(tower);
+    if (!seen) {
+      // 途中から再開したときの砲台は、はじめから立っている
+      seen = { level: tower.level, branch: tower.branch, built: opened ? clock : -9, grown: -9 };
+      towerLook.set(tower, seen);
+    } else if (seen.level !== tower.level || seen.branch !== tower.branch) {
+      const { x, z } = toGround(tower, swap);
+      const evolved = seen.branch !== tower.branch;
+      Object.assign(seen, { level: tower.level, branch: tower.branch, grown: clock });
+      const color = evolved ? "#ffe0a0" : "#ffb45e";
+      // 止めているあいだは火花が進まないので、ふくらむ動きだけにする
+      if (moved === 0) return seen;
+      effects.wave(x, 0.2, z, evolved ? 1.7 : 0.95, color, evolved ? 0.7 : 0.45);
+      effects.flash(x, 0.6, z, evolved ? 4.2 : 2.2, color, evolved ? 0.5 : 0.28);
+      effects.burst(x, 0.5, z, color, evolved ? 22 : 9, evolved ? 2.6 : 1.7, 0.04);
+      if (evolved) effects.beam(new THREE.Vector3(x, 0.1, z), new THREE.Vector3(x, 7, z), "strike", 0.45);
+    }
+    return seen;
+  };
+
   const drawTowers = (battle: Battle, moved: number) => {
     for (const layer of [...pads, ...bodies.values(), marks]) layer.clear();
     for (const tower of battle.towers) {
@@ -590,14 +656,24 @@ export function createBattleScene(
       const kick =
         (recoil / 0.18) *
         (({ howitzer: 0.11, lance: 0.13, launcher: 0.06, gun: 0.05 } as Partial<Record<TowerKind, number>>)[kind] ?? 0);
+      const seen = lookOf(tower, moved);
+      // 上から降ろして据え付ける。着いたら土ぼこりが立つ
+      const fall = Math.max(0, 1 - (clock - seen.built) / LAND_TIME);
+      if (fall === 0 && seen.built > 0 && moved > 0) {
+        seen.built = -9;
+        effects.smoke(at.x, 0.08, at.z, look.ground, 9, 1, 0.1);
+        effects.wave(at.x, 0.13, at.z, 0.8, "#ffe0b8", 0.3);
+      }
+      const grow = Math.max(0, 1 - (clock - seen.grown) / GROW_TIME);
       pads[(branch ? 4 : level) - 1].add({ ...at, y: 0, scale: TOWER_SCALE });
       bodyOf(kind, level, branch).add({
         x: at.x - Math.sin(heading) * kick,
         z: at.z - Math.cos(heading) * kick,
-        y: 0,
+        y: fall * 1.5,
         ry: heading,
-        scale: TOWER_SCALE,
+        scale: TOWER_SCALE * (1 + 0.24 * Math.sin(grow * Math.PI)),
       });
+      if (fall > 0) continue;
       if (kind === "cooler" || kind === "coil") {
         const color =
           kind === "cooler" ? (branch === "b" ? "#6f7fff" : "#38b8d8") : branch === "b" ? "#ff5a1e" : "#ffae5a";
@@ -882,6 +958,11 @@ export function createBattleScene(
     clock += delta;
     hurt += moved;
     effects.update(Math.min(moved, 0.1));
+    if (pending.length > 0) {
+      const due = pending.filter(({ at }) => at <= time);
+      pending = pending.filter(({ at }) => at > time);
+      for (const { run } of due) run();
+    }
     updateCanvasEffects(texts, moved > 0 ? Math.min(delta * 2, moved) : 0);
     view.step(delta);
     const moving = moveWindow();
@@ -896,7 +977,13 @@ export function createBattleScene(
     effects.halos.clear();
     for (const { x, y, z, size } of lights) effects.halos.face(x, y, z, size, camera, "#ffcf8f", 0.5 * look.lamp[1]);
     if (hurt < 0.6) effects.halos.face(base.x, 0.7, base.z + 0.3, 4.5, camera, "#ff3a22", 1 - hurt / 0.6);
+    scorches.clear();
+    scorched = scorched.filter(({ until }) => until > time);
+    for (const { x, z, size, turn, until } of scorched) {
+      scorches.add({ x, z, y: 0.085, ry: turn, scale: size * Math.min(1, (until - time) / 2.5) });
+    }
     drawTowers(battle, moved);
+    opened = true;
     drawEnemies(battle, moved);
     drawShots(battle, moved);
     drawSelection(state);
@@ -906,6 +993,7 @@ export function createBattleScene(
       const x = ((cloud.x + time * cloud.speed) % (drift * 2)) - drift;
       dust.face(x, cloud.y, cloud.z, cloud.size, camera, "#ffffff", 1, cloud.tall);
     }
+    weather.draw(clock, camera, quality >= 2);
     renderer.render(scene, camera);
     drawOverlay(battle);
     if (!moving && !reported) {

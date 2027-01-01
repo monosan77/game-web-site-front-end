@@ -1,8 +1,9 @@
 // 第七採掘基地の効果音。荒野の採掘基地の攻防戦。機関砲、榴弾砲、噴き出す冷気、放電と、警報・鉄の響き。
 // ほかのゲームと似た音にならないよう、楽器・音階・素材はこのゲーム専用にする。効果音のオン・オフ設定に従う
-import { glide, strike, sweep, tone, type Note } from "@/app/play/[slug]/_sound/instruments";
+import { fm, glide, strike, sweep, tone, type Note } from "@/app/play/[slug]/_sound/instruments";
 import { openChannel, type Channel } from "@/app/play/[slug]/_sound/mixer";
 import { notes, refuse } from "@/app/play/[slug]/_sound/phrases";
+import { STAR_DELAY, STAR_STEP } from "@/app/play/[slug]/_games/outpost/constants";
 import type { SkillKey } from "@/app/play/[slug]/_games/outpost/skills";
 import type { TowerKind } from "@/app/play/[slug]/_games/outpost/towers";
 
@@ -185,6 +186,34 @@ export function playSell() {
   clank(channel, { frequency: 300, delay: 0.09, volume: 0.09 });
 }
 
+// 砲台を選ぶ・ステージを選ぶ。小さなスイッチの音
+export function playPick() {
+  const channel = openChannel({ space: "outdoor", reverb: 0.06 });
+  if (!channel) return;
+  clank(channel, { frequency: 880, volume: 0.035 });
+  glide(channel, { from: 420, to: 260, duration: 0.03, volume: 0.06 });
+}
+
+// 基地を強化する。ボルトを締めて、動力が入る
+export function playBuy() {
+  const channel = openChannel({ space: "outdoor", reverb: 0.2 });
+  if (!channel) return;
+  [0, 0.07, 0.14].forEach((delay, i) => clank(channel, { frequency: 440 + i * 90, delay, volume: 0.06 }));
+  siren(channel, { frequency: 147, delay: 0.18, volume: 0.045 }, 0.22, 294);
+  fm(channel, { frequency: 587, delay: 0.38, volume: 0.07, ratio: 3.5, index: 1, decay: 0.9 });
+}
+
+// 出撃。格納庫の扉が開く
+export function playDeploy() {
+  const channel = openChannel({ space: "outdoor", reverb: 0.4 });
+  if (!channel) return;
+  clank(channel, { frequency: 210, volume: 0.12 });
+  sweep(channel, { filter: "lowpass", from: 300, to: 1300, duration: 0.7, volume: 0.12, attack: 0.2 });
+  notes("D2 A2 D3").forEach((frequency, i) =>
+    lowBrass(channel, { frequency, delay: 0.12 + i * 0.13, volume: 0.1 }, i === 2 ? 0.8 : 0.16),
+  );
+}
+
 export function playRefuse() {
   const channel = openChannel();
   if (channel) refuse(channel);
@@ -217,8 +246,8 @@ export function playLeak() {
   sweep(channel, { filter: "lowpass", from: 1100, to: 140, duration: 0.25, volume: 0.2 });
 }
 
-// 守りきった。低い金管が一段ずつ上がり、鉄の響きで締める
-export function playWon() {
+// 守りきった。低い金管が一段ずつ上がり、鉄の響きで締める。続けて、もらった★の数だけ、鐘を打つ（結果の★が出るのに合わせる）
+export function playWon(stars: number) {
   const channel = openChannel({ space: "outdoor", reverb: 0.4 });
   if (!channel) return;
   const melody = notes("D3 A3 G3 D4");
@@ -229,6 +258,13 @@ export function playWon() {
   });
   for (const frequency of notes("F#4 A4")) lowBrass(channel, { frequency, delay: 1.08, volume: 0.05 }, 1.3);
   clank(channel, { frequency: 220, delay: 1.08, volume: 0.12 });
+  notes("D5 F#5 A5")
+    .slice(0, stars)
+    .forEach((frequency, i) => {
+      const delay = STAR_DELAY + i * STAR_STEP;
+      fm(channel, { frequency, delay, volume: 0.1, ratio: 3.5, index: 1.2, decay: 1.3 });
+      clank(channel, { frequency: frequency / 2, delay, volume: 0.05 });
+    });
 }
 
 // 守りきれなかった。動力が落ちていく

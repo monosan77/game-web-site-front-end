@@ -197,7 +197,14 @@ export function GamePlayView({ slug, title, nextGameCandidates }: GamePlayViewPr
               paused={pause.paused}
               onRankedChange={setRanked}
             />
-            {pause.paused && <PauseOverlay onResume={pause.toggle} keyLabel={pauseKeys.label} square={fillsScreen} />}
+            {pause.paused && (
+              <PauseOverlay
+                onResume={pause.toggle}
+                keyLabel={pauseKeys.label}
+                square={fillsScreen}
+                music={game.music}
+              />
+            )}
           </div>
           {/* 本体はあとから読み込まれる。先に出すと、本体が出たときに下へ押されて画面がずれるため、本体が出るまで隠す
               （読み込み中の本体の場所には、React が置く template だけがある。盤面の大きさを測るゲームは data-measuring で知らせる） */}

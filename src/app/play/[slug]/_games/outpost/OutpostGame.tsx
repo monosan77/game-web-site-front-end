@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useState, type ReactNode } from "react";
 import { primeAudio } from "@/app/play/[slug]/_sound/audio";
+import { useBgm } from "@/app/play/[slug]/_sound/bgm";
 import type { GameProps } from "@/app/play/[slug]/_games/types";
 import { useStoredState } from "@/app/play/[slug]/_hooks/useStoredState";
 import { BattleScreen, nextStageOf } from "@/app/play/[slug]/_games/outpost/BattleScreen";
 import type { DifficultyKey } from "@/app/play/[slug]/_games/outpost/constants";
 import type { Snapshot } from "@/app/play/[slug]/_games/outpost/logic";
+import { BASE_SONG } from "@/app/play/[slug]/_games/outpost/music";
 import {
   BATTLE_KEY,
   EMPTY_PROGRESS,
@@ -16,6 +18,7 @@ import {
   recordStars,
   type Progress,
 } from "@/app/play/[slug]/_games/outpost/progress";
+import { playBuy, playDeploy, playPick } from "@/app/play/[slug]/_games/outpost/sounds";
 import { StageMap } from "@/app/play/[slug]/_games/outpost/StageMap";
 import { STAGES, type Stage } from "@/app/play/[slug]/_games/outpost/stages";
 import { UpgradeShop } from "@/app/play/[slug]/_games/outpost/UpgradeShop";
@@ -44,6 +47,7 @@ export function OutpostGame({ paused, onRankedChange }: GameProps) {
     setDifficulty(nextDifficulty);
     setFight((prev) => ({ id: (prev?.id ?? 0) + 1, stage: nextStage, difficulty: nextDifficulty, snapshot }));
     setScreen("battle");
+    playDeploy();
   };
 
   const handleWon = useCallback(
@@ -73,13 +77,20 @@ export function OutpostGame({ paused, onRankedChange }: GameProps) {
   }
 
   return (
-    <div className="flex h-full w-full flex-col overflow-y-auto bg-[#1b1a18]">
+    <BaseMusic paused={paused}>
       <div className="mx-auto w-full max-w-[720px] pb-[env(safe-area-inset-bottom)] sm:my-auto">
         {screen === "shop" ? (
           <UpgradeShop
             progress={progress}
-            onChange={(upgrades) => setProgress((prev) => ({ ...prev, upgrades }))}
-            onBack={() => setScreen("map")}
+            onChange={(upgrades) => {
+              primeAudio();
+              playBuy();
+              setProgress((prev) => ({ ...prev, upgrades }));
+            }}
+            onBack={() => {
+              playPick();
+              setScreen("map");
+            }}
           />
         ) : (
           <StageMap
@@ -87,17 +98,35 @@ export function OutpostGame({ paused, onRankedChange }: GameProps) {
             stage={stage}
             difficulty={difficulty}
             snapshot={saved}
-            onStage={setStage}
-            onDifficulty={setDifficulty}
+            onStage={(next) => {
+              primeAudio();
+              playPick();
+              setStage(next);
+            }}
+            onDifficulty={(next) => {
+              primeAudio();
+              playPick();
+              setDifficulty(next);
+            }}
             onStart={() => begin(stage, difficulty, null)}
             onResume={() => {
               const resumed = saved && STAGES.find(({ id }) => id === saved.stageId);
               if (resumed) begin(resumed, saved.difficulty, saved);
             }}
-            onShop={() => setScreen("shop")}
+            onShop={() => {
+              primeAudio();
+              playPick();
+              setScreen("shop");
+            }}
           />
         )}
       </div>
-    </div>
+    </BaseMusic>
   );
+}
+
+// 地図と強化の画面の土台。開いているあいだ、基地の曲を流す
+function BaseMusic({ paused, children }: { paused: boolean; children: ReactNode }) {
+  useBgm(BASE_SONG, 0, paused);
+  return <div className="flex h-full w-full flex-col overflow-y-auto bg-[#1b1a18]">{children}</div>;
 }

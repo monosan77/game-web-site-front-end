@@ -115,3 +115,20 @@ export function openChannel({ space = "hall", reverb = 0.2, pan = 0 }: ChannelOp
   output.connect(send).connect(reverbOf(ctx, mixer, space));
   return { ctx, output, now: ctx.currentTime };
 }
+
+// BGM の出口。効果音と同じ残響・音割れ防止に通す。output の音量で、曲ごとに入れ替える。鳴らし終えたら close で外す
+export function openMusicBus(ctx: AudioContext, space: Space, reverb: number) {
+  const mixer = mixerOf(ctx);
+  const output = ctx.createGain();
+  const send = ctx.createGain();
+  send.gain.value = reverb;
+  output.connect(mixer.dry);
+  output.connect(send).connect(reverbOf(ctx, mixer, space));
+  return {
+    output,
+    close: () => {
+      output.disconnect();
+      send.disconnect();
+    },
+  };
+}
