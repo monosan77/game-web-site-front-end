@@ -3,15 +3,17 @@ import { ENEMIES } from "@/app/play/[slug]/_games/outpost/enemies";
 import type { BattleEvent } from "@/app/play/[slug]/_games/outpost/logic";
 import { songFor } from "@/app/play/[slug]/_games/outpost/music";
 import * as sounds from "@/app/play/[slug]/_games/outpost/sounds";
-import { primeAudio } from "@/app/play/[slug]/_sound/audio";
+import { playTone, primeAudio } from "@/app/play/[slug]/_sound/audio";
 import { openMusicBus } from "@/app/play/[slug]/_sound/mixer";
 
+// 曲の切りかえ。at は秒。boss はボスの曲、ほかは章の曲。level は盛り上がり（0〜2）
+type Track = { at: number; chapter?: number; boss?: boolean; level?: 0 | 1 | 2 };
 type Entry = { t: number; event: BattleEvent | { type: "act"; sound: string } };
 const RATE = 44100;
 const MUSIC = 0.72;
 
 Object.assign(window, {
-  renderSound: async (log: Entry[], play: number, total: number) => {
+  renderSound: async (log: Entry[], play: number, total: number, tracks: Track[] = [{ at: 0, boss: true }]) => {
     const ctx = new OfflineAudioContext(2, Math.ceil(total * RATE), RATE);
     let now = 0;
     Object.defineProperty(ctx, "currentTime", { get: () => now });
@@ -23,13 +25,27 @@ Object.assign(window, {
     });
     primeAudio();
 
-    const song = songFor({ chapter: 0, wave: 1, waves: 1, boss: "boss", over: false }).song!;
-    const bus = openMusicBus(ctx as unknown as AudioContext, song.space, song.reverb);
-    bus.output.gain.setValueAtTime(MUSIC, 0);
-    const six = 60 / song.bpm / 4;
-    for (let i = 0; i * six < play - 0.01; i++) {
-      song.play({ ctx: ctx as unknown as AudioContext, output: bus.output, now: i * six + 0.005 }, i, six, 2);
-    }
+    const buses: { bus: ReturnType<typeof openMusicBus>; at: number; end: number }[] = [];
+    tracks.forEach(({ at, chapter = 0, boss, level = boss ? 2 : 1 }, n) => {
+      const { song } = songFor({ chapter, wave: 1, waves: 2, boss: boss ? "boss" : null, over: false } as Parameters<typeof songFor>[0]);
+      if (!song) return;
+      const end = tracks[n + 1]?.at ?? play;
+      const bus = openMusicBus(ctx as unknown as AudioContext, song.space, song.reverb);
+      bus.output.gain.setValueAtTime(MUSIC, 0);
+      bus.output.gain.setTargetAtTime(0, end, 0.12);
+      buses.push({ bus, at, end });
+      const six = 60 / song.bpm / 4;
+      for (let i = 0; at + i * six < end - 0.01; i++) {
+        song.play({ ctx: ctx as unknown as AudioContext, output: bus.output, now: at + i * six + 0.005 }, i, six, level);
+      }
+    });
+    // 爆発や結果の音を聞かせるため、曲を少し下げる
+    const duck = (t: number, back: number) => {
+      const now = buses.find(({ at, end }) => t >= at && t < end);
+      if (!now) return;
+      now.bus.output.gain.setTargetAtTime(MUSIC * 0.3, t, 0.04);
+      if (t + back < now.end) now.bus.output.gain.setTargetAtTime(MUSIC, t + back, 0.3);
+    };
     for (const { t, event } of log) {
       now = t;
       if (event.type === "fire") sounds.playFire(event.kind);
@@ -39,19 +55,23 @@ Object.assign(window, {
       else if (event.type === "die") {
         const { boss } = ENEMIES[event.kind];
         sounds.playDie(Boolean(boss));
-        if (boss) {
-          // 爆発を聞かせるため、曲を少し下げる
-          bus.output.gain.setTargetAtTime(MUSIC * 0.3, t, 0.04);
-          bus.output.gain.setTargetAtTime(MUSIC, t + 1, 0.3);
-        }
+        if (boss) duck(t, 1);
+      } else if (event.type === "leak") sounds.playLeak();
+      else if (event.type === "won") {
+        duck(t, 1.6);
+        sounds.playWon(0);
+      } else if (event.type === "lost") {
+        duck(t, 2);
+        sounds.playLost();
       } else if (event.type === "act") {
         if (event.sound === "build") sounds.playBuild();
+        else if (event.sound === "tick") playTone(ctx as unknown as AudioContext, { frequency: 880, at: t, duration: 0.09, volume: 0.22, type: "triangle" });
+        else if (event.sound === "right") sounds.playWon(0);
+        else if (event.sound === "wrong") sounds.playRefuse();
         else sounds.playUpgrade(event.sound === "evolve");
       }
     }
     // 最後の画面: 曲を止めて、守りきったときの音で締める
-    bus.output.gain.cancelScheduledValues(play);
-    bus.output.gain.setTargetAtTime(0, play, 0.12);
     now = play;
     sounds.playWon(total - play > 3 ? 3 : 0);
 

@@ -28,10 +28,24 @@ export type Scene = {
   name: string;
   length: number;
   battle: () => Battle;
-  camera: (t: number, battle: Battle) => Shot;
+  // ないときは、ゲームと同じく、盤全体を斜め上から見る
+  camera?: (t: number, battle: Battle) => Shot;
   acts?: Act[];
   // ゲームの進む速さ（見せ場でゆっくりにする）
   speed?: (t: number, battle: Battle) => number;
+  // ゲームの時間が 1/60 秒進むたびに呼ぶ（記録どおりに操作するなど）
+  tick?: (battle: Battle, note: (sound: NonNullable<Act["sound"]>) => void) => void;
+  // 画面の大きさ（既定 540×960）・横長の盤・ゲームと同じ見え方のときに空けておくふち
+  size?: [number, number];
+  swap?: boolean;
+  insets?: { left: number; top: number; right: number; bottom: number };
+  // 射程の輪を出すマス・名札を付けるマス
+  select?: (t: number) => { x: number; y: number } | null;
+  marks?: [x: number, y: number, label: string][];
+  // 場面の進み具合で変わる名札（置いた・進化した砲台の名前など）
+  tags?: (battle: Battle, t: number) => [x: number, y: number, label: string][];
+  // 画面に出す、倒した数
+  count?: (battle: Battle, kills: number) => number;
 };
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
