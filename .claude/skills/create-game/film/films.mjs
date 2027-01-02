@@ -1,6 +1,7 @@
 // 第七採掘基地の動画の一覧。render-film.mjs に名前を渡して選ぶ
 // 似た動画が並ばないよう、1本ごとに、型（宣伝・検証・比較・クイズ・大群・攻略）と、画面の作り・曲・字幕の出し方を変えている
 // 字幕の中の数字や勝ち負けは、ゲームのルールで本当に試した結果（plays.json・play-scenes.ts）。ゲームの強さを調整したら、試し直す
+import { readFileSync } from "node:fs";
 import * as trailer from "./outpost-film.mjs";
 
 const SHORT = [{ suffix: "-shorts", end: 1.9, brand: "top" }];
@@ -143,4 +144,26 @@ const guide = {
   versions: [{ suffix: "", end: 5, brand: "none" }],
 };
 
-export const films = { trailer, gun, place, quiz, swarm, guide };
+// 1章の解説実況（横向き・声つき）。ステージごとに書き出して、join-film.mjs で1本につなぐ。台本は chapter1-script.mjs
+const chapter = JSON.parse(readFileSync(new URL("./chapter1.json", import.meta.url), "utf8"));
+const SONGS = { op: [{ boss: true }], "1-1": [{ chapter: 0 }], "1-2": [{ chapter: 1 }], "1-3": [{ chapter: 2 }], "1-4": [{ chapter: 3 }], "1-5": [{ chapter: 0 }, { at: 4, boss: true }] };
+export const talks = Object.fromEntries(
+  chapter.films.map(({ id, name, scenes }, n) => [
+    `talk-${id}`,
+    {
+      slug: `outpost-defense-chapter1-${n}`,
+      size: [960, 540],
+      beat: 1,
+      order: scenes.map((scene) => scene.name),
+      background: { scene: scenes[0].name, frame: 40 },
+      talk: { id, name, scenes, voices: chapter.voices },
+      music: SONGS[id].map(({ at = 0, ...song }) => ({ scene: scenes[at].name, ...song })),
+      results: { won: "クリア！", lost: "敗北…" },
+      captions: [],
+      credit: "声: VOICEVOX:ずんだもん / VOICEVOX:四国めたん",
+      versions: [{ suffix: "", end: n === chapter.films.length - 1 ? 5 : 0, brand: "none" }],
+    },
+  ]),
+);
+
+export const films = { trailer, gun, place, quiz, swarm, guide, ...talks };

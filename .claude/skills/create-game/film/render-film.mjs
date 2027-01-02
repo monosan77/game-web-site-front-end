@@ -128,11 +128,32 @@ if (mode === "scenes") {
 
       const out = path.join(third, `${film.slug}${version.suffix}.mp4`);
       const fade = Math.min(1.2, version.end * 0.4);
+      // 実況の声を、話す時刻に並べて1本にする（<作業フォルダ>/voice に voice.mjs の wav を置いておく）
+      const talk = film.talk && path.join(work, `voice-${film.slug}.raw`);
+      if (talk) {
+        const pcm = new Int16Array(Math.ceil(total * 24000));
+        for (const { name, lines } of film.talk.scenes) {
+          for (const { t, file } of lines) {
+            const wav = readFileSync(path.join(work, "voice", file));
+            pcm.set(new Int16Array(wav.buffer.slice(wav.byteOffset + 44, wav.byteOffset + wav.length)), Math.round((starts[name] + t) * 24000));
+          }
+        }
+        writeFileSync(talk, Buffer.from(pcm.buffer));
+      }
       const encoder = spawn(ffmpeg, [
         "-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", String(FPS), "-i", "pipe:0",
         "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", wav,
+        ...(talk ? ["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", talk] : []),
         "-c:v", "libx264", "-preset", "medium", "-crf", "29", "-maxrate", "3.6M", "-bufsize", "7M", "-pix_fmt", "yuv420p",
-        "-af", `loudnorm=I=${LOUDNESS}:TP=-1.5:LRA=11,afade=t=out:st=${(total - fade).toFixed(3)}:d=${fade}`,
+        ...(talk
+          ? // 声をはっきり聞かせるため、曲と効果音は下げ、話しているあいだはさらに下げる
+            [
+              "-filter_complex",
+              `[1:a]loudnorm=I=-27:TP=-8:LRA=9,aresample=44100[g];[2:a]loudnorm=I=-17:TP=-2:LRA=9,aresample=44100,pan=stereo|c0=c0|c1=c0,asplit[v][key];` +
+                `[g][key]sidechaincompress=threshold=0.02:ratio=3:attack=30:release=450[low];[low][v]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.84${version.end ? `,afade=t=out:st=${(total - fade).toFixed(3)}:d=${fade}` : ""}[a]`,
+              "-map", "0:v", "-map", "[a]",
+            ]
+          : ["-af", `loudnorm=I=${LOUDNESS}:TP=-1.5:LRA=11,afade=t=out:st=${(total - fade).toFixed(3)}:d=${fade}`]),
         "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-t", total.toFixed(3), "-movflags", "+faststart", out,
       ], { stdio: ["pipe", "ignore", "inherit"] });
       const done = new Promise((resolve) => encoder.on("close", resolve));

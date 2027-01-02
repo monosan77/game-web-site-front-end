@@ -92,7 +92,7 @@ window.film = {
       }
       const rate = scene.speed?.(t, battle) ?? 1;
       const moved = rate / FPS;
-      if (scene.tick && rate >= 0.5) {
+      if (scene.tick && rate > 0) {
         // 記録と同じ結果になるよう、ゲームと同じ 1/60 秒ずつ進める
         for (rest += moved; rest >= 1 / 60 - 1e-9; rest -= 1 / 60) {
           step(battle, 1 / 60);
@@ -115,7 +115,7 @@ window.film = {
         result: battle.result,
         kills: scene.count?.(battle, kills) ?? kills,
         boss: boss ? boss.hp / boss.maxHp : null,
-        marks: (scene.marks ?? []).map(([x, y, label]) => ({ ...stage.where({ x, y }), label, on: battle.towers.some((o) => o.x === x && o.y === y) })),
+        marks: [...(scene.marks ?? []), ...(scene.tags?.(battle, t) ?? [])].map(([x, y, label]) => ({ ...stage.where({ x, y }), label, on: battle.towers.some((o) => o.x === x && o.y === y) })),
       });
       t += 1 / FPS;
       if (!shoot) return null;

@@ -293,6 +293,31 @@ node render-film.mjs film trailer <スクラッチパッド>/film <スクラッ�
 - 攻略は横長（`size: [960, 540]`）。ゲームの横長の画面と同じく盤を寝かせ、右に説明を出す。3分以内でも、横長ならショートにはならない
 - 1本 11MB ほど（動きが激しく、これより小さくすると粗くなる）
 
+#### 声つきの解説実況（横長）
+
+1章を通す実況は、台本 → 声 → 映像 → つなぐ、の順に作る。**話の長さに映像の速さを合わせる**ので、台本を直したら声から作り直す。
+
+| ファイル | 内容 |
+| --- | --- |
+| `film/chapter1-script.mjs` | 台本。場面ごとに、ゲームの何秒から何秒までを、だれがどう話すか。右の欄の説明もここ |
+| `film/voice.mjs` | VOICEVOX で声を作り、時刻の表（`film/chapter1.json`）を書き出す。読み間違いは `READ` でかなにする |
+| `film/join-film.mjs` | ステージごとの動画を1本につなぎ、説明文に貼る目次を出す |
+
+```bash
+# 声のエンジン（クラウドでは dockerd を先に起動する）
+docker run -d --name vv -p 127.0.0.1:50021:50021 voicevox/voicevox_engine:cpu-latest
+node voice.mjs <作業フォルダ>/voice
+# 動画の名前は talk-op・talk-1-1 〜 talk-1-5。場面の名前は chapter1.json の name
+node render-film.mjs scenes talk-1-1 <作業フォルダ> 1-1-0
+node render-film.mjs stills talk-1-1 <作業フォルダ> <静止画のフォルダ>
+node render-film.mjs film talk-1-1 <作業フォルダ> <ステージごとの動画のフォルダ>
+node join-film.mjs <ステージごとの動画のフォルダ> <出力する mp4>
+```
+
+- 声を使った動画には、動画の中と説明文に「VOICEVOX:ずんだもん」「VOICEVOX:四国めたん」と書く（利用の条件）
+- 話すことは、記録を再生して確かめた事実だけにする（砲台の数・何波か・残り耐久）。読みは `audio_query` の `kana` で全部確かめる。抑揚は聴いてもらって直す
+- 4つ同時に描いて、8分の動画で35分ほどかかる
+
 ### 置く・渡す
 
 ```bash

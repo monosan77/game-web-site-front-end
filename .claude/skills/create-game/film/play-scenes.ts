@@ -1,5 +1,6 @@
 // 対戦の記録（plays.json）を、そのとおりの時刻に操作して再生する場面。結果は、ゲームのルールで本当に試したもの。
 // 1-3・1-5 の記録は「ふつう」・永久強化なし。攻略・検証・比較の動画で使う
+import chapter from "./chapter1.json";
 import plays from "./plays.json";
 import type { Scene, Shot } from "./outpost-scenes";
 import {
@@ -14,7 +15,7 @@ import {
   type Battle,
 } from "@/app/play/[slug]/_games/outpost/logic";
 import { STAGES } from "@/app/play/[slug]/_games/outpost/stages";
-import type { Branch, TowerKind } from "@/app/play/[slug]/_games/outpost/towers";
+import { TOWERS, type Branch, type TowerKind } from "@/app/play/[slug]/_games/outpost/towers";
 
 type Play = keyof typeof plays;
 type Entry = [number, string, number, number, string?];
@@ -36,7 +37,7 @@ function follow(battle: Battle, note?: (sound: "build" | "upgrade" | "evolve") =
   }
 }
 
-type Options = Partial<Pick<Scene, "camera" | "select" | "marks" | "acts">> & {
+type Options = Partial<Pick<Scene, "camera" | "select" | "marks" | "acts" | "tags">> & {
   from: number;
   length: number;
   speed?: number | ((t: number) => number);
@@ -292,4 +293,55 @@ const GUIDE: Scene[] = [
   }),
 ];
 
-export const PLAY_SCENES: Scene[] = [...GUN_ONLY, ...PLACE, ...QUIZ, SWARM, ...GUIDE];
+// --- 1章の解説実況（横向き）。台本（chapter1-script.mjs）と声の長さから作った時刻の表（chapter1.json）のとおりに進める
+type Talk = {
+  name: string;
+  play: string;
+  from: number;
+  length: number;
+  close?: string;
+  start: number | null;
+  runs: { until: number; rate: number }[];
+  places: { t: number; count: number }[];
+};
+// 敵を近くで追うカメラ。倒したあとは、倒した場所を映し続ける
+const chase = (kind: string, sight: { x: number; z: number }) => (t: number, battle: Battle) => {
+  const target = battle.enemies.find((enemy) => enemy.kind === kind);
+  const large = kind === "fortress";
+  if (target) [sight.x, sight.z] = [target.y - 5, target.x - 4];
+  const look: [number, number, number] = [sight.x - 0.3, large ? 0.9 : kind === "gunship" ? 1.1 : 0.3, sight.z];
+  return around(look, 0.85 - t * 0.09, large ? 1.7 : 2.1, large ? 5 : 4.2, 42);
+};
+const talk = ({ name, play, from, length, close, start, runs, places }: Talk): Scene => {
+  // 置いた・進化した砲台の名前を、しばらく出す
+  const seen = new Map<string, { label: string; t: number }>();
+  const known = new Map<number, string>();
+  return replay(name, play as Play, {
+    swap: true,
+    size: close ? [960, 540] : [664, 456],
+    insets: { left: 4, right: 40, top: 14, bottom: 6 },
+    from,
+    length,
+    speed: (t) => (runs.find(({ until }) => t < until - 1e-6) ?? runs[runs.length - 1]).rate,
+    camera: close ? chase(close, { x: 0, z: 0 }) : undefined,
+    acts: [
+      ...places.map(({ t, count }) => ({ t, run: (battle: Battle) => follow(battle, undefined, count), sound: "build" as const })),
+      ...(start === null ? [] : [{ t: start, run: (battle: Battle) => void callWave(battle) }]),
+    ],
+    tags: (battle, t) => {
+      if (close) return [];
+      for (const { id, x, y, kind, branch } of battle.towers) {
+        const label = branch ? TOWERS[kind].evolutions[branch].name : TOWERS[kind].name;
+        if (known.get(id) === label) continue;
+        known.set(id, label);
+        // 途中から映す場面の、はじめからある砲台には付けない
+        if (t > 0.05) seen.set(`${x},${y}`, { label, t });
+      }
+      return [...seen].filter(([, tag]) => t - tag.t < 2.6).map(([at, { label }]) => [...at.split(",").map(Number), label] as [number, number, string]);
+    },
+  });
+};
+
+export const PLAY_SCENES: Scene[] = [
+  ...(chapter.films as unknown as { scenes: Talk[] }[]).flatMap(({ scenes }) => scenes.map(talk)),
+  ...GUN_ONLY, ...PLACE, ...QUIZ, SWARM, ...GUIDE];

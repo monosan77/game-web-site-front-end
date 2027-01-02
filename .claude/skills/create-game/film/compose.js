@@ -132,7 +132,7 @@ window.compose = (film, parts, fps) => {
         c.roundRect(x - unit * 0.44, y - unit * 0.4, unit * 0.88, unit * 0.8, 6);
         c.stroke();
       }
-      const [w, h] = word ? [44, 21] : [25, 25];
+      const [w, h] = word ? [widthOf(label, 15, ZEN, 900) + 14, 21] : [25, 25];
       const top = on ? y + unit * 0.36 : y;
       box(x - w / 2, top - h / 2, w, h, h / 2, word ? "#ffe08a" : HOT);
       // 丸付きの数字は、丸を重ねずに数字だけで書く
@@ -259,6 +259,93 @@ window.compose = (film, parts, fps) => {
     write("スマホでもPCでも", W / 2, top + 222, 22, { font: ZEN, weight: 900, color: "#f5d9c0", edge: 0 });
     write("ピコプラ", W / 2, top + 305, 46, { edge: 0 });
     write("pikopla.com", W / 2, top + 352, 27, { font: ZEN, weight: 900, edge: 0, color: "#ffd9a0" });
+    if (film.credit) write(film.credit, W / 2, H - 28, 17, { font: ZEN, weight: 900, edge: 0, color: "#e8c9b2" });
+  };
+
+  // 実況: 下に話している人と字幕、右に波・耐久・速さ・説明
+  const wrap = (text, size, most) => {
+    if (widthOf(text, size, ZEN, 900) <= most) return [text];
+    // 、や。のあとで、2行の長さがいちばん近くなる所で折る
+    const cuts = [...text].map((_, i) => i + 1).filter((i) => "、。！？』".includes(text[i - 1]) && i < text.length && !"』！？。、".includes(text[i]));
+    const best = cuts
+      .map((i) => [text.slice(0, i), text.slice(i)])
+      .sort((a, b) => Math.max(...a.map((s) => s.length)) - Math.max(...b.map((s) => s.length)))[0];
+    return best ?? [text.slice(0, Math.ceil(text.length / 2)), text.slice(Math.ceil(text.length / 2))];
+  };
+  const talk = (scene, hud, i) => {
+    const t = i / fps;
+    const { voices } = film.talk;
+    const info = film.talk.scenes.find(({ name }) => name === scene);
+    if (!info.close) {
+      const [x, w] = [664, W - 664];
+      box(x, 0, w, 456, 0, "#1a0d08");
+      box(x + 14, 18, 62, 24, 4, "#ff7a2c");
+      write("1章", x + 45, 31, 15, { font: ZEN, weight: 900, color: "#1c0b05", edge: 0 });
+      if (info.label) write(info.label, x + 88, 31, 16, { font: ZEN, weight: 900, color: "#ffd9a0", edge: 0, align: "left" });
+      const title = film.talk.name ? `${film.talk.id} ${film.talk.name}` : "全部クリアに挑戦";
+      let size = 25;
+      while (widthOf(title, size) > w - 28) size -= 0.5;
+      write(title, x + 14, 68, size, { edge: 0, align: "left" });
+      // 波の進み
+      write(`波 *${hud.wave}*/${hud.waves}`, x + 14, 108, 18, { font: ZEN, weight: 900, edge: 0, align: "left" });
+      box(x + 104, 103, 176, 10, 5, "#3c2419");
+      if (hud.wave) box(x + 104, 103, (176 * hud.wave) / hud.waves, 10, 5, HOT);
+      const color = hud.lives > 12 ? "#9be36c" : hud.lives > 6 ? "#ffd24a" : "#ff6a4d";
+      write(`耐久 *${hud.lives}*`, x + 14, 138, 18, { font: ZEN, weight: 900, edge: 0, align: "left", hot: color });
+      box(x + 104, 133, 176, 10, 5, "#3c2419");
+      if (hud.lives) box(x + 104, 133, (176 * hud.lives) / 20, 10, 5, color);
+      const { card, t: since } = info.cards.filter((item) => item.t <= t + 1e-6).at(-1) ?? {};
+      if (card) {
+        const before = info.cards[info.cards.findIndex((item) => item.t === since) - 1]?.card;
+        const fresh = before?.title !== card.title && since > 0 ? out((t - since) / 0.3) : 1;
+        c.save();
+        c.globalAlpha = fresh;
+        c.translate((1 - fresh) * 22, 0);
+        box(x + 14, 166, w - 28, 256, 10, "#2b170e");
+        write(card.title, x + 28, 194, 23, { edge: 0, align: "left", color: "#ffd9a0" });
+        let at = 234;
+        for (const line of card.lines) {
+          let size = 19;
+          while (widthOf(line, size, ZEN, 900) > w - 52) size -= 0.5;
+          write(line, x + 28, at, size, { font: ZEN, weight: 900, edge: 0, align: "left", color: "#f8e7d8" });
+          at += line ? 31 : 13;
+        }
+        c.restore();
+      }
+      write("無料・登録なし｜ピコプラ pikopla.com", x + w / 2, 441, 13.5, { font: ZEN, weight: 900, edge: 0, color: "#c9a88f" });
+      const { rate } = info.runs.find(({ until }) => t < until - 1e-6) ?? info.runs.at(-1);
+      if (rate >= 1.75 && !hud.result) {
+        box(12, 12, 108, 30, 15, DARK);
+        // 早送りの三角
+        c.fillStyle = HOT;
+        for (const left of [24, 34]) {
+          c.beginPath();
+          c.moveTo(left, 20);
+          c.lineTo(left + 10, 27);
+          c.lineTo(left, 34);
+          c.fill();
+        }
+        write(`${Math.round(rate)}倍速`, 83, 28, 16, { font: ZEN, weight: 900, edge: 0 });
+      }
+    }
+    // ステージのはじめの題
+    if (film.talk.name && scene === film.talk.scenes[0].name && t < 2.6) {
+      c.save();
+      c.globalAlpha = Math.min(1, (2.6 - t) / 0.3);
+      box(0, 160, 664, 130, 0, "rgba(22, 11, 7, 0.86)");
+      write(`ステージ ${film.talk.id}`, 332, 192, 22, { font: ZEN, weight: 900, color: "#ffb98a", edge: 0 });
+      write(film.talk.name, 332, 240, 50, { edge: 0, color: "#fff4e4" });
+      c.restore();
+    }
+    box(0, 456, W, 84, 0, info.close ? "rgba(18, 9, 5, 0.82)" : "#120905");
+    // 次のセリフまでは、いまの字幕を残す
+    const line = info.lines.filter((item) => item.t <= t + 0.02).at(-1);
+    if (!line || t > line.end + 0.7) return;
+    const { name, color } = voices[line.who];
+    box(16, 481, 118, 34, 17, color);
+    write(name, 75, 499, 18, { font: ZEN, weight: 900, color: "#1c0b05", edge: 0 });
+    const rows = wrap(line.text, 27, W - 172);
+    rows.forEach((row, n) => write(row, 150, 499 + (n - (rows.length - 1) / 2) * 36, rows.length > 1 ? 25 : 27, { font: ZEN, weight: 900, color, edge: 0, align: "left" }));
   };
 
   const overlay = (t, frame, images, version) => {
@@ -298,7 +385,11 @@ window.compose = (film, parts, fps) => {
           if (wide) battleHud(hud, 14, H - 32, 21, "left");
           else battleHud(hud, W / 2, film.banner ? 184 : 212, 22);
         }
-        if (over !== null && film.results) stamp(film.results[hud.result], hud.result === "won", over, wide ? 325 : W / 2, wide ? 262 : 470, wide ? 84 : 104);
+        if (film.talk) {
+          talk(name, hud, i);
+          const close = film.talk.scenes.find((scene) => scene.name === name).close;
+          if (over !== null && !close) stamp(film.results[hud.result], hud.result === "won", over, 332, 225, 84);
+        } else if (over !== null && film.results) stamp(film.results[hud.result], hud.result === "won", over, wide ? 325 : W / 2, wide ? 262 : 470, wide ? 84 : 104);
       }
       if (!bare)
         marks(

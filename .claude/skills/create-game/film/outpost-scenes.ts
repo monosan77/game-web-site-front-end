@@ -42,6 +42,8 @@ export type Scene = {
   // 射程の輪を出すマス・名札を付けるマス
   select?: (t: number) => { x: number; y: number } | null;
   marks?: [x: number, y: number, label: string][];
+  // 場面の進み具合で変わる名札（置いた・進化した砲台の名前など）
+  tags?: (battle: Battle, t: number) => [x: number, y: number, label: string][];
   // 画面に出す、倒した数
   count?: (battle: Battle, kills: number) => number;
 };
