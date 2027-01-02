@@ -347,9 +347,9 @@ window.compose = (film, parts, fps) => {
     }
     if (info.headline) {
       const [small, large] = info.headline;
-      box(0, 340, 664, 104, 0, "rgba(22, 11, 7, 0.86)");
-      write(small, 332, 364, 20, { font: ZEN, weight: 900, color: "#ffb98a", edge: 0 });
-      write(large, 332, 406, 41, { edge: 0, color: "#fff4e4" });
+      box(0, 340, 664, 116, 0, "rgba(22, 11, 7, 0.86)");
+      write(small, 332, 367, 20, { font: ZEN, weight: 900, color: "#ffb98a", edge: 0 });
+      write(large, 332, 411, 41, { edge: 0, color: "#fff4e4" });
     }
     // ステージのはじめの題
     if (film.talk.name && scene === film.talk.scenes[0].name && t < 2.6) {
