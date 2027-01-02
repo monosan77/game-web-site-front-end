@@ -262,6 +262,29 @@ node .claude/skills/create-game/scripts/capture-short.mjs .claude/skills/create-
 | マウスで操作するゲームが動かない | 重ねた帯や最後の画面が、マウスの動きを横取りする。重ねるものは `pointer-events: none` にする |
 | ページの読み込みが終わらない | 開発サーバーは通信が止まらないので、`networkidle` を待たない |
 
+### 3D のゲームの動画（第七採掘基地）
+
+3D のゲームは、クラウドで録画するとカクつく。第七採掘基地は、時計を止めて1コマずつ描く `film/` で作る。ゲームの盤面と3Dをそのまま使い、カメラだけを自由に動かす。開発サーバーも back-end も要らず、ゲームのコードも書き換えない。
+
+| ファイル | 内容 |
+| --- | --- |
+| `film/outpost-scenes.ts` | 場面ごとの面・波・砲台・カメラと、置く・進化・必殺技の時刻 |
+| `film/outpost-film.mjs` | 場面の並び・字幕・最後の画面の長さ |
+| `film/compose.js` | 字幕・サイト名・最後の画面の見た目 |
+| `film/outpost-sound.ts` | 音。ゲームのボスの曲と効果音を、映像の時刻どおりに鳴らす |
+
+```bash
+cd <front-end>/.claude/skills/create-game/film
+# 場面を描く（1コマ0.5秒ほど。場面ごとに分けて、3つずつ同時に動かすと早い）
+node render-film.mjs scenes <スクラッチパッド>/film horde,aurora
+# 字幕と音を重ねて、2本を書き出す（2分ほど。字幕だけ直すときは、ここからでよい）
+node render-film.mjs film <スクラッチパッド>/film <スクラッチパッド>/shorts
+```
+
+- クラウドでは `PW_CHROMIUM=/opt/pw-browsers/chromium` を付ける
+- はじめのコマから、字幕と見どころを映す（一覧で出る絵になり、指を止めるため）。場面は曲の拍で切りかえる
+- 1本 11MB ほど（動きが激しく、これより小さくすると粗くなる）
+
 ### 置く・渡す
 
 ```bash
