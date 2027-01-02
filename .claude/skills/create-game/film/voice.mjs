@@ -44,7 +44,30 @@ const films = [];
 for (const { id, name, parts } of stages) {
   const scenes = [];
   let card = null;
-  for (const [n, { play, from, close, label, beats }] of parts.entries()) {
+  for (const { play, from, close, label, beats, shots, headline, card: shown, say: told } of parts) {
+    const n = scenes.length;
+    if (shots) {
+      // 1つの話を、同じ長さに分けた場面にまたがって流す。2つ目からは字幕だけを引き継ぐ
+      const lines = [];
+      let t = 0;
+      for (const [who, text, mood] of told) {
+        const { file, length } = await speak(who, text, mood);
+        lines.push({ t, end: t + length, who, text, file });
+        t += length + GAP;
+      }
+      const length = Math.ceil((t / shots.length) * 30) / 30;
+      for (const [i, shot] of shots.entries()) {
+        const at = i * length;
+        scenes.push({
+          name: `${id}-${n + i}`, play: shot.play, from: shot.from, label: shot.label, headline, length, start: null, places: [],
+          runs: [{ until: length, rate: (shot.to - shot.from) / length }],
+          lines: lines.map((line) => ({ ...line, t: line.t - at, end: line.end - at, ...(i && { mute: true }) })),
+          cards: [{ t: 0, card: shown }],
+        });
+      }
+      console.log(`${id}-${n}〜\t${shots.length}場面 × ${length.toFixed(1)} 秒`);
+      continue;
+    }
     let [t, game] = [0, from];
     const scene = { name: `${id}-${n}`, play, from, close, label, runs: [], lines: [], cards: [], places: [], start: null };
     for (const { to, hold, say, place = [], card: next, wait = 0.45 } of beats) {

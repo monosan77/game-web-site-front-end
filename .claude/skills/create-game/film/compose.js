@@ -301,9 +301,9 @@ window.compose = (film, parts, fps) => {
         c.save();
         c.globalAlpha = fresh;
         c.translate((1 - fresh) * 22, 0);
-        box(x + 14, 166, w - 28, 256, 10, "#2b170e");
-        write(card.title, x + 28, 194, 23, { edge: 0, align: "left", color: "#ffd9a0" });
-        let at = 234;
+        box(x + 14, 160, w - 28, 228, 10, "#2b170e");
+        write(card.title, x + 28, 187, 23, { edge: 0, align: "left", color: "#ffd9a0" });
+        let at = 226;
         for (const line of card.lines) {
           let size = 19;
           while (widthOf(line, size, ZEN, 900) > w - 52) size -= 0.5;
@@ -312,6 +312,23 @@ window.compose = (film, parts, fps) => {
         }
         c.restore();
       }
+      // いま何ステージ目か
+      const stages = ["1-1", "1-2", "1-3", "1-4", "1-5"];
+      const now = stages.indexOf(film.talk.id);
+      stages.forEach((stage, n) => {
+        const done = n < now || (n === now && hud.result === "won");
+        const left = x + 14 + n * 54.5;
+        box(left, 397, 50, 25, 5, done ? "#4f7a35" : n === now ? "#ff7a2c" : "#34201a");
+        write(stage, left + (done ? 19 : 25), 410, 15, { font: ZEN, weight: 900, edge: 0, color: done ? "#eaffdc" : n === now ? "#1c0b05" : "#a98c7c" });
+        if (!done) return;
+        c.strokeStyle = "#b9f58d";
+        c.lineWidth = 2.6;
+        c.beginPath();
+        c.moveTo(left + 35, 410);
+        c.lineTo(left + 38.5, 414);
+        c.lineTo(left + 45, 405);
+        c.stroke();
+      });
       write("無料・登録なし｜ピコプラ pikopla.com", x + w / 2, 441, 13.5, { font: ZEN, weight: 900, edge: 0, color: "#c9a88f" });
       const { rate } = info.runs.find(({ until }) => t < until - 1e-6) ?? info.runs.at(-1);
       if (rate >= 1.75 && !hud.result) {
@@ -327,6 +344,12 @@ window.compose = (film, parts, fps) => {
         }
         write(`${Math.round(rate)}倍速`, 83, 28, 16, { font: ZEN, weight: 900, edge: 0 });
       }
+    }
+    if (info.headline) {
+      const [small, large] = info.headline;
+      box(0, 340, 664, 104, 0, "rgba(22, 11, 7, 0.86)");
+      write(small, 332, 364, 20, { font: ZEN, weight: 900, color: "#ffb98a", edge: 0 });
+      write(large, 332, 406, 41, { edge: 0, color: "#fff4e4" });
     }
     // ステージのはじめの題
     if (film.talk.name && scene === film.talk.scenes[0].name && t < 2.6) {

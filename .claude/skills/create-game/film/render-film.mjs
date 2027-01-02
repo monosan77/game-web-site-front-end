@@ -133,7 +133,8 @@ if (mode === "scenes") {
       if (talk) {
         const pcm = new Int16Array(Math.ceil(total * 24000));
         for (const { name, lines } of film.talk.scenes) {
-          for (const { t, file } of lines) {
+          for (const { t, file, mute } of lines) {
+            if (mute) continue;
             const wav = readFileSync(path.join(work, "voice", file));
             pcm.set(new Int16Array(wav.buffer.slice(wav.byteOffset + 44, wav.byteOffset + wav.length)), Math.round((starts[name] + t) * 24000));
           }
