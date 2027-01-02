@@ -268,21 +268,29 @@ node .claude/skills/create-game/scripts/capture-short.mjs .claude/skills/create-
 
 | ファイル | 内容 |
 | --- | --- |
-| `film/outpost-scenes.ts` | 場面ごとの面・波・砲台・カメラと、置く・進化・必殺技の時刻 |
-| `film/outpost-film.mjs` | 場面の並び・字幕・最後の画面の長さ |
-| `film/compose.js` | 字幕・サイト名・最後の画面の見た目 |
-| `film/outpost-sound.ts` | 音。ゲームのボスの曲と効果音を、映像の時刻どおりに鳴らす |
+| `film/films.mjs` | 動画の一覧。場面の並び・字幕・曲・画面の作り・最後の画面の長さ（紹介の1本だけは `outpost-film.mjs`） |
+| `film/outpost-scenes.ts` | 紹介の場面。面・波・砲台・カメラと、置く・進化・必殺技の時刻 |
+| `film/play-scenes.ts` | 検証・比較・クイズ・大群・攻略の場面 |
+| `film/plays.json` | 対戦の記録（何秒に・どこに・何をしたか）。そのとおりに操作して、同じ結果になる |
+| `film/compose.js` | 字幕・数字・攻略の説明・サイト名・最後の画面の見た目 |
+| `film/outpost-sound.ts` | 音。ゲームの曲と効果音を、映像の時刻どおりに鳴らす |
 
 ```bash
 cd <front-end>/.claude/skills/create-game/film
-# 場面を描く（1コマ0.5秒ほど。場面ごとに分けて、3つずつ同時に動かすと早い）
-node render-film.mjs scenes <スクラッチパッド>/film horde,aurora
-# 字幕と音を重ねて、2本を書き出す（2分ほど。字幕だけ直すときは、ここからでよい）
-node render-film.mjs film <スクラッチパッド>/film <スクラッチパッド>/shorts
+# <動画> は trailer（紹介）・gun（検証）・place（比較）・quiz・swarm（大群）・guide（攻略・横長）
+# 場面を描く（1コマ0.25〜0.5秒。場面ごとに分けて、3つずつ同時に動かすと早い）
+node render-film.mjs scenes trailer <スクラッチパッド>/film horde,aurora
+# 1秒おきの静止画で、字幕の位置と文字切れを確かめる
+node render-film.mjs stills trailer <スクラッチパッド>/film <スクラッチパッド>/stills
+# 字幕と音を重ねて書き出す（2分ほど。字幕だけ直すときは、ここからでよい）
+node render-film.mjs film trailer <スクラッチパッド>/film <スクラッチパッド>/shorts
 ```
 
 - クラウドでは `PW_CHROMIUM=/opt/pw-browsers/chromium` を付ける
-- はじめのコマから、字幕と見どころを映す（一覧で出る絵になり、指を止めるため）。場面は曲の拍で切りかえる
+- はじめのコマから、字幕と見どころを映す（一覧で出る絵になり、指を止めるため）。紹介の場面は曲の拍で切りかえる
+- **同じゲームで何本も作るときは、型ごと変える**（宣伝・検証・比較・クイズ・大群の1カット・攻略）。画面の作り・曲・字幕の出し方・長さもそろえない。言葉だけを変えた動画を並べない
+- **攻略・検証の結果は、先に `logic.ts` を Node で動かして試し、本当にそうなったものだけを字幕にする。** 資材や体力を変えて撮ったとき（大群など）は、そう書く。ゲームの強さを調整したら、`plays.json` の記録は結果が変わるので、試し直す
+- 攻略は横長（`size: [960, 540]`）。ゲームの横長の画面と同じく盤を寝かせ、右に説明を出す。3分以内でも、横長ならショートにはならない
 - 1本 11MB ほど（動きが激しく、これより小さくすると粗くなる）
 
 ### 置く・渡す
