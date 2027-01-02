@@ -149,8 +149,8 @@ if (mode === "scenes") {
           ? // 声をはっきり聞かせるため、曲と効果音は下げ、話しているあいだはさらに下げる
             [
               "-filter_complex",
-              `[1:a]loudnorm=I=-27:TP=-8:LRA=9,aresample=44100[g];[2:a]loudnorm=I=-17:TP=-2:LRA=9,aresample=44100,pan=stereo|c0=c0|c1=c0,asplit[v][key];` +
-                `[g][key]sidechaincompress=threshold=0.02:ratio=3:attack=30:release=450[low];[low][v]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.84${version.end ? `,afade=t=out:st=${(total - fade).toFixed(3)}:d=${fade}` : ""}[a]`,
+              `[1:a]loudnorm=I=-25:TP=-7:LRA=9,aresample=44100[g];[2:a]loudnorm=I=-17:TP=-2:LRA=9,aresample=44100,pan=stereo|c0=c0|c1=c0,asplit[v][key];` +
+                `[g][key]sidechaincompress=threshold=0.02:ratio=3:attack=30:release=450[low];[low][v]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.8:level=false${version.end ? `,afade=t=out:st=${(total - fade).toFixed(3)}:d=${fade}` : ""}[a]`,
               "-map", "0:v", "-map", "[a]",
             ]
           : ["-af", `loudnorm=I=${LOUDNESS}:TP=-1.5:LRA=11,afade=t=out:st=${(total - fade).toFixed(3)}:d=${fade}`]),

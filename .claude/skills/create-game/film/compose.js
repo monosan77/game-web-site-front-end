@@ -393,7 +393,7 @@ window.compose = (film, parts, fps) => {
       }
       if (!bare)
         marks(
-          hud.marks.map((mark) => ({ ...mark, x: mark.x * fit.scale, y: mark.y * fit.scale + fit.y, unit: mark.unit * fit.scale })),
+          hud.marks.filter(() => !film.talk || !(hud.result || (film.talk.name && name === film.talk.scenes[0].name && i < 2.6 * fps))).map((mark) => ({ ...mark, x: mark.x * fit.scale, y: mark.y * fit.scale + fit.y, unit: mark.unit * fit.scale })),
           t,
         );
     }
